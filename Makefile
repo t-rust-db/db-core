@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bench-events miri test-full check-row-functions-oracle check-row-keys-oracle check-sqlite-profile check-stream-profile check-column-profile check-column-oracle check-grammar-sync check-parquet-write-oracle gen-parquet-fixtures refresh-column-sqllogictest test test-lib test-spike build lint check-panic-allows check-deny check-mvl-limit coverage check-coverage ci pre-push perf perf-profile version release fuzz-sql fuzz-diff fuzz-gen
+.PHONY: help bench-events miri test-full test-times check-row-functions-oracle check-row-keys-oracle check-sqlite-profile check-stream-profile check-column-profile check-column-oracle check-grammar-sync check-parquet-write-oracle gen-parquet-fixtures refresh-column-sqllogictest test test-lib test-spike build lint check-panic-allows check-deny check-mvl-limit coverage check-coverage ci pre-push perf perf-profile version release fuzz-sql fuzz-diff fuzz-gen
 
 help: ## Show this help
 	@echo ""
@@ -38,8 +38,17 @@ test: ## Run db-core's test suite with all features (spikes excluded; see make t
 # truncations, flips and page-header bytes, see tests/unit/
 # parquet_file_corruption_test.rs); this runs everything at full size. CI
 # runs it weekly (assurance.yml).
-test-full: ## Run db-core's test suite with the corruption test at full size (about 17 s more than make test)
-	DB_CORE_CORRUPTION_PERCENT=100 $(MAKE) test
+# The slow randomized unit tests likewise run a few of their cases by
+# default (`test_rng::cases`); this runs them all.
+test-full: ## Run db-core's test suite with every sampled test at full size
+	DB_CORE_CORRUPTION_PERCENT=100 DB_CORE_FULL_TESTS=1 $(MAKE) test
+
+test-times: ## Run the tests and list the 15 slowest (needs cargo-nextest); full log in target/test-times.log
+	@mkdir -p target
+	cargo nextest run -p db-core --all-features --lib $(NON_SPIKE_TESTS) --no-fail-fast > target/test-times.log 2>&1 \
+		|| { tail -n 30 target/test-times.log; exit 1; }
+	@sed -nE 's/^ +PASS \[ *([0-9.]+)s\] +(\([^)]*\) )?/\1s  /p' target/test-times.log | sort -rn | head -n 15
+	@grep -E 'Summary' target/test-times.log
 
 test-lib: ## Just db-core's library unit tests (fastest inner loop)
 	cargo test -p db-core --all-features --lib
