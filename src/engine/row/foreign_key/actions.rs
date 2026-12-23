@@ -4,10 +4,9 @@
 //!
 //! They run after the statement, not row by row inside it: the parent keys
 //! that disappeared are applied to the child rows, which may remove keys
-//! of further tables, until nothing changes. Where the order of sqlite3's
-//! row-by-row updates would decide the result -- a key moving onto a key
-//! another row held, or several rows changing the rowid the key is
-//! identified by -- the statement is refused.
+//! of further tables, until nothing changes. The VM records where an
+//! `UPDATE` moved each row, so a row is followed to its new key even when
+//! another row has taken the old one.
 
 use std::collections::{HashMap, HashSet};
 
@@ -17,7 +16,7 @@ use crate::parser::ast::{ColumnConstraint, DefaultValue, Expr, ForeignKeyAction}
 use crate::parser::row::error::{parse_update, ParseOutcome};
 use crate::schema::TableSchema;
 use crate::value::{Collation, Value};
-use crate::vm::row::{execute, Affinity, Program};
+use crate::vm::row::{execute, Affinity, Program, RowMove};
 
 use super::{
     cached_create_table, column_index, constraint_failed, failed, key_of, primary_key, quoted,
@@ -38,13 +37,44 @@ pub(super) struct Row {
     key: Option<Vec<Part>>,
 }
 
-/// What happened to a parent key.
-enum Change {
-    Deleted,
-    /// The row now holds these values.
-    Updated(Vec<Cell>),
-    /// The statement does not say which row the old one became.
-    Unknown,
+/// Where each row of one table went.
+#[derive(Default)]
+struct Trail {
+    /// Its identity before, to the one it has now.
+    to: HashMap<Vec<Part>, Vec<Part>>,
+    /// The identities some row moved to.
+    taken: HashSet<Vec<Part>>,
+}
+
+impl Trail {
+    fn new(table: &str, moves: &[RowMove]) -> Trail {
+        // Where a row is, to where it started.
+        let mut origins: HashMap<Vec<Part>, Vec<Part>> = HashMap::new();
+        let mut taken = HashSet::new();
+        for step in moves.iter().filter(|m| m.table.eq_ignore_ascii_case(table)) {
+            let (Some(from), Some(to)) = (exact_values(&step.from), exact_values(&step.to)) else {
+                continue;
+            };
+            let origin = origins.remove(&from).unwrap_or(from);
+            taken.insert(to.clone());
+            origins.insert(to, origin);
+        }
+        let to = origins.into_iter().map(|(now, was)| (was, now)).collect();
+        Trail { to, taken }
+    }
+
+    /// The identity now of the row that had `identity`, `None` when another
+    /// row took it and this one did not move.
+    fn follow(&self, identity: Vec<Part>) -> Option<Vec<Part>> {
+        match self.to.get(&identity) {
+            Some(now) => Some(now.clone()),
+            None => (!self.taken.contains(&identity)).then_some(identity),
+        }
+    }
+}
+
+fn exact_values(values: &[Value]) -> Option<Vec<Part>> {
+    exact(&values.iter().cloned().map(Cell::from).collect::<Vec<_>>())
 }
 
 pub(super) fn is_action(action: ForeignKeyAction) -> bool {
@@ -91,41 +121,6 @@ pub(super) fn identity_columns(table: &TableSchema) -> Result<Vec<String>, Engin
         .ok_or_else(|| {
             unsupported("foreign key actions on a table whose rowid is hidden by its columns")
         })
-}
-
-/// What became of the parent row `old`, going from `before` to `now`.
-fn change_of(key: &Key, old: &Row, before: &[Row], now: &[Row]) -> Change {
-    let ids = |rows: &[Row]| -> HashSet<Option<Vec<Part>>> {
-        rows.iter().map(|r| exact(&r.identity)).collect()
-    };
-    let (before_ids, now_ids) = (ids(before), ids(now));
-    let appeared: Vec<&Row> = now
-        .iter()
-        .filter(|r| !before_ids.contains(&exact(&r.identity)))
-        .collect();
-    let vanished = before_ids.difference(&now_ids).count();
-    // A key some row held before may not be taken over: the outcome would
-    // depend on the order the rows were updated in.
-    let moved_to = |row: &Row| {
-        let taken = row.key.is_some() && before.iter().any(|b| b.key == row.key);
-        if taken {
-            Change::Unknown
-        } else {
-            Change::Updated(row.cells.clone())
-        }
-    };
-    let id = exact(&old.identity);
-    match now.iter().find(|r| exact(&r.identity) == id) {
-        Some(row) if appeared.is_empty() => moved_to(row),
-        Some(_) => Change::Unknown,
-        None if key.parent_deleted && (appeared.is_empty() || !key.parent_updated) => {
-            Change::Deleted
-        }
-        None => match appeared.as_slice() {
-            [row] if vanished == 1 => moved_to(row),
-            _ => Change::Unknown,
-        },
-    }
 }
 
 /// The statement that carries `action` out on one child row, whose
@@ -277,7 +272,7 @@ impl RowEngine {
                 return Err(constraint_failed());
             }
             if is_action(key.on_delete) {
-                engine.apply_key(key, &gone, &[], &mut changed)?;
+                engine.apply_key(key, &gone, &[], &Trail::default(), &mut changed)?;
             }
         }
         Ok(changed)
@@ -286,10 +281,15 @@ impl RowEngine {
     /// Carries out every action the statement `guard` was taken for calls
     /// for, and those the actions themselves call for; the rows they
     /// wrote, which `total_changes()` includes and `changes()` does not.
-    pub(super) fn apply_foreign_key_actions(&self, guard: &Guard) -> Result<i64, EngineError> {
+    pub(super) fn apply_foreign_key_actions(
+        &self,
+        guard: &Guard,
+        mut moves: Vec<RowMove>,
+    ) -> Result<i64, EngineError> {
         let mut changed = 0i64;
-        // The parent rows each key's actions have caught up with.
-        let mut seen: HashMap<usize, Vec<Row>> = HashMap::new();
+        // The parent rows each key's actions have caught up with, and how
+        // many of the moves they reflect.
+        let mut seen: HashMap<usize, (Vec<Row>, usize)> = HashMap::new();
         for _ in 0..MAX_ROUNDS {
             let mut acted = false;
             for (i, watched) in guard.keys.iter().enumerate() {
@@ -300,9 +300,15 @@ impl RowEngine {
                 };
                 let key = &watched.key;
                 let now = engine.action_rows(&key.parent, &key.parent_columns, &key.comparisons)?;
-                let before = seen.get(&i).unwrap_or(rows);
-                acted |= engine.apply_key(key, before, &now, &mut changed)?;
-                seen.insert(i, now);
+                let (before, since) = seen
+                    .get(&i)
+                    .map_or((rows, 0), |(rows, since)| (rows, *since));
+                let trail = Trail::new(&key.parent, moves.get(since..).unwrap_or_default());
+                let reflected = moves.len();
+                let (wrote, moved) = engine.apply_key(key, before, &now, &trail, &mut changed)?;
+                acted |= wrote;
+                moves.extend(moved);
+                seen.insert(i, (now, reflected));
             }
             if !acted {
                 return Ok(changed);
@@ -313,22 +319,43 @@ impl RowEngine {
 
     /// Applies what changed between `before` and `now` to the children of
     /// `key`, adding the rows written to `changed`; whether any child row
-    /// was acted on.
+    /// was acted on, and the rows those actions moved.
     fn apply_key(
         &self,
         key: &Key,
         before: &[Row],
         now: &[Row],
+        trail: &Trail,
         changed: &mut i64,
-    ) -> Result<bool, EngineError> {
+    ) -> Result<(bool, Vec<RowMove>), EngineError> {
         let held: HashSet<&Vec<Part>> = now.iter().filter_map(|r| r.key.as_ref()).collect();
-        let gone: HashMap<&Vec<Part>, &Row> = before
+        let by_identity: HashMap<Vec<Part>, &Row> = now
             .iter()
-            .filter_map(|r| Some((r.key.as_ref()?, r)))
-            .filter(|(k, _)| !held.contains(k))
+            .filter_map(|r| Some((exact(&r.identity)?, r)))
             .collect();
+        // Each key no row holds any more, or whose row now holds another,
+        // and the row that had it, wherever it is now.
+        let gone: HashMap<&Vec<Part>, Option<&Row>> = before
+            .iter()
+            .filter_map(|r| {
+                let old = r.key.as_ref()?;
+                let after = if key.parent_updated {
+                    exact(&r.identity)
+                        .and_then(|id| trail.follow(id).and_then(|now| by_identity.get(&now)))
+                        .copied()
+                } else {
+                    None
+                };
+                let kept = match after {
+                    Some(after) => after.key.as_ref() == Some(old),
+                    None => held.contains(old),
+                };
+                (!kept).then_some((old, after))
+            })
+            .collect();
+        let mut moved = Vec::new();
         if gone.is_empty() {
-            return Ok(false);
+            return Ok((false, moved));
         }
         let catalog = self.catalog()?;
         let Some(child) = catalog
@@ -336,29 +363,19 @@ impl RowEngine {
             .iter()
             .find(|t| t.name.eq_ignore_ascii_case(&key.child))
         else {
-            return Ok(false);
+            return Ok((false, moved));
         };
         let identity = identity_columns(child)?;
         let mut programs: [Option<Program>; 2] = [None, None];
-        let mut changes: HashMap<&Vec<Part>, Change> = HashMap::new();
         let mut wrote = false;
         for row in self.action_rows(&key.child, &key.child_columns, &key.comparisons)? {
-            let Some((old_key, old)) = row.key.as_ref().and_then(|k| gone.get_key_value(k)) else {
+            let Some(&after) = row.key.as_ref().and_then(|k| gone.get(k)) else {
                 continue;
             };
-            let change = changes
-                .entry(old_key)
-                .or_insert_with(|| change_of(key, old, before, now));
-            let (action, new) = match change {
-                Change::Deleted => (key.on_delete, None),
-                Change::Updated(cells) => (key.on_update, Some(cells.clone())),
-                Change::Unknown if key.parent_updated && is_action(key.on_update) => {
-                    return Err(unsupported(
-                        "an update that moves several parent keys at once is not yet supported \
-                         with a foreign key action",
-                    ));
-                }
-                Change::Unknown => continue,
+            let (action, new) = match after {
+                Some(after) => (key.on_update, Some(after.cells.clone())),
+                None if key.parent_deleted => (key.on_delete, None),
+                None => continue,
             };
             if !is_action(action) {
                 continue;
@@ -391,8 +408,9 @@ impl RowEngine {
             }
             let total = vm.connection_state(false).total_changes;
             *changed = changed.saturating_add(total.saturating_sub(self.connection.total_changes));
+            moved.extend_from_slice(vm.moved_rows());
             wrote = true;
         }
-        Ok(wrote)
+        Ok((wrote, moved))
     }
 }

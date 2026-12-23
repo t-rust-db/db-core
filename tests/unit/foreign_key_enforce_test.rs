@@ -468,18 +468,8 @@ fn unsupported(engine: &mut RowEngine, sql: &str) {
 }
 
 #[test]
-fn ambiguous_actions_and_self_replace_are_refused() {
-    let (_db, mut engine) = created(
-        "CREATE TABLE p(id INTEGER PRIMARY KEY, n);
-         CREATE TABLE c(pid REFERENCES p ON DELETE CASCADE ON UPDATE CASCADE);
-         INSERT INTO p VALUES (1,0),(3,0); INSERT INTO c VALUES (1),(3);
-         PRAGMA foreign_keys = ON",
-    );
-    unsupported(&mut engine, "UPDATE p SET id = id + 10");
-    assert_eq!(
-        engine.run_query("SELECT pid FROM c").unwrap().rows,
-        [vec![Cell::Int(1)], vec![Cell::Int(3)]]
-    );
+fn a_self_referential_replace_is_refused() {
+    let (_db, mut engine) = created("PRAGMA foreign_keys = ON");
     // Its own rows would have to be acted on before the new row is in.
     engine
         .run_query(
@@ -938,4 +928,57 @@ fn replace_finds_a_without_rowid_key_that_is_not_stored_first() {
         &["p", "c"],
         &["INSERT OR REPLACE INTO p VALUES (9,'1','x')"],
     );
+}
+
+#[test]
+fn actions_follow_each_row_an_update_moves() {
+    let statements = [
+        "UPDATE p SET id = id + 10",
+        "UPDATE p SET id = id - 1",
+        "UPDATE p SET id = id + 10, k = k + 1 WHERE id > 1",
+        "UPDATE p SET k = k - 1",
+        "UPDATE p SET k = k + 10",
+        "INSERT INTO p VALUES (2,0) ON CONFLICT(id) DO UPDATE SET id = 7, k = 0",
+    ];
+    for action in [
+        "ON UPDATE CASCADE",
+        "ON UPDATE SET NULL",
+        "ON UPDATE SET DEFAULT",
+        "ON UPDATE CASCADE ON DELETE CASCADE",
+        "ON UPDATE RESTRICT",
+        "",
+    ] {
+        // `c` is named by its own key column, so a cascade moves its rows
+        // too; a rowid cannot be set to `NULL` or to a default.
+        let column = if action.contains("SET") {
+            "x INTEGER DEFAULT 9 UNIQUE"
+        } else {
+            "x INTEGER PRIMARY KEY"
+        };
+        let setup = format!(
+            "CREATE TABLE p(id INTEGER PRIMARY KEY, k UNIQUE);
+             CREATE TABLE c({column} REFERENCES p {action});
+             CREATE TABLE d(id INTEGER PRIMARY KEY, k REFERENCES p(k) {action});
+             CREATE TABLE g(y REFERENCES c(x) ON UPDATE CASCADE ON DELETE SET NULL);
+             INSERT INTO p VALUES (2,20),(3,21),(4,22);
+             INSERT INTO c VALUES (2),(3),(4);
+             INSERT INTO d VALUES (1,20),(2,21),(3,22);
+             INSERT INTO g VALUES (2),(3),(4);"
+        );
+        for sql in statements {
+            differential(&setup, &["p", "c", "d", "g"], &[sql]);
+        }
+    }
+    let setup = "CREATE TABLE p(n, a INTEGER, b INTEGER, PRIMARY KEY(b, a)) WITHOUT ROWID;
+         CREATE TABLE c(id INTEGER PRIMARY KEY, a, b,
+             FOREIGN KEY(a, b) REFERENCES p(a, b) ON UPDATE CASCADE);
+         INSERT INTO p VALUES (0,1,1),(0,2,1),(0,3,1);
+         INSERT INTO c VALUES (1,1,1),(2,2,1),(3,3,1);";
+    for sql in [
+        "UPDATE p SET a = a + 10",
+        "UPDATE p SET a = a - 1",
+        "UPDATE OR REPLACE p SET a = 3 WHERE a = 2",
+    ] {
+        differential(setup, &["p", "c"], &[sql]);
+    }
 }

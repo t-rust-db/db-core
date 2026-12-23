@@ -57,7 +57,7 @@ use crate::codegen::row::stmt::insert::{
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target};
 use crate::parser::ast::{ConflictAction, Expr, ExprKind, Literal, ParamKind, Update};
-use crate::vm::row::{affinity_of, Instruction, Opcode, Program, OPFLAG_NCHANGE, P4};
+use crate::vm::row::{affinity_of, Instruction, Opcode, Program, OPFLAG_MOVED, OPFLAG_NCHANGE, P4};
 
 const TABLE_CURSOR: i32 = 0;
 const CHECK_CURSOR: i32 = 1;
@@ -835,7 +835,16 @@ pub(crate) fn emit_update_row_body(
         // The row moves to a different rowid -- `Update` requires the
         // rowid to stay put (it rewrites the existing b-tree cell in
         // place), so this keeps the old two-op rebuild.
-        em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+        em.emit(
+            Instruction::with_p4(
+                Opcode::Delete,
+                TABLE_CURSOR,
+                rowid_reg,
+                0,
+                P4::Str(schema.name.clone()),
+            )
+            .with_p5(OPFLAG_MOVED),
+        );
         // One changed row (#651): the Insert counts, the Delete doesn't.
         em.emit(
             Instruction::new(Opcode::Insert, TABLE_CURSOR, rowid_reg, record_reg)

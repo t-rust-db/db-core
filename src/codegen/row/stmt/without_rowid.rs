@@ -21,7 +21,7 @@ use crate::codegen::row::stmt::insert::cached_create_table;
 use crate::codegen::row::{CondTargets, Emitter, Label, RegAlloc, Scope, TableSchema, Target};
 use crate::parser::ast::{ConflictAction, Expr};
 use crate::value::Collation;
-use crate::vm::row::{Instruction, Opcode, OPFLAG_NCHANGE, OPFLAG_REPLACED, P4};
+use crate::vm::row::{Instruction, Opcode, OPFLAG_MOVED, OPFLAG_NCHANGE, OPFLAG_REPLACED, P4};
 
 /// The declared index of each `PRIMARY KEY` column of `schema`, in key
 /// order.
@@ -220,7 +220,25 @@ pub(crate) fn emit_row_rewrite(
     }
     em.place(key_is_free);
     emit_seek_key(em, reg, cursor, old_key, row_skip);
-    em.emit(Instruction::new(Opcode::Delete, cursor, 0, 0));
+    // The old key and then the new one, side by side for the VM to record.
+    let moved: Vec<i32> = old_key
+        .iter()
+        .chain(&new_key)
+        .map(|_| reg.alloc())
+        .collect();
+    for (&from, &to) in old_key.iter().chain(&new_key).zip(&moved) {
+        em.emit(Instruction::new(Opcode::Copy, from, to, 0));
+    }
+    em.emit(
+        Instruction::with_p4(
+            Opcode::Delete,
+            cursor,
+            moved.first().copied().unwrap_or(0),
+            i32::try_from(key.len()).unwrap_or(0),
+            P4::Str(schema.name.clone()),
+        )
+        .with_p5(OPFLAG_MOVED),
+    );
     em.emit(
         Instruction::new(Opcode::Insert, cursor, dummy_rowid, record_reg).with_p5(OPFLAG_NCHANGE),
     );

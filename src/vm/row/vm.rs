@@ -368,6 +368,17 @@ pub struct ConnectionState {
     pub last_insert_rowid: i64,
 }
 
+/// A row an `UPDATE` moved to a new rowid or primary key.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowMove {
+    /// The table it is in.
+    pub table: String,
+    /// What named it before: its rowid, or its primary key.
+    pub from: Vec<Value>,
+    /// What names it now.
+    pub to: Vec<Value>,
+}
+
 /// The VM's mutable execution state: a register file of `Value` cells,
 /// a disjoint cursor-slot table, a disjoint aggregate-context slot
 /// table (`AggStep`/`AggFinal`'s `p1`, same shape as `cursors`), plus
@@ -396,6 +407,8 @@ pub struct Vm {
     statement_changes: i64,
     /// The rows this program's `REPLACE` conflicts deleted (#1065).
     replaced: Vec<Vec<Value>>,
+    /// The rows this program moved to a new rowid or primary key (#1065).
+    moved: Vec<RowMove>,
     /// What `'now'` means while this program runs (#651), set by
     /// [`execute`].
     statement_now_ns: i64,
@@ -459,6 +472,7 @@ impl Default for Vm {
             connection: ConnectionState::default(),
             statement_changes: 0,
             replaced: Vec::new(),
+            moved: Vec::new(),
             statement_now_ns: 0,
             transaction_hook: None,
             cursor_factory: None,
@@ -563,6 +577,39 @@ impl Vm {
             Some(row)
         };
         self.replaced.extend(row);
+        Ok(())
+    }
+
+    /// The rows moved so far, in order (see
+    /// [`OPFLAG_MOVED`](super::program::OPFLAG_MOVED)).
+    pub fn moved_rows(&self) -> &[RowMove] {
+        &self.moved
+    }
+
+    /// Keeps the move of the row under `cursor` for [`Self::moved_rows`].
+    fn record_moved(&mut self, instr: &Instruction) -> Result<(), ExecError> {
+        let P4::Str(table) = &instr.p4 else {
+            return Ok(());
+        };
+        let (from, to) = if instr.p3 == 0 {
+            let Some(id) = self.cursor(instr.p1)?.rowid() else {
+                return Ok(());
+            };
+            let to = self.register(instr.p2)?.clone();
+            (vec![Value::Integer(id)], vec![to])
+        } else {
+            let mut key = Vec::new();
+            for r in instr.p2..instr.p2.saturating_add(instr.p3.saturating_mul(2)) {
+                key.push(self.register(r)?.clone());
+            }
+            let to = key.split_off(key.len() / 2);
+            (key, to)
+        };
+        self.moved.push(RowMove {
+            table: table.clone(),
+            from,
+            to,
+        });
         Ok(())
     }
 

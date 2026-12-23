@@ -20,6 +20,7 @@
 mod actions;
 mod check;
 
+use crate::vm::row::RowMove;
 use std::collections::{HashMap, HashSet};
 
 use crate::codegen::row::stmt::insert::cached_create_table;
@@ -625,10 +626,11 @@ impl RowEngine {
         mut guard: Guard,
         autocommit: bool,
         replaced: &[Vec<Cell>],
+        moved: Vec<RowMove>,
     ) -> Result<(i64, Vec<Watched>), EngineError> {
         // A replaced row is gone before anything else happens.
         let changed = self.apply_replaced(&mut guard, replaced)?;
-        let changed = changed.saturating_add(self.apply_foreign_key_actions(&guard)?);
+        let changed = changed.saturating_add(self.apply_foreign_key_actions(&guard, moved)?);
         let mut deferred = Vec::new();
         for watched in guard.keys {
             let (key, before) = (&watched.key, &watched.before);

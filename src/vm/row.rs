@@ -193,11 +193,11 @@ pub use program::{
     AnalyzeIndexTarget, AnalyzeTarget, GroupKeyColumn, Instruction, Opcode, Program, SortKeyColumn,
     CHECKPOINT_FULL, CHECKPOINT_PASSIVE, CHECKPOINT_RESTART, CHECKPOINT_TRUNCATE,
     DEFAULT_WAL_AUTOCHECKPOINT, JOURNAL_MODE_DELETE, JOURNAL_MODE_WAL, OPFLAG_LASTROWID,
-    OPFLAG_NCHANGE, OPFLAG_P2ISREG, OPFLAG_REPLACED, P4, SYNCHRONOUS_FULL, SYNCHRONOUS_NORMAL,
-    SYNCHRONOUS_OFF, SYNCHRONOUS_QUERY, TRANSACTION_MODE_DEFERRED, TRANSACTION_MODE_EXCLUSIVE,
-    TRANSACTION_MODE_IMMEDIATE,
+    OPFLAG_MOVED, OPFLAG_NCHANGE, OPFLAG_P2ISREG, OPFLAG_REPLACED, P4, SYNCHRONOUS_FULL,
+    SYNCHRONOUS_NORMAL, SYNCHRONOUS_OFF, SYNCHRONOUS_QUERY, TRANSACTION_MODE_DEFERRED,
+    TRANSACTION_MODE_EXCLUSIVE, TRANSACTION_MODE_IMMEDIATE,
 };
 pub use record::{decode_column, decode_record, encode_record, RecordError};
 pub use schema_storage::{SchemaStorage, SchemaStorageError};
 pub use transaction::{Transaction, TransactionError};
-pub use vm::{execute, ConnectionState, ExecError, Step, Vm};
+pub use vm::{execute, ConnectionState, ExecError, RowMove, Step, Vm};

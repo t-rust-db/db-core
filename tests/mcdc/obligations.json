@@ -14512,7 +14512,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_1af88378",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 853,
+    "line": 862,
     "decision": "!schema.indexes.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14522,7 +14522,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_unique_check_d46bb603",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 889,
+    "line": 898,
     "decision": "matches!(action, ConflictAction::Replace)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14532,7 +14532,7 @@
   {
     "id": "codegen_row_stmt_update_update_program_36cf9018",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 1006,
+    "line": 1015,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => *update,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14542,7 +14542,7 @@
   {
     "id": "codegen_row_stmt_update_compile_36cf9018",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 1074,
+    "line": 1083,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => *update,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14552,7 +14552,7 @@
   {
     "id": "codegen_row_stmt_update_compile_36cf9018_2",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 1159,
+    "line": 1168,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => *update,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14612,7 +14612,7 @@
   {
     "id": "codegen_row_stmt_without_rowid_emit_two_pass_c066c2e9",
     "file": "src/codegen/row/stmt/without_rowid.rs",
-    "line": 296,
+    "line": 314,
     "decision": "let Some(where_clause) = where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -20702,7 +20702,7 @@
   {
     "id": "engine_row_run_in_transaction_80c5c9ff",
     "file": "src/engine/row.rs",
-    "line": 671,
+    "line": 672,
     "decision": "match executed {\n            Ok(rows) => rows,\n            Err(e) => {\n                // A failed statement outside a transaction is undone as a\n                // whole: rows it wrote before the error must not be flushed\n                // by the next statement.\n                if vm.autocommit() {\n                    for pager in std::iter::once(&self.pager).chain(self.attached_pagers()) {\n                        pager\n                            .borrow_mut()\n                            .rollback()\n                            .map_err(|r| failed_rollback(&e, &r))?;\n                    }\n                }\n                return Err(EngineError::new(ErrorKind::Execute, e));\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20712,7 +20712,7 @@
   {
     "id": "engine_row_run_in_transaction_e2cf0641",
     "file": "src/engine/row.rs",
-    "line": 677,
+    "line": 678,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20722,7 +20722,7 @@
   {
     "id": "engine_row_run_in_transaction_ad9ee399",
     "file": "src/engine/row.rs",
-    "line": 690,
+    "line": 691,
     "decision": "let Some(guard) = guard",
     "conditions": 1,
     "vectors_required": 2,
@@ -20732,7 +20732,7 @@
   {
     "id": "engine_row_run_in_transaction_eade7b5e",
     "file": "src/engine/row.rs",
-    "line": 691,
+    "line": 692,
     "decision": "Self::is_schema_changing(stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20742,7 +20742,7 @@
   {
     "id": "engine_row_run_in_transaction_4ebc5cbc",
     "file": "src/engine/row.rs",
-    "line": 695,
+    "line": 696,
     "decision": "let Err(e) = checked.map(|done| (action_changes, deferred) = done)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20752,7 +20752,7 @@
   {
     "id": "engine_row_run_in_transaction_e2cf0641_2",
     "file": "src/engine/row.rs",
-    "line": 700,
+    "line": 701,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20762,7 +20762,7 @@
   {
     "id": "engine_row_run_in_transaction_e2cf0641_3",
     "file": "src/engine/row.rs",
-    "line": 713,
+    "line": 714,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20772,7 +20772,7 @@
   {
     "id": "engine_row_table_row_count_b5334247",
     "file": "src/engine/row.rs",
-    "line": 772,
+    "line": 773,
     "decision": "let Some(rows) = analyzed",
     "conditions": 1,
     "vectors_required": 2,
@@ -20782,7 +20782,7 @@
   {
     "id": "engine_row_table_row_count_446522f7",
     "file": "src/engine/row.rs",
-    "line": 777,
+    "line": 778,
     "decision": "match self\n            .run_select(&select, &sql, &catalog, None)?\n            .rows\n            .first()\n            .and_then(|r| r.first())\n        {\n            Some(Cell::Int(n)) => Ok(*n),\n            other => Err(EngineError::new(\n                ErrorKind::Execute,\n                format!(\"COUNT(*) over `{table}` returned {other:?}, not an integer\"),\n            )),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20792,7 +20792,7 @@
   {
     "id": "engine_row_compile_one_59c7b064",
     "file": "src/engine/row.rs",
-    "line": 802,
+    "line": 803,
     "decision": "Self::is_select(stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20802,7 +20802,7 @@
   {
     "id": "engine_row_run_query_21761479",
     "file": "src/engine/row.rs",
-    "line": 862,
+    "line": 863,
     "decision": "let Some(result) = self.run_attach_detach(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20812,7 +20812,7 @@
   {
     "id": "engine_row_run_query_ae3dbd11",
     "file": "src/engine/row.rs",
-    "line": 866,
+    "line": 867,
     "decision": "let Some(result) = self.run_foreign_key_pragma(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20822,7 +20822,7 @@
   {
     "id": "engine_row_run_query_73f69e09",
     "file": "src/engine/row.rs",
-    "line": 868,
+    "line": 869,
     "decision": "!result.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20832,7 +20832,7 @@
   {
     "id": "engine_row_run_query_bb8ec835",
     "file": "src/engine/row.rs",
-    "line": 874,
+    "line": 875,
     "decision": "Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20842,7 +20842,7 @@
   {
     "id": "engine_row_run_query_eb834927",
     "file": "src/engine/row.rs",
-    "line": 881,
+    "line": 882,
     "decision": "Self::is_schema_changing(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20852,7 +20852,7 @@
   {
     "id": "engine_row_run_query_73f69e09_2",
     "file": "src/engine/row.rs",
-    "line": 884,
+    "line": 885,
     "decision": "!result.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20862,7 +20862,7 @@
   {
     "id": "engine_row_explain_plan_88ef8800",
     "file": "src/engine/row.rs",
-    "line": 893,
+    "line": 894,
     "decision": "!Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21242,7 +21242,7 @@
   {
     "id": "engine_row_foreign_key_declared_d49bb5ad",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 132,
+    "line": 133,
     "decision": "match constraint {\n                ColumnConstraint::References(clause) => keys.push(Declared {\n                    columns: vec![column.name.clone()],\n                    clause: clause.clone(),\n                }),\n                ColumnConstraint::Deferrable(deferrability) => {\n                    if let Some(key) = keys.last_mut() {\n                        key.clause.deferrable = Some(*deferrability);\n                    }\n                }\n                _ => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21252,7 +21252,7 @@
   {
     "id": "engine_row_foreign_key_declared_f6f592a5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 138,
+    "line": 139,
     "decision": "let Some(key) = keys.last_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21262,7 +21262,7 @@
   {
     "id": "engine_row_foreign_key_declared_9147aa61",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 147,
+    "line": 148,
     "decision": "let TableConstraint::ForeignKey { columns, clause } = constraint",
     "conditions": 1,
     "vectors_required": 2,
@@ -21272,7 +21272,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_8384e94b",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 207,
+    "line": 208,
     "decision": "let Some(alias) = table.rowid_alias.and_then(|i| table.columns.get(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21282,7 +21282,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_95a05465",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 218,
+    "line": 219,
     "decision": "is_key",
     "conditions": 1,
     "vectors_required": 2,
@@ -21292,7 +21292,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_1140e2d6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 224,
+    "line": 225,
     "decision": "let TableConstraint::PrimaryKey(terms) = constraint",
     "conditions": 1,
     "vectors_required": 2,
@@ -21302,7 +21302,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_5968d03f",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 239,
+    "line": 240,
     "decision": "let Some(index) = autoindexes(&only_primary).into_iter().next()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21312,7 +21312,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_801def62",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 240,
+    "line": 241,
     "decision": "index.columns.len() == count",
     "conditions": 1,
     "vectors_required": 2,
@@ -21322,7 +21322,7 @@
   {
     "id": "engine_row_foreign_key_is_parent_key_2304e27d",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 259,
+    "line": 260,
     "decision": "same_set(&primary_key(table))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21332,7 +21332,7 @@
   {
     "id": "engine_row_foreign_key_resolve_1965c9d3",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 289,
+    "line": 290,
     "decision": "dropping",
     "conditions": 1,
     "vectors_required": 2,
@@ -21342,7 +21342,7 @@
   {
     "id": "engine_row_foreign_key_resolve_20947b99",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 297,
+    "line": 298,
     "decision": "clause.columns.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21352,7 +21352,7 @@
   {
     "id": "engine_row_foreign_key_resolve_f3447605",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 311,
+    "line": 312,
     "decision": "parent_columns.len() != declared.columns.len()\n        || comparisons.len() != parent_columns.len()\n        || !is_parent_key(parent, &parent_columns)",
     "conditions": 3,
     "vectors_required": 4,
@@ -21362,7 +21362,7 @@
   {
     "id": "engine_row_foreign_key_resolve_1965c9d3_2",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 315,
+    "line": 316,
     "decision": "dropping",
     "conditions": 1,
     "vectors_required": 2,
@@ -21372,7 +21372,7 @@
   {
     "id": "engine_row_foreign_key_key_of_24ac9cae",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 345,
+    "line": 346,
     "decision": "match cell {\n                Cell::Null => return None,\n                Cell::Int(i) => Value::Integer(i),\n                Cell::Real(r) => Value::Real(r),\n                Cell::Text(s) => Value::Text(s.into()),\n                Cell::Blob(b) => Value::Blob(b.into()),\n                other => return Some(Part::Text(format!(\"{other:?}\"))),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21382,7 +21382,7 @@
   {
     "id": "engine_row_foreign_key_key_of_78f68974",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 354,
+    "line": 355,
     "decision": "match value {\n                Value::Null => return None,\n                Value::Integer(i) => Part::Int(i),\n                Value::Real(r) => real_part(r),\n                Value::Text(s) => Part::Text(match collation {\n                    Collation::Binary => s.to_string(),\n                    Collation::NoCase => s.to_ascii_lowercase(),\n                    Collation::RTrim => s.trim_end_matches(' ').to_string(),\n                }),\n                Value::Blob(b) => Part::Blob(b.to_vec()),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21392,7 +21392,7 @@
   {
     "id": "engine_row_foreign_key_key_of_7ca14e73",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 358,
+    "line": 359,
     "decision": "match collation {\n                    Collation::Binary => s.to_string(),\n                    Collation::NoCase => s.to_ascii_lowercase(),\n                    Collation::RTrim => s.trim_end_matches(' ').to_string(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21402,7 +21402,7 @@
   {
     "id": "engine_row_foreign_key_real_part_cc42563d",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 373,
+    "line": 374,
     "decision": "match value {\n        Value::Integer(i) => Part::Int(i),\n        _ => Part::Real(r.to_bits()),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21412,7 +21412,7 @@
   {
     "id": "engine_row_foreign_key_key_state_e9c67f6f",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 403,
+    "line": 404,
     "decision": "!exists(&key.child)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21422,7 +21422,7 @@
   {
     "id": "engine_row_foreign_key_key_state_3e423dc5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 406,
+    "line": 407,
     "decision": "exists(&key.parent)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21432,7 +21432,7 @@
   {
     "id": "engine_row_foreign_key_key_state_7d1cd906",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 413,
+    "line": 414,
     "decision": "state.parents.contains(&child)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21442,7 +21442,7 @@
   {
     "id": "engine_row_foreign_key_database_c3207a33",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 425,
+    "line": 426,
     "decision": "index == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -21452,7 +21452,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_f5fb7f17",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 439,
+    "line": 440,
     "decision": "let P4::DropTable { name, .. } = &instruction.p4",
     "conditions": 1,
     "vectors_required": 2,
@@ -21462,7 +21462,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_ee701e31",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 442,
+    "line": 443,
     "decision": "instruction.opcode != Opcode::OpenWrite || instruction.p5 & OPFLAG_P2ISREG != 0",
     "conditions": 2,
     "vectors_required": 3,
@@ -21472,7 +21472,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_ac0d0c89",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 450,
+    "line": 451,
     "decision": "let Some(table) = engine.catalog()?.0.iter().find(|t| t.root_page == root)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21482,7 +21482,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_51aa5751",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 462,
+    "line": 463,
     "decision": "let Some(parent) = written.get(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21492,7 +21492,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_cd8974a4",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 471,
+    "line": 472,
     "decision": "!declared.clause.table.eq_ignore_ascii_case(&name)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21502,7 +21502,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_3b3e3d39",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 479,
+    "line": 480,
     "decision": "deletes || updates",
     "conditions": 2,
     "vectors_required": 3,
@@ -21512,7 +21512,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_61db9430",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 485,
+    "line": 486,
     "decision": "!changed",
     "conditions": 1,
     "vectors_required": 2,
@@ -21522,7 +21522,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_1e9e14df",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 497,
+    "line": 498,
     "decision": "!self.foreign_keys",
     "conditions": 1,
     "vectors_required": 2,
@@ -21532,7 +21532,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_32b61347",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 502,
+    "line": 503,
     "decision": "targets.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21542,7 +21542,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_53f63704",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 552,
+    "line": 553,
     "decision": "match cached_create_table(child) {\n                    Ok(create) => declared(&create),\n                    // A key this cannot read is a key it cannot enforce.\n                    Err(_) if child.sql.to_ascii_uppercase().contains(\"REFERENCES\") => {\n                        return Err(EngineError::new(\n                            ErrorKind::Unsupported,\n                            format!(\"cannot read the foreign keys of \\\"{}\\\"\", child.name),\n                        ));\n                    }\n                    Err(_) => Vec::new(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21552,7 +21552,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_2de8c378",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 555,
+    "line": 556,
     "decision": "child.sql.to_ascii_uppercase().contains(\"REFERENCES\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -21562,7 +21562,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_da945097",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 565,
+    "line": 566,
     "decision": "parent.is_none() && entry(&child.name).is_none_or(|c| c.dropped)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21572,7 +21572,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_88b94069",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 582,
+    "line": 583,
     "decision": "replaceable\n                        && key.child.eq_ignore_ascii_case(&key.parent)\n                        && is_action(key.on_delete)\n                        && !before.referenced.is_empty()",
     "conditions": 4,
     "vectors_required": 5,
@@ -21582,7 +21582,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_f3ee994b",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 596,
+    "line": 597,
     "decision": "acts",
     "conditions": 1,
     "vectors_required": 2,
@@ -21592,7 +21592,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_45791839",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 644,
+    "line": 646,
     "decision": "removed && restricted",
     "conditions": 2,
     "vectors_required": 3,
@@ -21602,7 +21602,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_297225bf",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 647,
+    "line": 649,
     "decision": "orphaned(before, &after)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21612,7 +21612,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_b9843a1c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 648,
+    "line": 650,
     "decision": "autocommit || !(key.deferred || self.defer_foreign_keys)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21622,7 +21622,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 661,
+    "line": 663,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21632,7 +21632,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b233fcd5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 672,
+    "line": 674,
     "decision": "!known",
     "conditions": 1,
     "vectors_required": 2,
@@ -21642,7 +21642,7 @@
   {
     "id": "engine_row_foreign_key_check_deferred_keys_a67aa2d8",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 684,
+    "line": 686,
     "decision": "orphaned(&watched.before, &engine.key_state(&watched.key)?)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21652,7 +21652,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_ffb4e100",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 698,
+    "line": 700,
     "decision": "!matches!(\n            tokens.first().map(|t| &t.kind),\n            Some(TokenKind::Keyword(Keyword::PRAGMA))\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -21662,7 +21662,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_84f058b5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 707,
+    "line": 709,
     "decision": "match *pragma {\n            Pragma::ForeignKeys { value, .. } => {\n                let rows = match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                };\n                let columns = if rows.is_empty() {\n                    Vec::new()\n                } else {\n                    vec![\"foreign_keys\".to_string()]\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::DeferForeignKeys { value, .. } => {\n                let (columns, rows) = match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::ForeignKeyList { table, .. } => Some(self.foreign_key_list(&table)),\n            Pragma::ForeignKeyCheck { table, .. } => Some(self.foreign_key_check(table.as_deref())),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21672,7 +21672,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_c6d21102",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 709,
+    "line": 711,
     "decision": "match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21682,7 +21682,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 713,
+    "line": 715,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21692,7 +21692,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_110662f7",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 719,
+    "line": 721,
     "decision": "rows.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21702,7 +21702,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_3e601f55",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 727,
+    "line": 729,
     "decision": "match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21712,8 +21712,18 @@
   {
     "id": "engine_row_foreign_key_foreign_key_list_72dae03c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 756,
+    "line": 758,
     "decision": "match a.unwrap_or(ForeignKeyAction::NoAction) {\n                    ForeignKeyAction::NoAction => \"NO ACTION\",\n                    ForeignKeyAction::Restrict => \"RESTRICT\",\n                    ForeignKeyAction::SetNull => \"SET NULL\",\n                    ForeignKeyAction::SetDefault => \"SET DEFAULT\",\n                    ForeignKeyAction::Cascade => \"CASCADE\",\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "engine_row_foreign_key_actions_follow_4581268a",
+    "file": "src/engine/row/foreign_key/actions.rs",
+    "line": 69,
+    "decision": "match self.to.get(&identity) {\n            Some(now) => Some(now.clone()),\n            None => (!self.taken.contains(&identity)).then_some(identity),\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -21722,7 +21732,7 @@
   {
     "id": "engine_row_foreign_key_actions_param_a58944c2",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 68,
+    "line": 98,
     "decision": "match cell {\n        Cell::Int(i) => Value::Integer(i),\n        Cell::Real(r) => Value::Real(r),\n        Cell::Text(s) => Value::Text(s.into()),\n        Cell::Blob(b) => Value::Blob(b.into()),\n        _ => Value::Null,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21732,68 +21742,8 @@
   {
     "id": "engine_row_foreign_key_actions_identity_columns_25d90169",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 79,
+    "line": 109,
     "decision": "table.without_rowid",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "engine_row_foreign_key_actions_change_of_1d398e61",
-    "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 111,
-    "decision": "taken",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "engine_row_foreign_key_actions_change_of_5489f3dc",
-    "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 118,
-    "decision": "match now.iter().find(|r| exact(&r.identity) == id) {\n        Some(row) if appeared.is_empty() => moved_to(row),\n        Some(_) => Change::Unknown,\n        None if key.parent_deleted && (appeared.is_empty() || !key.parent_updated) => {\n            Change::Deleted\n        }\n        None => match appeared.as_slice() {\n            [row] if vanished == 1 => moved_to(row),\n            _ => Change::Unknown,\n        },\n    }",
-    "conditions": 0,
-    "vectors_required": 0,
-    "compiler_void": true,
-    "wildcard_risk": false
-  },
-  {
-    "id": "engine_row_foreign_key_actions_change_of_16e8a41d",
-    "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 119,
-    "decision": "appeared.is_empty()",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "engine_row_foreign_key_actions_change_of_11616171",
-    "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 121,
-    "decision": "key.parent_deleted && (appeared.is_empty() || !key.parent_updated)",
-    "conditions": 3,
-    "vectors_required": 4,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "engine_row_foreign_key_actions_change_of_3f2f6e2e",
-    "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 124,
-    "decision": "match appeared.as_slice() {\n            [row] if vanished == 1 => moved_to(row),\n            _ => Change::Unknown,\n        }",
-    "conditions": 0,
-    "vectors_required": 0,
-    "compiler_void": true,
-    "wildcard_risk": true
-  },
-  {
-    "id": "engine_row_foreign_key_actions_change_of_88ad0d6a",
-    "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 125,
-    "decision": "vanished == 1",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -21802,7 +21752,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_9130563c",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 144,
+    "line": 139,
     "decision": "cascade && updated",
     "conditions": 2,
     "vectors_required": 3,
@@ -21812,7 +21762,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_303a6a2e",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 161,
+    "line": 156,
     "decision": "cascade && !updated",
     "conditions": 2,
     "vectors_required": 3,
@@ -21822,7 +21772,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_8cc1b40b",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 169,
+    "line": 164,
     "decision": "cascade",
     "conditions": 1,
     "vectors_required": 2,
@@ -21832,7 +21782,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_32cea60f",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 181,
+    "line": 176,
     "decision": "action != ForeignKeyAction::SetDefault",
     "conditions": 1,
     "vectors_required": 2,
@@ -21842,7 +21792,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_0d6fada4",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 190,
+    "line": 185,
     "decision": "let Some(default) = default_of(child, column)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21852,7 +21802,7 @@
   {
     "id": "engine_row_foreign_key_actions_default_of_a21ddefb",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 205,
+    "line": 200,
     "decision": "match c {\n        ColumnConstraint::Default(DefaultValue::Literal(e) | DefaultValue::Paren(e)) => {\n            Some(e.clone())\n        }\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21862,7 +21812,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_replaced_086ef622",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 256,
+    "line": 251,
     "decision": "replaced.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21872,7 +21822,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_replaced_2d5565aa",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 275,
+    "line": 270,
     "decision": "referenced && key.on_delete == ForeignKeyAction::Restrict && !self.defer_foreign_keys",
     "conditions": 3,
     "vectors_required": 4,
@@ -21882,7 +21832,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_replaced_6a416538",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 279,
+    "line": 274,
     "decision": "is_action(key.on_delete)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21892,7 +21842,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_foreign_key_actions_d7ff8291",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 307,
+    "line": 313,
     "decision": "!acted",
     "conditions": 1,
     "vectors_required": 2,
@@ -21900,9 +21850,29 @@
     "wildcard_risk": false
   },
   {
+    "id": "engine_row_foreign_key_actions_apply_key_636c0a6f",
+    "file": "src/engine/row/foreign_key/actions.rs",
+    "line": 342,
+    "decision": "key.parent_updated",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "engine_row_foreign_key_actions_apply_key_bf72aeb2",
+    "file": "src/engine/row/foreign_key/actions.rs",
+    "line": 349,
+    "decision": "match after {\n                    Some(after) => after.key.as_ref() == Some(old),\n                    None => held.contains(old),\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_foreign_key_actions_apply_key_7d0e1bd7",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 330,
+    "line": 357,
     "decision": "gone.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21910,29 +21880,29 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_foreign_key_actions_apply_key_eee09261",
+    "id": "engine_row_foreign_key_actions_apply_key_51f53c24",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 352,
-    "decision": "match change {\n                Change::Deleted => (key.on_delete, None),\n                Change::Updated(cells) => (key.on_update, Some(cells.clone())),\n                Change::Unknown if key.parent_updated && is_action(key.on_update) => {\n                    return Err(unsupported(\n                        \"an update that moves several parent keys at once is not yet supported \\\n                         with a foreign key action\",\n                    ));\n                }\n                Change::Unknown => continue,\n            }",
+    "line": 375,
+    "decision": "match after {\n                Some(after) => (key.on_update, Some(after.cells.clone())),\n                None if key.parent_deleted => (key.on_delete, None),\n                None => continue,\n            }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_foreign_key_actions_apply_key_89446123",
+    "id": "engine_row_foreign_key_actions_apply_key_3ac4ee82",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 355,
-    "decision": "key.parent_updated && is_action(key.on_update)",
-    "conditions": 2,
-    "vectors_required": 3,
+    "line": 377,
+    "decision": "key.parent_deleted",
+    "conditions": 1,
+    "vectors_required": 2,
     "compiler_void": false,
     "wildcard_risk": false
   },
   {
     "id": "engine_row_foreign_key_actions_apply_key_dcdda620",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 363,
+    "line": 380,
     "decision": "!is_action(action)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21942,7 +21912,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_141158f8",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 370,
+    "line": 387,
     "decision": "match slot {\n                Some(program) => program,\n                None => slot.insert(action_program(\n                    child, key, action, updated, &identity, &catalog,\n                )?),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21952,7 +21922,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_e2b05fb0",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 376,
+    "line": 393,
     "decision": "match new {\n                Some(cells) if action == ForeignKeyAction::Cascade => {\n                    cells.into_iter().map(param).collect()\n                }\n                _ => Vec::new(),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21962,7 +21932,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_e4e6b474",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 377,
+    "line": 394,
     "decision": "action == ForeignKeyAction::Cascade",
     "conditions": 1,
     "vectors_required": 2,
@@ -21972,7 +21942,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_35572aad",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 387,
+    "line": 404,
     "decision": "!vm.replaced_rows().is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -71782,7 +71752,7 @@
   {
     "id": "vm_row_program_register_operands_cd6c00b9",
     "file": "src/vm/row/program.rs",
-    "line": 849,
+    "line": 854,
     "decision": "match self {\n            // Control: jump targets, flags, modes -- no registers.\n            Opcode::Init\n            | Opcode::Goto\n            | Opcode::Once\n            | Opcode::BeginSubrtn\n            | Opcode::Halt\n            | Opcode::Transaction\n            | Opcode::AutoCommit\n            | Opcode::SetJournalMode\n            | Opcode::IntegrityCheck\n            | Opcode::Synchronous\n            | Opcode::Checkpoint\n            | Opcode::WalAutocheckpoint\n            | Opcode::AggReset\n            | Opcode::Jump => NONE,\n            Opcode::Gosub\n            | Opcode::Return\n            | Opcode::IfNot\n            | Opcode::IfNotZero\n            | Opcode::IfPos\n            | Opcode::DecrJumpZero\n            | Opcode::IsNull\n            | Opcode::NotNull\n            | Opcode::MustBeInt\n            | Opcode::RealAffinity\n            | Opcode::Cast => P1,\n            Opcode::OffsetLimit => P1_P2_P3,\n\n            // Cursors: `p1` is the slot; `p2` a root page / jump target /\n            // source slot unless noted.\n            Opcode::OpenRead\n            | Opcode::OpenWrite\n            | Opcode::OpenEphemeral\n            | Opcode::OpenDup\n            | Opcode::Rewind\n            | Opcode::Last\n            | Opcode::Next\n            | Opcode::NullRow\n            | Opcode::Delete\n            | Opcode::IdxRewind\n            | Opcode::IdxLast\n            | Opcode::IdxNext\n            | Opcode::IdxPrev\n            | Opcode::AutoIndexNext\n            | Opcode::SorterSort\n            | Opcode::SorterNext\n            | Opcode::Sort\n            | Opcode::HashAggOpen\n            | Opcode::HashAggRewind\n            | Opcode::HashAggNext\n            | Opcode::CreateTable\n            | Opcode::DropTable\n            | Opcode::CreateIndex\n            | Opcode::DropIndex\n            | Opcode::CreateView\n            | Opcode::DropView\n            | Opcode::Analyze => NONE,\n            Opcode::OpenPseudo\n            | Opcode::Rowid\n            | Opcode::Sequence\n            | Opcode::NewRowid\n            | Opcode::Count\n            | Opcode::IdxRowid\n            | Opcode::AutoIndexRowid\n            | Opcode::IdxInsert\n            | Opcode::IdxDelete\n            | Opcode::SorterInsert\n            | Opcode::SorterData\n            | Opcode::HashAggFind\n            | Opcode::HashAggData => P2,\n            // `SorterOpen`'s `p2` is the LIMIT register when `p5 != 0`;\n            // treating it as a register when `p5 == 0` (codegen emits 0\n            // there) over-reserves nothing.\n            Opcode::SorterOpen => P2,\n            Opcode::Column\n            | Opcode::SeekRowid\n            | Opcode::Found\n            | Opcode::Filter\n            | Opcode::FilterAdd\n            | Opcode::IdxLE\n            | Opcode::NoConflict\n            | Opcode::SeekIndexEq\n            | Opcode::SeekIndexGE\n            | Opcode::IdxCompareGT\n            | Opcode::IdxCompareGE\n            | Opcode::AutoIndexSeek\n            | Opcode::AggFinal => P3,\n            Opcode::Insert | Opcode::AutoIndexInsert | Opcode::Update => P2_P3,\n\n            // Compare: `r[p1] <op> r[p3]`, jump `p2`.\n            Opcode::Eq | Opcode::Ge | Opcode::Gt | Opcode::Le | Opcode::Lt => P1_P3,\n\n            // Arithmetic: two sources, one destination.\n            Opcode::Add\n            | Opcode::Subtract\n            | Opcode::Multiply\n            | Opcode::Divide\n            | Opcode::Remainder\n            | Opcode::BitAnd\n            | Opcode::BitOr\n            | Opcode::ShiftLeft\n            | Opcode::ShiftRight\n            | Opcode::Concat => P1_P2_P3,\n            Opcode::Not | Opcode::BitNot | Opcode::Copy | Opcode::Compare => P1_P2,\n\n            // Functions/aggregates: `p2` is the first argument register;\n            // `AggStep`'s `p1` is an aggregate slot, `HashAggStep`'s `p3` a\n            // cursor slot.\n            Opcode::Function => P2_P3,\n            Opcode::AggStep | Opcode::HashAggStep => P2,\n\n            // Loads: `p1` is the literal for `Integer`, unused otherwise.\n            Opcode::Integer\n            | Opcode::Int64\n            | Opcode::Real\n            | Opcode::Blob\n            | Opcode::String8\n            | Opcode::Variable => P2,\n            Opcode::Null => P2_P3,\n            // `p1..p1+p2` source range, `p3` destination / `p2` count.\n            Opcode::MakeRecord => P1_P3,\n            Opcode::ResultRow => P1,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -71792,7 +71762,7 @@
   {
     "id": "vm_row_program_max_register_80558028",
     "file": "src/vm/row/program.rs",
-    "line": 990,
+    "line": 995,
     "decision": "ops.p1",
     "conditions": 1,
     "vectors_required": 2,
@@ -71802,7 +71772,7 @@
   {
     "id": "vm_row_program_max_register_80558651",
     "file": "src/vm/row/program.rs",
-    "line": 993,
+    "line": 998,
     "decision": "ops.p2",
     "conditions": 1,
     "vectors_required": 2,
@@ -71812,7 +71782,7 @@
   {
     "id": "vm_row_program_max_register_80558286",
     "file": "src/vm/row/program.rs",
-    "line": 996,
+    "line": 1001,
     "decision": "ops.p3",
     "conditions": 1,
     "vectors_required": 2,
@@ -71822,7 +71792,7 @@
   {
     "id": "vm_row_program_max_register_a5a36431",
     "file": "src/vm/row/program.rs",
-    "line": 999,
+    "line": 1004,
     "decision": "matches!(self.opcode, Opcode::ResultRow | Opcode::MakeRecord)",
     "conditions": 1,
     "vectors_required": 2,
@@ -71832,7 +71802,7 @@
   {
     "id": "vm_row_program_max_register_02cd45a2",
     "file": "src/vm/row/program.rs",
-    "line": 1002,
+    "line": 1007,
     "decision": "let Some(last) = self\n                .p2\n                .checked_sub(1)\n                .filter(|n| *n >= 0)\n                .and_then(|n| self.p1.checked_add(n))",
     "conditions": 1,
     "vectors_required": 2,
@@ -72262,7 +72232,7 @@
   {
     "id": "vm_row_vm_connection_state_7ddf9d32",
     "file": "src/vm/row/vm.rs",
-    "line": 533,
+    "line": 547,
     "decision": "counts_changes",
     "conditions": 1,
     "vectors_required": 2,
@@ -72272,8 +72242,18 @@
   {
     "id": "vm_row_vm_record_replaced_faaf46ac",
     "file": "src/vm/row/vm.rs",
-    "line": 555,
+    "line": 569,
     "decision": "count == 0",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_vm_record_moved_430a14d4",
+    "file": "src/vm/row/vm.rs",
+    "line": 594,
+    "decision": "instr.p3 == 0",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -72282,7 +72262,7 @@
   {
     "id": "vm_row_vm_count_change_9f88b343",
     "file": "src/vm/row/vm.rs",
-    "line": 571,
+    "line": 618,
     "decision": "p5 & super::program::OPFLAG_NCHANGE != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -72292,7 +72272,7 @@
   {
     "id": "vm_row_vm_set_null_row_4b6b8fc7",
     "file": "src/vm/row/vm.rs",
-    "line": 592,
+    "line": 639,
     "decision": "idx >= self.null_rows.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72302,7 +72282,7 @@
   {
     "id": "vm_row_vm_set_null_row_90284c31",
     "file": "src/vm/row/vm.rs",
-    "line": 595,
+    "line": 642,
     "decision": "let Some(cell) = self.null_rows.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72312,7 +72292,7 @@
   {
     "id": "vm_row_vm_clear_null_row_90284c31",
     "file": "src/vm/row/vm.rs",
-    "line": 606,
+    "line": 653,
     "decision": "let Some(cell) = self.null_rows.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72322,7 +72302,7 @@
   {
     "id": "vm_row_vm_next_sequence_f0807909",
     "file": "src/vm/row/vm.rs",
-    "line": 626,
+    "line": 673,
     "decision": "idx >= self.sequences.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72332,7 +72312,7 @@
   {
     "id": "vm_row_vm_set_cursor_root_5774e099",
     "file": "src/vm/row/vm.rs",
-    "line": 652,
+    "line": 699,
     "decision": "idx >= self.cursor_roots.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72342,7 +72322,7 @@
   {
     "id": "vm_row_vm_set_cursor_root_5d72ca14",
     "file": "src/vm/row/vm.rs",
-    "line": 655,
+    "line": 702,
     "decision": "let Some(cell) = self.cursor_roots.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72352,7 +72332,7 @@
   {
     "id": "vm_row_vm_index_7f3b3636",
     "file": "src/vm/row/vm.rs",
-    "line": 687,
+    "line": 734,
     "decision": "reg < 0 || reg as usize > MAX_REGISTERS",
     "conditions": 2,
     "vectors_required": 3,
@@ -72362,7 +72342,7 @@
   {
     "id": "vm_row_vm_bounded_count_ac8b20ca",
     "file": "src/vm/row/vm.rs",
-    "line": 694,
+    "line": 741,
     "decision": "match usize::try_from(count) {\n            Ok(n) if n <= MAX_REGISTERS => Ok(n),\n            _ => Err(ExecError::RegisterRangeTooLarge { opcode, count }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72372,7 +72352,7 @@
   {
     "id": "vm_row_vm_bounded_count_13c66d0a",
     "file": "src/vm/row/vm.rs",
-    "line": 695,
+    "line": 742,
     "decision": "n <= MAX_REGISTERS",
     "conditions": 1,
     "vectors_required": 2,
@@ -72382,7 +72362,7 @@
   {
     "id": "vm_row_vm_register_e38b72f9",
     "file": "src/vm/row/vm.rs",
-    "line": 705,
+    "line": 752,
     "decision": "let Some(v) = usize::try_from(reg)\n            .ok()\n            .and_then(|i| self.registers.get(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -72392,7 +72372,7 @@
   {
     "id": "vm_row_vm_set_register_7c201ec9",
     "file": "src/vm/row/vm.rs",
-    "line": 739,
+    "line": 786,
     "decision": "let Some(slot) = usize::try_from(reg)\n            .ok()\n            .and_then(|i| self.registers.get_mut(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -72402,7 +72382,7 @@
   {
     "id": "vm_row_vm_set_register_cold_083d4851",
     "file": "src/vm/row/vm.rs",
-    "line": 752,
+    "line": 799,
     "decision": "idx >= self.registers.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72412,7 +72392,7 @@
   {
     "id": "vm_row_vm_set_register_cold_f1a403e1",
     "file": "src/vm/row/vm.rs",
-    "line": 755,
+    "line": 802,
     "decision": "let Some(slot) = self.registers.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72422,7 +72402,7 @@
   {
     "id": "vm_row_vm_take_register_e4b67a1e",
     "file": "src/vm/row/vm.rs",
-    "line": 765,
+    "line": 812,
     "decision": "match self.registers.get_mut(idx) {\n            Some(slot) => std::mem::replace(slot, Value::Null),\n            None => Value::Null,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72432,7 +72412,7 @@
   {
     "id": "vm_row_vm_set_pseudo_reg_4638687e",
     "file": "src/vm/row/vm.rs",
-    "line": 779,
+    "line": 826,
     "decision": "idx >= self.pseudo_regs.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72442,7 +72422,7 @@
   {
     "id": "vm_row_vm_set_pseudo_reg_6e8c6a40",
     "file": "src/vm/row/vm.rs",
-    "line": 782,
+    "line": 829,
     "decision": "let Some(cell) = self.pseudo_regs.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72452,7 +72432,7 @@
   {
     "id": "vm_row_vm_set_pseudo_reg_b28c7ddf",
     "file": "src/vm/row/vm.rs",
-    "line": 785,
+    "line": 832,
     "decision": "let Some(cache) = self.pseudo_headers.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72462,7 +72442,7 @@
   {
     "id": "vm_row_vm_pseudo_column_dbda7ff1",
     "file": "src/vm/row/vm.rs",
-    "line": 812,
+    "line": 859,
     "decision": "match self.register(reg)? {\n            Value::Blob(bytes) => Rc::clone(bytes),\n            Value::Null => return Ok(Value::Null),\n            other => {\n                return Err(ExecError::MalformedInstruction {\n                    opcode,\n                    reason: format!(\"pseudo-cursor register holds {other:?}, not a record blob\"),\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72472,7 +72452,7 @@
   {
     "id": "vm_row_vm_pseudo_column_4e63ee9c",
     "file": "src/vm/row/vm.rs",
-    "line": 823,
+    "line": 870,
     "decision": "idx >= self.pseudo_headers.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72482,7 +72462,7 @@
   {
     "id": "vm_row_vm_pseudo_column_ef462e9a",
     "file": "src/vm/row/vm.rs",
-    "line": 836,
+    "line": 883,
     "decision": "!hit",
     "conditions": 1,
     "vectors_required": 2,
@@ -72492,7 +72472,7 @@
   {
     "id": "vm_row_vm_open_cursor_1d26a3c0",
     "file": "src/vm/row/vm.rs",
-    "line": 854,
+    "line": 901,
     "decision": "idx >= self.cursors.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72502,7 +72482,7 @@
   {
     "id": "vm_row_vm_open_cursor_afea3b97",
     "file": "src/vm/row/vm.rs",
-    "line": 857,
+    "line": 904,
     "decision": "let Some(cell) = self.cursors.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72512,7 +72492,7 @@
   {
     "id": "vm_row_vm_set_agg_context_77141b09",
     "file": "src/vm/row/vm.rs",
-    "line": 894,
+    "line": 941,
     "decision": "idx >= self.agg_contexts.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72522,7 +72502,7 @@
   {
     "id": "vm_row_vm_set_agg_context_acce5e57",
     "file": "src/vm/row/vm.rs",
-    "line": 898,
+    "line": 945,
     "decision": "let Some(cell) = self.agg_contexts.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72532,7 +72512,7 @@
   {
     "id": "vm_row_vm_clear_agg_context_acce5e57",
     "file": "src/vm/row/vm.rs",
-    "line": 920,
+    "line": 967,
     "decision": "let Some(cell) = self.agg_contexts.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72542,7 +72522,7 @@
   {
     "id": "vm_row_vm_reserve_registers_b7e776e8",
     "file": "src/vm/row/vm.rs",
-    "line": 952,
+    "line": 999,
     "decision": "len <= MAX_REGISTERS && len > self.registers.len()",
     "conditions": 2,
     "vectors_required": 3,
@@ -72552,7 +72532,7 @@
   {
     "id": "vm_row_vm_compare_jump_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 970,
+    "line": 1017,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -72562,7 +72542,7 @@
   {
     "id": "vm_row_vm_compare_jump_23d213e7",
     "file": "src/vm/row/vm.rs",
-    "line": 973,
+    "line": 1020,
     "decision": "match &instr.p4 {\n        P4::CollSeq {\n            collation,\n            affinity,\n        } => (*collation, Affinity::from_p4_byte(*affinity)),\n        _ => (Collation::Binary, Affinity::Blob),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72572,7 +72552,7 @@
   {
     "id": "vm_row_vm_compare_jump_cd694948",
     "file": "src/vm/row/vm.rs",
-    "line": 983,
+    "line": 1030,
     "decision": "matches!(affinity, Affinity::Blob)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72582,7 +72562,7 @@
   {
     "id": "vm_row_vm_compare_jump_cd7ca58b",
     "file": "src/vm/row/vm.rs",
-    "line": 990,
+    "line": 1037,
     "decision": "holds(ord)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72592,7 +72572,7 @@
   {
     "id": "vm_row_vm_with_affinity_7d59aaf4",
     "file": "src/vm/row/vm.rs",
-    "line": 1002,
+    "line": 1049,
     "decision": "match affinity {\n        Affinity::Blob => false,\n        Affinity::Text => matches!(value, Value::Integer(_) | Value::Real(_)),\n        Affinity::Numeric | Affinity::Integer => matches!(value, Value::Text(_)),\n        Affinity::Real => matches!(value, Value::Text(_) | Value::Integer(_)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72602,7 +72582,7 @@
   {
     "id": "vm_row_vm_with_affinity_6276e00e",
     "file": "src/vm/row/vm.rs",
-    "line": 1008,
+    "line": 1055,
     "decision": "may_change",
     "conditions": 1,
     "vectors_required": 2,
@@ -72612,7 +72592,7 @@
   {
     "id": "vm_row_vm_binary_op_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1040,
+    "line": 1087,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -72622,7 +72602,7 @@
   {
     "id": "vm_row_vm_binary_op_reversed_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1060,
+    "line": 1107,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -72632,7 +72612,7 @@
   {
     "id": "vm_row_vm_arith_not_c701bad6",
     "file": "src/vm/row/vm.rs",
-    "line": 1071,
+    "line": 1118,
     "decision": "match vm.register(instr.p1)? {\n        Value::Null => Value::Null,\n        other => Value::Integer(i64::from(is_falsy(other))),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72642,7 +72622,7 @@
   {
     "id": "vm_row_vm_bit_not_df16c880",
     "file": "src/vm/row/vm.rs",
-    "line": 1080,
+    "line": 1127,
     "decision": "match vm.register(instr.p1)? {\n        Value::Null => Value::Null,\n        other => coerce::bit_not(other),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72652,7 +72632,7 @@
   {
     "id": "vm_row_vm_count_rows_9b493d1b",
     "file": "src/vm/row/vm.rs",
-    "line": 1091,
+    "line": 1138,
     "decision": "let Some(n) = cursor.count()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -72662,7 +72642,7 @@
   {
     "id": "vm_row_vm_count_rows_9d5359fa",
     "file": "src/vm/row/vm.rs",
-    "line": 1096,
+    "line": 1143,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -72672,7 +72652,7 @@
   {
     "id": "vm_row_vm_register_as_i64_9cb12e00",
     "file": "src/vm/row/vm.rs",
-    "line": 1104,
+    "line": 1151,
     "decision": "match vm.register(reg)? {\n        Value::Integer(i) => Ok(*i),\n        other => Err(ExecError::TypeMismatch {\n            opcode: \"control counter\",\n            found: value_kind(other),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72682,7 +72662,7 @@
   {
     "id": "vm_row_vm_seek_key_collations_d7611819",
     "file": "src/vm/row/vm.rs",
-    "line": 1129,
+    "line": 1176,
     "decision": "match p4 {\n        P4::SeekKey(collations) => Ok(Cow::Borrowed(collations.as_slice())),\n        P4::Int(n) => {\n            let count = Vm::bounded_count(\n                opcode,\n                i32::try_from(*n).map_err(|_| ExecError::MalformedInstruction {\n                    opcode,\n                    reason: format!(\"key count {n} does not fit in p4\"),\n                })?,\n            )?;\n            Ok(match BINARY_COLLATIONS.get(..count) {\n                Some(binary) => Cow::Borrowed(binary),\n                None => Cow::Owned(vec![Collation::Binary; count]),\n            })\n        }\n        other => Err(ExecError::MalformedInstruction {\n            opcode,\n            reason: format!(\"expected a SeekKey or Int P4 (key columns), got {other:?}\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72692,7 +72672,7 @@
   {
     "id": "vm_row_vm_seek_key_collations_d467c7dd",
     "file": "src/vm/row/vm.rs",
-    "line": 1139,
+    "line": 1186,
     "decision": "match BINARY_COLLATIONS.get(..count) {\n                Some(binary) => Cow::Borrowed(binary),\n                None => Cow::Owned(vec![Collation::Binary; count]),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72702,7 +72682,7 @@
   {
     "id": "vm_row_vm_into_vec_aa9325f1",
     "file": "src/vm/row/vm.rs",
-    "line": 1182,
+    "line": 1229,
     "decision": "match self {\n            KeyBuf::One(one) => one.into(),\n            KeyBuf::Many(many) => many,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72712,7 +72692,7 @@
   {
     "id": "vm_row_vm_deref_6148a107",
     "file": "src/vm/row/vm.rs",
-    "line": 1193,
+    "line": 1240,
     "decision": "match self {\n            KeyBuf::One(one) => one,\n            KeyBuf::Many(many) => many,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72722,7 +72702,7 @@
   {
     "id": "vm_row_vm_key_from_registers_2cd89f8b",
     "file": "src/vm/row/vm.rs",
-    "line": 1209,
+    "line": 1256,
     "decision": "let [_] = collations.as_ref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72732,7 +72712,7 @@
   {
     "id": "vm_row_vm_try_to_integer_b0f472d1",
     "file": "src/vm/row/vm.rs",
-    "line": 1231,
+    "line": 1278,
     "decision": "match v {\n        Value::Integer(i) => Some(*i),\n        #[allow(clippy::cast_possible_truncation)]\n        Value::Real(r) if r.fract() == 0.0 && r.is_finite() && in_i64_range(*r) => Some(*r as i64),\n        Value::Text(s) => match crate::coerce::numeric_text(s) {\n            Some(Value::Integer(i)) => Some(i),\n            Some(real) => try_to_integer(&real),\n            None => None,\n        },\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72742,7 +72722,7 @@
   {
     "id": "vm_row_vm_try_to_integer_260fb969",
     "file": "src/vm/row/vm.rs",
-    "line": 1234,
+    "line": 1281,
     "decision": "r.fract() == 0.0 && r.is_finite() && in_i64_range(*r)",
     "conditions": 3,
     "vectors_required": 4,
@@ -72752,7 +72732,7 @@
   {
     "id": "vm_row_vm_try_to_integer_5ee6b01e",
     "file": "src/vm/row/vm.rs",
-    "line": 1235,
+    "line": 1282,
     "decision": "match crate::coerce::numeric_text(s) {\n            Some(Value::Integer(i)) => Some(i),\n            Some(real) => try_to_integer(&real),\n            None => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72762,7 +72742,7 @@
   {
     "id": "vm_row_vm_parse_function_descriptor_67681780",
     "file": "src/vm/row/vm.rs",
-    "line": 1248,
+    "line": 1295,
     "decision": "!descriptor.ends_with(')')",
     "conditions": 1,
     "vectors_required": 2,
@@ -72772,7 +72752,7 @@
   {
     "id": "vm_row_vm_step_32f9c9ab",
     "file": "src/vm/row/vm.rs",
-    "line": 1279,
+    "line": 1326,
     "decision": "match instr.opcode {\n        Opcode::Init\n        | Opcode::Goto\n        | Opcode::Once\n        | Opcode::BeginSubrtn\n        | Opcode::Gosub\n        | Opcode::Return\n        | Opcode::Halt\n        | Opcode::Jump\n        | Opcode::IsNull\n        | Opcode::NotNull\n        | Opcode::IfNot\n        | Opcode::MustBeInt\n        | Opcode::OffsetLimit\n        | Opcode::IfPos\n        | Opcode::IfNotZero\n        | Opcode::DecrJumpZero => step_control(vm, pc, instr),\n        Opcode::Compare\n        | Opcode::Eq\n        | Opcode::Ge\n        | Opcode::Gt\n        | Opcode::Le\n        | Opcode::Lt\n        | Opcode::RealAffinity\n        | Opcode::Cast\n        | Opcode::Add\n        | Opcode::Subtract\n        | Opcode::Multiply\n        | Opcode::Divide\n        | Opcode::Remainder\n        | Opcode::Not\n        | Opcode::BitAnd\n        | Opcode::BitOr\n        | Opcode::ShiftLeft\n        | Opcode::ShiftRight\n        | Opcode::BitNot\n        | Opcode::Concat\n        | Opcode::Function => step_expr(vm, instr),\n        Opcode::Integer\n        | Opcode::Int64\n        | Opcode::Real\n        | Opcode::Blob\n        | Opcode::Null\n        | Opcode::String8\n        | Opcode::Variable\n        | Opcode::Copy\n        | Opcode::MakeRecord\n        | Opcode::ResultRow => step_value(vm, instr),\n        Opcode::Next => step_next(vm, instr),\n        Opcode::Column => step_column(vm, instr),\n        Opcode::Rewind\n        | Opcode::Last\n        | Opcode::Rowid\n        | Opcode::SeekRowid\n        | Opcode::NullRow\n        | Opcode::Sequence\n        | Opcode::Count\n        | Opcode::AutoIndexInsert\n        | Opcode::AutoIndexSeek\n        | Opcode::AutoIndexRowid\n        | Opcode::AutoIndexNext\n        | Opcode::OpenRead\n        | Opcode::OpenWrite\n        | Opcode::OpenDup\n        | Opcode::OpenPseudo\n        | Opcode::OpenEphemeral\n        | Opcode::IdxRewind\n        | Opcode::IdxLast\n        | Opcode::IdxNext\n        | Opcode::IdxPrev\n        | Opcode::IdxRowid\n        | Opcode::SeekIndexEq\n        | Opcode::SeekIndexGE\n        | Opcode::IdxCompareGT\n        | Opcode::IdxCompareGE\n        | Opcode::IdxLE\n        | Opcode::Found\n        | Opcode::Filter\n        | Opcode::FilterAdd\n        | Opcode::NoConflict => step_cursor_ops(vm, instr),\n        Opcode::SorterOpen\n        | Opcode::SorterInsert\n        | Opcode::SorterSort\n        | Opcode::Sort\n        | Opcode::HashAggRewind\n        | Opcode::SorterNext\n        | Opcode::HashAggNext\n        | Opcode::SorterData\n        | Opcode::HashAggOpen\n        | Opcode::HashAggFind\n        | Opcode::HashAggStep\n        | Opcode::HashAggData\n        | Opcode::AggStep\n        | Opcode::AggFinal\n        | Opcode::AggReset => step_sort_agg(vm, instr),\n        Opcode::Insert\n        | Opcode::Update\n        | Opcode::Delete\n        | Opcode::NewRowid\n        | Opcode::IdxInsert\n        | Opcode::IdxDelete => step_write(vm, instr),\n        Opcode::Transaction\n        | Opcode::AutoCommit\n        | Opcode::SetJournalMode\n        | Opcode::Synchronous\n        | Opcode::Checkpoint\n        | Opcode::WalAutocheckpoint\n        | Opcode::IntegrityCheck\n        | Opcode::CreateTable\n        | Opcode::CreateView\n        | Opcode::DropView\n        | Opcode::CreateIndex\n        | Opcode::DropTable\n        | Opcode::DropIndex\n        | Opcode::Analyze => step_schema(vm, instr),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72782,7 +72762,7 @@
   {
     "id": "vm_row_vm_step_next_9d5359fa",
     "file": "src/vm/row/vm.rs",
-    "line": 1403,
+    "line": 1450,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -72792,7 +72772,7 @@
   {
     "id": "vm_row_vm_step_column_cfdb8da9",
     "file": "src/vm/row/vm.rs",
-    "line": 1420,
+    "line": 1467,
     "decision": "vm.is_null_row(instr.p1)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -72802,7 +72782,7 @@
   {
     "id": "vm_row_vm_step_column_9f4dc610",
     "file": "src/vm/row/vm.rs",
-    "line": 1422,
+    "line": 1469,
     "decision": "let Some(reg) = vm.pseudo_reg(instr.p1)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72812,7 +72792,7 @@
   {
     "id": "vm_row_vm_execute_92c2e200",
     "file": "src/vm/row/vm.rs",
-    "line": 1460,
+    "line": 1507,
     "decision": "steps > MAX_STEPS",
     "conditions": 1,
     "vectors_required": 2,
@@ -72822,7 +72802,7 @@
   {
     "id": "vm_row_vm_execute_de5b92a8",
     "file": "src/vm/row/vm.rs",
-    "line": 1463,
+    "line": 1510,
     "decision": "match step(vm, pc, instr)? {\n            Step::Next => pc = pc.saturating_add(1),\n            Step::Jump(target) => pc = target,\n            Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),\n            Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72832,7 +72812,7 @@
   {
     "id": "vm_row_vm_compare_then_jump_c00e5783",
     "file": "src/vm/row/vm.rs",
-    "line": 1509,
+    "line": 1556,
     "decision": "match vm.register(5).unwrap() {\n            Value::Integer(i) => *i,\n            other => panic!(\"unexpected {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73940,10 +73920,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_write_step_write_76295823",
+    "id": "vm_row_vm_write_step_write_acfef1ed",
     "file": "src/vm/row/vm/write.rs",
     "line": 11,
-    "decision": "match instr.opcode {\n        Opcode::Insert => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // A storage-backed cursor takes the record bytes as they are\n            // (byte-exact with MakeRecord); in-memory ones decode them.\n            let inserted = match cursor.insert_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    let values = decode_record(&payload, encoding).map_err(|e| {\n                        ExecError::MalformedInstruction {\n                            opcode: \"Insert\",\n                            reason: e.to_string(),\n                        }\n                    })?;\n                    cursor.insert(rowid, values)?\n                }\n            };\n            if !inserted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Insert\",\n                    reason: \"cursor slot does not support insertion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            if instr.p5 & super::super::program::OPFLAG_LASTROWID != 0 {\n                vm.connection.last_insert_rowid = rowid;\n            }\n            Ok(Step::Next)\n        }\n\n        Opcode::Update => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            let updated = match cursor.update_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    // Cursor kinds without a combined rewrite (in-memory\n                    // fixtures, ephemeral tables) fall back to the\n                    // Delete+Insert pair a storage-backed cursor avoids.\n                    if !cursor.delete()? {\n                        return Err(ExecError::MalformedInstruction {\n                            opcode: \"Update\",\n                            reason: \"cursor slot does not support deletion\".to_string(),\n                        });\n                    }\n                    match cursor.insert_payload(rowid, &payload)? {\n                        Some(ok) => ok,\n                        None => {\n                            let values = decode_record(&payload, encoding).map_err(|e| {\n                                ExecError::MalformedInstruction {\n                                    opcode: \"Update\",\n                                    reason: e.to_string(),\n                                }\n                            })?;\n                            cursor.insert(rowid, values)?\n                        }\n                    }\n                }\n            };\n            if !updated {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Update\",\n                    reason: \"cursor slot does not support update\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n\n        Opcode::Delete => {\n            if instr.p5 & super::super::program::OPFLAG_REPLACED != 0 {\n                vm.record_replaced(instr.p1, instr.p2, instr.p3)?;\n            }\n            let deleted = vm.cursor_mut(instr.p1)?.delete()?;\n            if !deleted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Delete\",\n                    reason: \"cursor slot does not support deletion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n        Opcode::NewRowid => {\n            let next = vm.cursor(instr.p1)?.next_rowid()?;\n            // sqlite-rs: p5 != 0 with P4::Str(table) is AUTOINCREMENT —\n            // the schema hook consults/updates sqlite_sequence so a rowid\n            // is never reused after a delete.\n            let rowid = if instr.p5 != 0 {\n                let table = match &instr.p4 {\n                P4::Str(name) => name.clone(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"NewRowid\",\n                        reason: format!(\n                            \"AUTOINCREMENT requested (P5 nonzero) but P4 is not a table-name string, got {other:?}\"\n                        ),\n                    })\n                }\n            };\n                let max_from_table = next.saturating_sub(1);\n                vm.schema_storage\n                    .as_deref_mut()\n                    .ok_or(ExecError::SchemaStorageMissing { opcode: \"NewRowid\" })?\n                    .autoincrement_rowid(&table, max_from_table)\n                    .map_err(ExecError::SchemaStorageFailed)?\n            } else {\n                next\n            };\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::IdxInsert | Opcode::IdxDelete => {\n            let opcode = if instr.opcode == Opcode::IdxInsert {\n                \"IdxInsert\"\n            } else {\n                \"IdxDelete\"\n            };\n            let (key, collations) = key_from_registers(vm, opcode, instr.p2, &instr.p4)?;\n            let ok = if instr.opcode == Opcode::IdxInsert {\n                // sqlite-rs: on an ephemeral index the stored row is the key\n                // columns plus `p5` trailing payload columns.\n                let total = key.len().checked_add(usize::from(instr.p5)).ok_or(\n                    ExecError::RegisterRangeTooLarge {\n                        opcode,\n                        count: i32::from(instr.p5),\n                    },\n                )?;\n                let stored = register_range(vm, opcode, instr.p2, total)?;\n                let cursor = vm.cursor_mut(instr.p1)?;\n                match cursor.ephemeral_idx_insert(&key, &collations, stored) {\n                    Some(ok) => ok,\n                    None => cursor.idx_insert(key.into_vec())?,\n                }\n            } else {\n                vm.cursor_mut(instr.p1)?.idx_delete(&key)?\n            };\n            if !ok {\n                return Err(ExecError::MalformedInstruction {\n                    opcode,\n                    reason:\n                        \"cursor slot does not support this index operation, or no matching entry\"\n                            .to_string(),\n                });\n            }\n            Ok(Step::Next)\n        }\n\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_write\"),\n        }),\n    }",
+    "decision": "match instr.opcode {\n        Opcode::Insert => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // A storage-backed cursor takes the record bytes as they are\n            // (byte-exact with MakeRecord); in-memory ones decode them.\n            let inserted = match cursor.insert_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    let values = decode_record(&payload, encoding).map_err(|e| {\n                        ExecError::MalformedInstruction {\n                            opcode: \"Insert\",\n                            reason: e.to_string(),\n                        }\n                    })?;\n                    cursor.insert(rowid, values)?\n                }\n            };\n            if !inserted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Insert\",\n                    reason: \"cursor slot does not support insertion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            if instr.p5 & super::super::program::OPFLAG_LASTROWID != 0 {\n                vm.connection.last_insert_rowid = rowid;\n            }\n            Ok(Step::Next)\n        }\n\n        Opcode::Update => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            let updated = match cursor.update_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    // Cursor kinds without a combined rewrite (in-memory\n                    // fixtures, ephemeral tables) fall back to the\n                    // Delete+Insert pair a storage-backed cursor avoids.\n                    if !cursor.delete()? {\n                        return Err(ExecError::MalformedInstruction {\n                            opcode: \"Update\",\n                            reason: \"cursor slot does not support deletion\".to_string(),\n                        });\n                    }\n                    match cursor.insert_payload(rowid, &payload)? {\n                        Some(ok) => ok,\n                        None => {\n                            let values = decode_record(&payload, encoding).map_err(|e| {\n                                ExecError::MalformedInstruction {\n                                    opcode: \"Update\",\n                                    reason: e.to_string(),\n                                }\n                            })?;\n                            cursor.insert(rowid, values)?\n                        }\n                    }\n                }\n            };\n            if !updated {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Update\",\n                    reason: \"cursor slot does not support update\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n\n        Opcode::Delete => {\n            if instr.p5 & super::super::program::OPFLAG_MOVED != 0 {\n                vm.record_moved(instr)?;\n            }\n            if instr.p5 & super::super::program::OPFLAG_REPLACED != 0 {\n                vm.record_replaced(instr.p1, instr.p2, instr.p3)?;\n            }\n            let deleted = vm.cursor_mut(instr.p1)?.delete()?;\n            if !deleted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Delete\",\n                    reason: \"cursor slot does not support deletion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n        Opcode::NewRowid => {\n            let next = vm.cursor(instr.p1)?.next_rowid()?;\n            // sqlite-rs: p5 != 0 with P4::Str(table) is AUTOINCREMENT —\n            // the schema hook consults/updates sqlite_sequence so a rowid\n            // is never reused after a delete.\n            let rowid = if instr.p5 != 0 {\n                let table = match &instr.p4 {\n                P4::Str(name) => name.clone(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"NewRowid\",\n                        reason: format!(\n                            \"AUTOINCREMENT requested (P5 nonzero) but P4 is not a table-name string, got {other:?}\"\n                        ),\n                    })\n                }\n            };\n                let max_from_table = next.saturating_sub(1);\n                vm.schema_storage\n                    .as_deref_mut()\n                    .ok_or(ExecError::SchemaStorageMissing { opcode: \"NewRowid\" })?\n                    .autoincrement_rowid(&table, max_from_table)\n                    .map_err(ExecError::SchemaStorageFailed)?\n            } else {\n                next\n            };\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::IdxInsert | Opcode::IdxDelete => {\n            let opcode = if instr.opcode == Opcode::IdxInsert {\n                \"IdxInsert\"\n            } else {\n                \"IdxDelete\"\n            };\n            let (key, collations) = key_from_registers(vm, opcode, instr.p2, &instr.p4)?;\n            let ok = if instr.opcode == Opcode::IdxInsert {\n                // sqlite-rs: on an ephemeral index the stored row is the key\n                // columns plus `p5` trailing payload columns.\n                let total = key.len().checked_add(usize::from(instr.p5)).ok_or(\n                    ExecError::RegisterRangeTooLarge {\n                        opcode,\n                        count: i32::from(instr.p5),\n                    },\n                )?;\n                let stored = register_range(vm, opcode, instr.p2, total)?;\n                let cursor = vm.cursor_mut(instr.p1)?;\n                match cursor.ephemeral_idx_insert(&key, &collations, stored) {\n                    Some(ok) => ok,\n                    None => cursor.idx_insert(key.into_vec())?,\n                }\n            } else {\n                vm.cursor_mut(instr.p1)?.idx_delete(&key)?\n            };\n            if !ok {\n                return Err(ExecError::MalformedInstruction {\n                    opcode,\n                    reason:\n                        \"cursor slot does not support this index operation, or no matching entry\"\n                            .to_string(),\n                });\n            }\n            Ok(Step::Next)\n        }\n\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_write\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -74060,9 +74040,19 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_write_step_write_089eac87",
+    "id": "vm_row_vm_write_step_write_135087c6",
     "file": "src/vm/row/vm/write.rs",
     "line": 118,
+    "decision": "instr.p5 & super::super::program::OPFLAG_MOVED != 0",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_vm_write_step_write_089eac87",
+    "file": "src/vm/row/vm/write.rs",
+    "line": 121,
     "decision": "instr.p5 & super::super::program::OPFLAG_REPLACED != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -74072,7 +74062,7 @@
   {
     "id": "vm_row_vm_write_step_write_30ea7cb7",
     "file": "src/vm/row/vm/write.rs",
-    "line": 122,
+    "line": 125,
     "decision": "!deleted",
     "conditions": 1,
     "vectors_required": 2,
@@ -74082,7 +74072,7 @@
   {
     "id": "vm_row_vm_write_step_write_0d4a5508",
     "file": "src/vm/row/vm/write.rs",
-    "line": 136,
+    "line": 139,
     "decision": "instr.p5 != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -74092,7 +74082,7 @@
   {
     "id": "vm_row_vm_write_step_write_183c9d1b",
     "file": "src/vm/row/vm/write.rs",
-    "line": 137,
+    "line": 140,
     "decision": "match &instr.p4 {\n                P4::Str(name) => name.clone(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"NewRowid\",\n                        reason: format!(\n                            \"AUTOINCREMENT requested (P5 nonzero) but P4 is not a table-name string, got {other:?}\"\n                        ),\n                    })\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74102,7 +74092,7 @@
   {
     "id": "vm_row_vm_write_step_write_697a38ad",
     "file": "src/vm/row/vm/write.rs",
-    "line": 161,
+    "line": 164,
     "decision": "instr.opcode == Opcode::IdxInsert",
     "conditions": 1,
     "vectors_required": 2,
@@ -74112,7 +74102,7 @@
   {
     "id": "vm_row_vm_write_step_write_697a38ad_2",
     "file": "src/vm/row/vm/write.rs",
-    "line": 167,
+    "line": 170,
     "decision": "instr.opcode == Opcode::IdxInsert",
     "conditions": 1,
     "vectors_required": 2,
@@ -74122,7 +74112,7 @@
   {
     "id": "vm_row_vm_write_step_write_82fc9a9c",
     "file": "src/vm/row/vm/write.rs",
-    "line": 178,
+    "line": 181,
     "decision": "match cursor.ephemeral_idx_insert(&key, &collations, stored) {\n                    Some(ok) => ok,\n                    None => cursor.idx_insert(key.into_vec())?,\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74132,7 +74122,7 @@
   {
     "id": "vm_row_vm_write_step_write_73583101",
     "file": "src/vm/row/vm/write.rs",
-    "line": 185,
+    "line": 188,
     "decision": "!ok",
     "conditions": 1,
     "vectors_required": 2,

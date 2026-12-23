@@ -39,6 +39,11 @@ pub const OPFLAG_LASTROWID: u16 = 0x20;
 /// `P3` registers from `P2` (a `WITHOUT ROWID` key). See
 /// `Vm::replaced_rows`.
 pub const OPFLAG_REPLACED: u16 = 0x40;
+/// `p5` flag on the `Delete` half of an `UPDATE` that moves a row to a new
+/// rowid or primary key (#1065), `P4` naming the table. With `P3` 0 the
+/// new rowid is register `P2`; otherwise the old `P3`-column key starts at
+/// register `P2` and the new one follows it. See `Vm::moved_rows`.
+pub const OPFLAG_MOVED: u16 = 0x80;
 
 /// `PRAGMA journal_mode`'s two supported values, carried through
 /// `Opcode::SetJournalMode`'s `p1` (db-core#97).
