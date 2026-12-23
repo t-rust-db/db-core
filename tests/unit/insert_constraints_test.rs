@@ -445,3 +445,21 @@ fn index_keys_checks_and_unique_probes_see_the_stored_value() {
         .unwrap();
     assert_eq!(String::from_utf8_lossy(&check.stdout).trim(), "ok");
 }
+
+#[test]
+fn a_table_with_a_trigger_takes_no_insert() {
+    // A file sqlite3 wrote, so this runs without the CLI.
+    let db = TempDb::new("trigger");
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/triggers/trigger.db"
+        ),
+        db.path(),
+    )
+    .expect("copy sqlite3 fixture");
+    let mut e = RowEngine::open(db.path()).expect("open");
+    let err = e.run_query("INSERT INTO t VALUES (1)").unwrap_err();
+    assert!(err.message.contains("triggers"), "{}", err.message);
+    e.run_query("INSERT INTO log VALUES (2)").unwrap();
+}
