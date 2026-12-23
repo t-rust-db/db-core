@@ -6890,10 +6890,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_pragma_compile_pragma_54c3a923",
+    "id": "codegen_row_pragma_compile_pragma_e50268dc",
     "file": "src/codegen/row/pragma.rs",
     "line": 31,
-    "decision": "match pragma {\n        Pragma::JournalMode { journal_mode, .. } => {\n            let mode = match journal_mode {\n                PragmaJournalMode::Wal => JOURNAL_MODE_WAL,\n                PragmaJournalMode::Delete => JOURNAL_MODE_DELETE,\n            };\n            em.emit(Instruction::new(Opcode::SetJournalMode, mode, 0, 0));\n        }\n        Pragma::IntegrityCheck { quick, .. } => {\n            em.emit(Instruction::new(\n                Opcode::IntegrityCheck,\n                i32::from(*quick),\n                0,\n                0,\n            ));\n        }\n        Pragma::Synchronous { level, .. } => {\n            let p1 = match level {\n                None => SYNCHRONOUS_QUERY,\n                Some(PragmaSynchronous::Off) => SYNCHRONOUS_OFF,\n                Some(PragmaSynchronous::Normal) => SYNCHRONOUS_NORMAL,\n                Some(PragmaSynchronous::Full) => SYNCHRONOUS_FULL,\n            };\n            em.emit(Instruction::new(Opcode::Synchronous, p1, 0, 0));\n        }\n        Pragma::WalAutocheckpoint { frames, .. } => {\n            let (p1, p2) = match frames {\n                None => (0, 0),\n                Some(n) => (*n, 1),\n            };\n            em.emit(Instruction::new(Opcode::WalAutocheckpoint, p1, p2, 0));\n        }\n        // Connection settings `engine::row` handles itself (#1065): a\n        // bare program has nowhere to keep them, and must not look as if\n        // enforcement were now on.\n        Pragma::ForeignKeys { .. }\n        | Pragma::ForeignKeyList { .. }\n        | Pragma::ForeignKeyCheck { .. } => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                1,\n                0,\n                0,\n                P4::Str(\"this PRAGMA is only available through the row engine\".to_string()),\n            ));\n        }\n        Pragma::WalCheckpoint { mode, .. } => {\n            let p1 = match mode {\n                PragmaCheckpointMode::Passive => CHECKPOINT_PASSIVE,\n                PragmaCheckpointMode::Full => CHECKPOINT_FULL,\n                PragmaCheckpointMode::Restart => CHECKPOINT_RESTART,\n                PragmaCheckpointMode::Truncate => CHECKPOINT_TRUNCATE,\n            };\n            em.emit(Instruction::new(Opcode::Checkpoint, p1, 0, 0));\n        }\n    }",
+    "decision": "match pragma {\n        Pragma::JournalMode { journal_mode, .. } => {\n            let mode = match journal_mode {\n                PragmaJournalMode::Wal => JOURNAL_MODE_WAL,\n                PragmaJournalMode::Delete => JOURNAL_MODE_DELETE,\n            };\n            em.emit(Instruction::new(Opcode::SetJournalMode, mode, 0, 0));\n        }\n        Pragma::IntegrityCheck { quick, .. } => {\n            em.emit(Instruction::new(\n                Opcode::IntegrityCheck,\n                i32::from(*quick),\n                0,\n                0,\n            ));\n        }\n        Pragma::Synchronous { level, .. } => {\n            let p1 = match level {\n                None => SYNCHRONOUS_QUERY,\n                Some(PragmaSynchronous::Off) => SYNCHRONOUS_OFF,\n                Some(PragmaSynchronous::Normal) => SYNCHRONOUS_NORMAL,\n                Some(PragmaSynchronous::Full) => SYNCHRONOUS_FULL,\n            };\n            em.emit(Instruction::new(Opcode::Synchronous, p1, 0, 0));\n        }\n        Pragma::WalAutocheckpoint { frames, .. } => {\n            let (p1, p2) = match frames {\n                None => (0, 0),\n                Some(n) => (*n, 1),\n            };\n            em.emit(Instruction::new(Opcode::WalAutocheckpoint, p1, p2, 0));\n        }\n        // Connection settings `engine::row` handles itself (#1065): a\n        // bare program has nowhere to keep them, and must not look as if\n        // enforcement were now on.\n        Pragma::ForeignKeys { .. }\n        | Pragma::DeferForeignKeys { .. }\n        | Pragma::ForeignKeyList { .. }\n        | Pragma::ForeignKeyCheck { .. } => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                1,\n                0,\n                0,\n                P4::Str(\"this PRAGMA is only available through the row engine\".to_string()),\n            ));\n        }\n        Pragma::WalCheckpoint { mode, .. } => {\n            let p1 = match mode {\n                PragmaCheckpointMode::Passive => CHECKPOINT_PASSIVE,\n                PragmaCheckpointMode::Full => CHECKPOINT_FULL,\n                PragmaCheckpointMode::Restart => CHECKPOINT_RESTART,\n                PragmaCheckpointMode::Truncate => CHECKPOINT_TRUNCATE,\n            };\n            em.emit(Instruction::new(Opcode::Checkpoint, p1, 0, 0));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -6932,7 +6932,7 @@
   {
     "id": "codegen_row_pragma_compile_pragma_df29ecdb",
     "file": "src/codegen/row/pragma.rs",
-    "line": 78,
+    "line": 79,
     "decision": "match mode {\n                PragmaCheckpointMode::Passive => CHECKPOINT_PASSIVE,\n                PragmaCheckpointMode::Full => CHECKPOINT_FULL,\n                PragmaCheckpointMode::Restart => CHECKPOINT_RESTART,\n                PragmaCheckpointMode::Truncate => CHECKPOINT_TRUNCATE,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -6942,7 +6942,7 @@
   {
     "id": "codegen_row_pragma_parsed_dc0b2ca4",
     "file": "src/codegen/row/pragma.rs",
-    "line": 101,
+    "line": 102,
     "decision": "match parse_pragma(sql) {\n            ParseOutcome::Accepted(p) => *p,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20412,7 +20412,7 @@
   {
     "id": "engine_row_number_anonymous_params_b044d162",
     "file": "src/engine/row.rs",
-    "line": 129,
+    "line": 132,
     "decision": "match **param {\n            Param::Numbered(n) => largest = largest.max(n),\n            Param::Anonymous => {\n                let start = token.span.offset as usize;\n                let end = start.saturating_add(token.span.len as usize);\n                let (Some(before), true) = (stmt.get(copied..start), stmt.is_char_boundary(end))\n                else {\n                    continue;\n                };\n                largest = largest.saturating_add(1);\n                out.push_str(before);\n                out.push_str(&format!(\"?{largest}\"));\n                copied = end;\n            }\n            _ => {}\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20422,7 +20422,7 @@
   {
     "id": "engine_row_bind_params_3aa6c5c4",
     "file": "src/engine/row.rs",
-    "line": 168,
+    "line": 171,
     "decision": "expected != params.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20432,7 +20432,7 @@
   {
     "id": "engine_row_outcome_error_4372c169",
     "file": "src/engine/row.rs",
-    "line": 183,
+    "line": 186,
     "decision": "match outcome {\n        ParseOutcome::Unsupported { message, span } => EngineError::new(\n            ErrorKind::Unsupported,\n            format!(\n                \"not yet supported (line {}, column {}): {message}\",\n                span.line, span.column\n            ),\n        ),\n        ParseOutcome::Invalid { message, span } => EngineError::new(\n            ErrorKind::Parse,\n            format!(\n                \"syntax error (line {}, column {}): {message}\",\n                span.line, span.column\n            ),\n        ),\n        ParseOutcome::Accepted(_) => EngineError::new(\n            ErrorKind::Execute,\n            \"a parse that succeeded was reported as an error\",\n        ),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20442,7 +20442,7 @@
   {
     "id": "engine_row_create_4b191083",
     "file": "src/engine/row.rs",
-    "line": 229,
+    "line": 232,
     "decision": "!page_size.is_power_of_two() || !(512..=65536).contains(&page_size)",
     "conditions": 2,
     "vectors_required": 3,
@@ -20452,7 +20452,7 @@
   {
     "id": "engine_row_create_ee35225f",
     "file": "src/engine/row.rs",
-    "line": 235,
+    "line": 238,
     "decision": "u32::from(options.reserved_bytes) >= page_size",
     "conditions": 1,
     "vectors_required": 2,
@@ -20462,7 +20462,7 @@
   {
     "id": "engine_row_create_cc703ada",
     "file": "src/engine/row.rs",
-    "line": 245,
+    "line": 248,
     "decision": "let Some(byte) = page1.get_mut(20)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20472,7 +20472,7 @@
   {
     "id": "engine_row_create_377476c5",
     "file": "src/engine/row.rs",
-    "line": 248,
+    "line": 251,
     "decision": "options.reserved_bytes > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -20482,7 +20482,7 @@
   {
     "id": "engine_row_create_8e5845cc",
     "file": "src/engine/row.rs",
-    "line": 263,
+    "line": 266,
     "decision": "options.journal == CreateJournal::Wal",
     "conditions": 1,
     "vectors_required": 2,
@@ -20492,7 +20492,7 @@
   {
     "id": "engine_row_create_fa4d4738",
     "file": "src/engine/row.rs",
-    "line": 281,
+    "line": 284,
     "decision": "schema.trim().is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20502,7 +20502,7 @@
   {
     "id": "engine_row_create_9263c9b4",
     "file": "src/engine/row.rs",
-    "line": 287,
+    "line": 290,
     "decision": "engine.is_err()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20512,7 +20512,7 @@
   {
     "id": "engine_row_run_query_with_21761479",
     "file": "src/engine/row.rs",
-    "line": 312,
+    "line": 315,
     "decision": "let Some(result) = self.run_attach_detach(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20522,7 +20522,7 @@
   {
     "id": "engine_row_run_query_with_ae3dbd11",
     "file": "src/engine/row.rs",
-    "line": 316,
+    "line": 319,
     "decision": "let Some(result) = self.run_foreign_key_pragma(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20532,7 +20532,7 @@
   {
     "id": "engine_row_run_query_with_bb8ec835",
     "file": "src/engine/row.rs",
-    "line": 319,
+    "line": 322,
     "decision": "Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20542,7 +20542,7 @@
   {
     "id": "engine_row_run_query_with_eb834927",
     "file": "src/engine/row.rs",
-    "line": 326,
+    "line": 329,
     "decision": "Self::is_schema_changing(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20552,7 +20552,7 @@
   {
     "id": "engine_row_catalog_f1d1388c",
     "file": "src/engine/row.rs",
-    "line": 346,
+    "line": 349,
     "decision": "let Some(c) = self.catalog.borrow().as_ref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20562,7 +20562,7 @@
   {
     "id": "engine_row_connection_catalog_ab8d9aae",
     "file": "src/engine/row.rs",
-    "line": 372,
+    "line": 375,
     "decision": "self.attached.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20572,7 +20572,7 @@
   {
     "id": "engine_row_attach_e8a4ee6e",
     "file": "src/engine/row.rs",
-    "line": 407,
+    "line": 410,
     "decision": "match parse_attach(stmt) {\n            ParseOutcome::Accepted(attach) => attach,\n            other => return Err(outcome_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20582,7 +20582,7 @@
   {
     "id": "engine_row_attach_5ffa66ef",
     "file": "src/engine/row.rs",
-    "line": 419,
+    "line": 422,
     "decision": "in_use",
     "conditions": 1,
     "vectors_required": 2,
@@ -20592,7 +20592,7 @@
   {
     "id": "engine_row_attach_dd47c72d",
     "file": "src/engine/row.rs",
-    "line": 425,
+    "line": 428,
     "decision": "self.attached.len() >= MAX_ATTACHED",
     "conditions": 1,
     "vectors_required": 2,
@@ -20602,7 +20602,7 @@
   {
     "id": "engine_row_attach_5062c324",
     "file": "src/engine/row.rs",
-    "line": 438,
+    "line": 441,
     "decision": "path.exists()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20612,7 +20612,7 @@
   {
     "id": "engine_row_detach_b1e917e4",
     "file": "src/engine/row.rs",
-    "line": 456,
+    "line": 459,
     "decision": "match parse_detach(stmt) {\n            ParseOutcome::Accepted(detach) => detach,\n            other => return Err(outcome_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20622,7 +20622,7 @@
   {
     "id": "engine_row_detach_7ed10821",
     "file": "src/engine/row.rs",
-    "line": 461,
+    "line": 464,
     "decision": "[\"main\", \"temp\"]\n            .iter()\n            .any(|n| n.eq_ignore_ascii_case(&name))",
     "conditions": 1,
     "vectors_required": 2,
@@ -20632,7 +20632,7 @@
   {
     "id": "engine_row_detach_c176fe85",
     "file": "src/engine/row.rs",
-    "line": 480,
+    "line": 483,
     "decision": "!self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -20642,7 +20642,7 @@
   {
     "id": "engine_row_run_attach_detach_9421502c",
     "file": "src/engine/row.rs",
-    "line": 493,
+    "line": 496,
     "decision": "match leading_keywords(stmt).first().map(String::as_str) {\n            Some(\"ATTACH\") => self.attach(stmt),\n            Some(\"DETACH\") => self.detach(stmt),\n            _ => return None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20652,7 +20652,7 @@
   {
     "id": "engine_row_parse_select_or_err_db9f2c1f",
     "file": "src/engine/row.rs",
-    "line": 507,
+    "line": 510,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => Ok(*select),\n            other => Err(outcome_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20662,7 +20662,7 @@
   {
     "id": "engine_row_is_select_944c091e",
     "file": "src/engine/row.rs",
-    "line": 517,
+    "line": 520,
     "decision": "match leading_keywords(stmt).first().map(String::as_str) {\n            Some(\"SELECT\") => true,\n            Some(\"WITH\") => matches!(parse_select(stmt), ParseOutcome::Accepted(_)),\n            _ => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20670,9 +20670,19 @@
     "wildcard_risk": true
   },
   {
-    "id": "engine_row_run_statement_7fdc5b3b",
+    "id": "engine_row_run_statement_b0c165f6",
     "file": "src/engine/row.rs",
-    "line": 630,
+    "line": 632,
+    "decision": "self.autocommit",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "engine_row_run_in_transaction_7fdc5b3b",
+    "file": "src/engine/row.rs",
+    "line": 646,
     "decision": "program\n            .instructions\n            .iter()\n            .any(|i| i.opcode == Opcode::AutoCommit && i.p2 != 0)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20680,9 +20690,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_10603832",
+    "id": "engine_row_run_in_transaction_10603832",
     "file": "src/engine/row.rs",
-    "line": 639,
+    "line": 655,
     "decision": "guard.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20690,9 +20700,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_b740e66b",
+    "id": "engine_row_run_in_transaction_b740e66b",
     "file": "src/engine/row.rs",
-    "line": 649,
+    "line": 665,
     "decision": "match execute(&mut vm, program) {\n            Ok(rows) => rows,\n            Err(e) => {\n                // A failed statement outside a transaction is undone as a\n                // whole: rows it wrote before the error must not be flushed\n                // by the next statement.\n                if vm.autocommit() {\n                    for pager in std::iter::once(&self.pager).chain(self.attached_pagers()) {\n                        pager\n                            .borrow_mut()\n                            .rollback()\n                            .map_err(|r| failed_rollback(&e, &r))?;\n                    }\n                }\n                return Err(EngineError::new(ErrorKind::Execute, e));\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20700,9 +20710,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_e2cf0641",
+    "id": "engine_row_run_in_transaction_e2cf0641",
     "file": "src/engine/row.rs",
-    "line": 655,
+    "line": 671,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20710,9 +20720,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_ad9ee399",
+    "id": "engine_row_run_in_transaction_ad9ee399",
     "file": "src/engine/row.rs",
-    "line": 667,
+    "line": 683,
     "decision": "let Some(guard) = guard",
     "conditions": 1,
     "vectors_required": 2,
@@ -20720,9 +20730,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_eade7b5e",
+    "id": "engine_row_run_in_transaction_eade7b5e",
     "file": "src/engine/row.rs",
-    "line": 668,
+    "line": 684,
     "decision": "Self::is_schema_changing(stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20730,9 +20740,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_b577c586",
+    "id": "engine_row_run_in_transaction_b577c586",
     "file": "src/engine/row.rs",
-    "line": 672,
+    "line": 688,
     "decision": "let Err(e) = checked.map(|broken| deferred = broken)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20740,9 +20750,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_e2cf0641_2",
+    "id": "engine_row_run_in_transaction_e2cf0641_2",
     "file": "src/engine/row.rs",
-    "line": 677,
+    "line": 693,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20750,9 +20760,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_statement_e2cf0641_3",
+    "id": "engine_row_run_in_transaction_e2cf0641_3",
     "file": "src/engine/row.rs",
-    "line": 690,
+    "line": 706,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20762,7 +20772,7 @@
   {
     "id": "engine_row_table_row_count_b5334247",
     "file": "src/engine/row.rs",
-    "line": 747,
+    "line": 763,
     "decision": "let Some(rows) = analyzed",
     "conditions": 1,
     "vectors_required": 2,
@@ -20772,7 +20782,7 @@
   {
     "id": "engine_row_table_row_count_446522f7",
     "file": "src/engine/row.rs",
-    "line": 752,
+    "line": 768,
     "decision": "match self\n            .run_select(&select, &sql, &catalog, None)?\n            .rows\n            .first()\n            .and_then(|r| r.first())\n        {\n            Some(Cell::Int(n)) => Ok(*n),\n            other => Err(EngineError::new(\n                ErrorKind::Execute,\n                format!(\"COUNT(*) over `{table}` returned {other:?}, not an integer\"),\n            )),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20782,7 +20792,7 @@
   {
     "id": "engine_row_compile_one_59c7b064",
     "file": "src/engine/row.rs",
-    "line": 777,
+    "line": 793,
     "decision": "Self::is_select(stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20792,7 +20802,7 @@
   {
     "id": "engine_row_run_query_21761479",
     "file": "src/engine/row.rs",
-    "line": 836,
+    "line": 853,
     "decision": "let Some(result) = self.run_attach_detach(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20802,7 +20812,7 @@
   {
     "id": "engine_row_run_query_ae3dbd11",
     "file": "src/engine/row.rs",
-    "line": 840,
+    "line": 857,
     "decision": "let Some(result) = self.run_foreign_key_pragma(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20812,7 +20822,7 @@
   {
     "id": "engine_row_run_query_73f69e09",
     "file": "src/engine/row.rs",
-    "line": 842,
+    "line": 859,
     "decision": "!result.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20822,7 +20832,7 @@
   {
     "id": "engine_row_run_query_bb8ec835",
     "file": "src/engine/row.rs",
-    "line": 848,
+    "line": 865,
     "decision": "Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20832,7 +20842,7 @@
   {
     "id": "engine_row_run_query_eb834927",
     "file": "src/engine/row.rs",
-    "line": 855,
+    "line": 872,
     "decision": "Self::is_schema_changing(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20842,7 +20852,7 @@
   {
     "id": "engine_row_run_query_73f69e09_2",
     "file": "src/engine/row.rs",
-    "line": 858,
+    "line": 875,
     "decision": "!result.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20852,7 +20862,7 @@
   {
     "id": "engine_row_explain_plan_88ef8800",
     "file": "src/engine/row.rs",
-    "line": 867,
+    "line": 884,
     "decision": "!Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21232,7 +21242,7 @@
   {
     "id": "engine_row_foreign_key_declared_d49bb5ad",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 125,
+    "line": 128,
     "decision": "match constraint {\n                ColumnConstraint::References(clause) => keys.push(Declared {\n                    columns: vec![column.name.clone()],\n                    clause: clause.clone(),\n                }),\n                ColumnConstraint::Deferrable(deferrability) => {\n                    if let Some(key) = keys.last_mut() {\n                        key.clause.deferrable = Some(*deferrability);\n                    }\n                }\n                _ => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21242,7 +21252,7 @@
   {
     "id": "engine_row_foreign_key_declared_f6f592a5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 131,
+    "line": 134,
     "decision": "let Some(key) = keys.last_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21252,7 +21262,7 @@
   {
     "id": "engine_row_foreign_key_declared_9147aa61",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 140,
+    "line": 143,
     "decision": "let TableConstraint::ForeignKey { columns, clause } = constraint",
     "conditions": 1,
     "vectors_required": 2,
@@ -21262,7 +21272,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_8384e94b",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 200,
+    "line": 203,
     "decision": "let Some(alias) = table.rowid_alias.and_then(|i| table.columns.get(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21272,7 +21282,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_95a05465",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 211,
+    "line": 214,
     "decision": "is_key",
     "conditions": 1,
     "vectors_required": 2,
@@ -21282,7 +21292,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_1140e2d6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 217,
+    "line": 220,
     "decision": "let TableConstraint::PrimaryKey(terms) = constraint",
     "conditions": 1,
     "vectors_required": 2,
@@ -21292,7 +21302,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_5968d03f",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 232,
+    "line": 235,
     "decision": "let Some(index) = autoindexes(&only_primary).into_iter().next()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21302,7 +21312,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_801def62",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 233,
+    "line": 236,
     "decision": "index.columns.len() == count",
     "conditions": 1,
     "vectors_required": 2,
@@ -21312,7 +21322,7 @@
   {
     "id": "engine_row_foreign_key_is_parent_key_2304e27d",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 252,
+    "line": 255,
     "decision": "same_set(&primary_key(table))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21322,7 +21332,7 @@
   {
     "id": "engine_row_foreign_key_resolve_1965c9d3",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 282,
+    "line": 285,
     "decision": "dropping",
     "conditions": 1,
     "vectors_required": 2,
@@ -21332,7 +21342,7 @@
   {
     "id": "engine_row_foreign_key_resolve_20947b99",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 290,
+    "line": 293,
     "decision": "clause.columns.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21342,7 +21352,7 @@
   {
     "id": "engine_row_foreign_key_resolve_f3447605",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 304,
+    "line": 307,
     "decision": "parent_columns.len() != declared.columns.len()\n        || comparisons.len() != parent_columns.len()\n        || !is_parent_key(parent, &parent_columns)",
     "conditions": 3,
     "vectors_required": 4,
@@ -21352,7 +21362,7 @@
   {
     "id": "engine_row_foreign_key_resolve_1965c9d3_2",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 308,
+    "line": 311,
     "decision": "dropping",
     "conditions": 1,
     "vectors_required": 2,
@@ -21362,7 +21372,7 @@
   {
     "id": "engine_row_foreign_key_key_of_24ac9cae",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 338,
+    "line": 341,
     "decision": "match cell {\n                Cell::Null => return None,\n                Cell::Int(i) => Value::Integer(i),\n                Cell::Real(r) => Value::Real(r),\n                Cell::Text(s) => Value::Text(s.into()),\n                Cell::Blob(b) => Value::Blob(b.into()),\n                other => return Some(Part::Text(format!(\"{other:?}\"))),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21372,7 +21382,7 @@
   {
     "id": "engine_row_foreign_key_key_of_78f68974",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 347,
+    "line": 350,
     "decision": "match value {\n                Value::Null => return None,\n                Value::Integer(i) => Part::Int(i),\n                Value::Real(r) => real_part(r),\n                Value::Text(s) => Part::Text(match collation {\n                    Collation::Binary => s.to_string(),\n                    Collation::NoCase => s.to_ascii_lowercase(),\n                    Collation::RTrim => s.trim_end_matches(' ').to_string(),\n                }),\n                Value::Blob(b) => Part::Blob(b.to_vec()),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21382,7 +21392,7 @@
   {
     "id": "engine_row_foreign_key_key_of_7ca14e73",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 351,
+    "line": 354,
     "decision": "match collation {\n                    Collation::Binary => s.to_string(),\n                    Collation::NoCase => s.to_ascii_lowercase(),\n                    Collation::RTrim => s.trim_end_matches(' ').to_string(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21392,7 +21402,7 @@
   {
     "id": "engine_row_foreign_key_real_part_cc42563d",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 366,
+    "line": 369,
     "decision": "match value {\n        Value::Integer(i) => Part::Int(i),\n        _ => Part::Real(r.to_bits()),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21402,7 +21412,7 @@
   {
     "id": "engine_row_foreign_key_key_state_e9c67f6f",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 396,
+    "line": 399,
     "decision": "!exists(&key.child)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21412,7 +21422,7 @@
   {
     "id": "engine_row_foreign_key_key_state_3e423dc5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 399,
+    "line": 402,
     "decision": "exists(&key.parent)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21422,7 +21432,7 @@
   {
     "id": "engine_row_foreign_key_key_state_7d1cd906",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 406,
+    "line": 409,
     "decision": "state.parents.contains(&child)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21432,7 +21442,7 @@
   {
     "id": "engine_row_foreign_key_database_c3207a33",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 418,
+    "line": 421,
     "decision": "index == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -21442,7 +21452,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_f5fb7f17",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 432,
+    "line": 435,
     "decision": "let P4::DropTable { name, .. } = &instruction.p4",
     "conditions": 1,
     "vectors_required": 2,
@@ -21452,7 +21462,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_ee701e31",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 435,
+    "line": 438,
     "decision": "instruction.opcode != Opcode::OpenWrite || instruction.p5 & OPFLAG_P2ISREG != 0",
     "conditions": 2,
     "vectors_required": 3,
@@ -21462,7 +21472,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_ac0d0c89",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 443,
+    "line": 446,
     "decision": "let Some(table) = engine.catalog()?.0.iter().find(|t| t.root_page == root)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21472,7 +21482,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_51aa5751",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 455,
+    "line": 458,
     "decision": "let Some(parent) = written.get(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21482,7 +21492,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_cd8974a4",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 464,
+    "line": 467,
     "decision": "!declared.clause.table.eq_ignore_ascii_case(&name)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21492,7 +21502,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_3b3e3d39",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 472,
+    "line": 475,
     "decision": "deletes || updates",
     "conditions": 2,
     "vectors_required": 3,
@@ -21502,7 +21512,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_61db9430",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 478,
+    "line": 481,
     "decision": "!changed",
     "conditions": 1,
     "vectors_required": 2,
@@ -21512,7 +21522,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_1e9e14df",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 490,
+    "line": 493,
     "decision": "!self.foreign_keys",
     "conditions": 1,
     "vectors_required": 2,
@@ -21522,7 +21532,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_32b61347",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 495,
+    "line": 498,
     "decision": "targets.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21532,7 +21542,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_53f63704",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 538,
+    "line": 541,
     "decision": "match cached_create_table(child) {\n                    Ok(create) => declared(&create),\n                    // A key this cannot read is a key it cannot enforce.\n                    Err(_) if child.sql.to_ascii_uppercase().contains(\"REFERENCES\") => {\n                        return Err(EngineError::new(\n                            ErrorKind::Unsupported,\n                            format!(\"cannot read the foreign keys of \\\"{}\\\"\", child.name),\n                        ));\n                    }\n                    Err(_) => Vec::new(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21542,7 +21552,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_2de8c378",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 541,
+    "line": 544,
     "decision": "child.sql.to_ascii_uppercase().contains(\"REFERENCES\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -21552,7 +21562,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_da945097",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 551,
+    "line": 554,
     "decision": "parent.is_none() && entry(&child.name).is_none_or(|c| c.dropped)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21562,7 +21572,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_366abe84",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 567,
+    "line": 570,
     "decision": "may_replace\n                        && parent.is_some()\n                        && !before.referenced.is_empty()\n                        && (key.on_delete != ForeignKeyAction::NoAction || is_action(key.on_update))",
     "conditions": 5,
     "vectors_required": 6,
@@ -21572,7 +21582,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_f3ee994b",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 580,
+    "line": 583,
     "decision": "acts",
     "conditions": 1,
     "vectors_required": 2,
@@ -21582,7 +21592,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_45791839",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 621,
+    "line": 626,
     "decision": "removed && restricted",
     "conditions": 2,
     "vectors_required": 3,
@@ -21592,7 +21602,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_297225bf",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 624,
+    "line": 629,
     "decision": "orphaned(before, &after)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21600,10 +21610,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_foreign_key_check_foreign_keys_358b60d2",
+    "id": "engine_row_foreign_key_check_foreign_keys_b9843a1c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 625,
-    "decision": "!key.deferred || autocommit",
+    "line": 630,
+    "decision": "autocommit || !(key.deferred || self.defer_foreign_keys)",
     "conditions": 2,
     "vectors_required": 3,
     "compiler_void": false,
@@ -21612,7 +21622,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 638,
+    "line": 643,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21622,7 +21632,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b233fcd5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 649,
+    "line": 654,
     "decision": "!known",
     "conditions": 1,
     "vectors_required": 2,
@@ -21632,7 +21642,7 @@
   {
     "id": "engine_row_foreign_key_check_deferred_keys_a67aa2d8",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 661,
+    "line": 666,
     "decision": "orphaned(&watched.before, &engine.key_state(&watched.key)?)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21642,7 +21652,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_ffb4e100",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 675,
+    "line": 680,
     "decision": "!matches!(\n            tokens.first().map(|t| &t.kind),\n            Some(TokenKind::Keyword(Keyword::PRAGMA))\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -21650,10 +21660,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_foreign_key_run_foreign_key_pragma_499d1868",
+    "id": "engine_row_foreign_key_run_foreign_key_pragma_84f058b5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 684,
-    "decision": "match *pragma {\n            Pragma::ForeignKeys { value, .. } => {\n                let rows = match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                };\n                let columns = if rows.is_empty() {\n                    Vec::new()\n                } else {\n                    vec![\"foreign_keys\".to_string()]\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::ForeignKeyList { table, .. } => Some(self.foreign_key_list(&table)),\n            Pragma::ForeignKeyCheck { table, .. } => Some(self.foreign_key_check(table.as_deref())),\n            _ => None,\n        }",
+    "line": 689,
+    "decision": "match *pragma {\n            Pragma::ForeignKeys { value, .. } => {\n                let rows = match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                };\n                let columns = if rows.is_empty() {\n                    Vec::new()\n                } else {\n                    vec![\"foreign_keys\".to_string()]\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::DeferForeignKeys { value, .. } => {\n                let (columns, rows) = match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::ForeignKeyList { table, .. } => Some(self.foreign_key_list(&table)),\n            Pragma::ForeignKeyCheck { table, .. } => Some(self.foreign_key_check(table.as_deref())),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -21662,7 +21672,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_c6d21102",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 686,
+    "line": 691,
     "decision": "match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21672,7 +21682,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 690,
+    "line": 695,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21682,7 +21692,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_110662f7",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 696,
+    "line": 701,
     "decision": "rows.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21690,9 +21700,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "engine_row_foreign_key_run_foreign_key_pragma_3e601f55",
+    "file": "src/engine/row/foreign_key.rs",
+    "line": 709,
+    "decision": "match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_foreign_key_foreign_key_list_72dae03c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 720,
+    "line": 738,
     "decision": "match a.unwrap_or(ForeignKeyAction::NoAction) {\n                    ForeignKeyAction::NoAction => \"NO ACTION\",\n                    ForeignKeyAction::Restrict => \"RESTRICT\",\n                    ForeignKeyAction::SetNull => \"SET NULL\",\n                    ForeignKeyAction::SetDefault => \"SET DEFAULT\",\n                    ForeignKeyAction::Cascade => \"CASCADE\",\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -31970,10 +31990,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "parser_ast_span_e4811010",
+    "id": "parser_ast_span_07b3a402",
     "file": "src/parser/ast.rs",
-    "line": 1286,
-    "decision": "match self {\n            Pragma::JournalMode { span, .. }\n            | Pragma::IntegrityCheck { span, .. }\n            | Pragma::Synchronous { span, .. }\n            | Pragma::WalAutocheckpoint { span, .. }\n            | Pragma::ForeignKeys { span, .. }\n            | Pragma::ForeignKeyList { span, .. }\n            | Pragma::ForeignKeyCheck { span, .. }\n            | Pragma::WalCheckpoint { span, .. } => *span,\n        }",
+    "line": 1294,
+    "decision": "match self {\n            Pragma::JournalMode { span, .. }\n            | Pragma::IntegrityCheck { span, .. }\n            | Pragma::Synchronous { span, .. }\n            | Pragma::WalAutocheckpoint { span, .. }\n            | Pragma::ForeignKeys { span, .. }\n            | Pragma::DeferForeignKeys { span, .. }\n            | Pragma::ForeignKeyList { span, .. }\n            | Pragma::ForeignKeyCheck { span, .. }\n            | Pragma::WalCheckpoint { span, .. } => *span,\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -31982,7 +32002,7 @@
   {
     "id": "parser_ast_pair_83b9d670",
     "file": "src/parser/ast.rs",
-    "line": 1366,
+    "line": 1375,
     "decision": "match &select.columns[i] {\n            ResultColumn::Expr { expr, .. } => expr.clone(),\n            other => panic!(\"expected an expression, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -35560,9 +35580,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "parser_row_grammar_parse_pragma_stmt_d9454497",
+    "file": "src/parser/row/grammar.rs",
+    "line": 1560,
+    "decision": "name.eq_ignore_ascii_case(\"defer_foreign_keys\")",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "parser_row_grammar_parse_pragma_stmt_2a964494",
     "file": "src/parser/row/grammar.rs",
-    "line": 1559,
+    "line": 1564,
     "decision": "name.eq_ignore_ascii_case(\"foreign_key_list\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35572,7 +35602,7 @@
   {
     "id": "parser_row_grammar_parse_pragma_stmt_6a1a72d2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1562,
+    "line": 1567,
     "decision": "name.eq_ignore_ascii_case(\"foreign_key_check\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35582,7 +35612,7 @@
   {
     "id": "parser_row_grammar_parse_pragma_stmt_6531e30f",
     "file": "src/parser/row/grammar.rs",
-    "line": 1565,
+    "line": 1570,
     "decision": "!name.eq_ignore_ascii_case(\"journal_mode\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35592,7 +35622,7 @@
   {
     "id": "parser_row_grammar_parse_pragma_stmt_144d54c7_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1572,
+    "line": 1577,
     "decision": "!self.eat_punct(&TokenKind::Eq)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35600,9 +35630,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "parser_row_grammar_parse_foreign_keys_pragma_281a46c0",
+    "id": "parser_row_grammar_parse_boolean_pragma_281a46c0",
     "file": "src/parser/row/grammar.rs",
-    "line": 1586,
+    "line": 1596,
     "decision": "!paren && !self.eat_punct(&TokenKind::Eq)",
     "conditions": 2,
     "vectors_required": 3,
@@ -35610,19 +35640,19 @@
     "wildcard_risk": false
   },
   {
-    "id": "parser_row_grammar_parse_foreign_keys_pragma_a675b7fe",
+    "id": "parser_row_grammar_parse_boolean_pragma_d14c7623",
     "file": "src/parser/row/grammar.rs",
-    "line": 1592,
-    "decision": "match self.peek().kind.clone() {\n            TokenKind::Keyword(Keyword::ON) | TokenKind::True | TokenKind::Integer(1) => true,\n            TokenKind::Keyword(Keyword::NO) | TokenKind::False | TokenKind::Integer(0) => false,\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"yes\") => true,\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"off\") => false,\n            _ => return self.unsupported(\"unsupported foreign_keys value\"),\n        }",
+    "line": 1599,
+    "decision": "match self.peek().kind.clone() {\n            TokenKind::Keyword(Keyword::ON) | TokenKind::True | TokenKind::Integer(1) => true,\n            TokenKind::Keyword(Keyword::NO) | TokenKind::False | TokenKind::Integer(0) => false,\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"yes\") => true,\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"off\") => false,\n            _ => return self.unsupported(\"unsupported value for an on/off pragma\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": true
   },
   {
-    "id": "parser_row_grammar_parse_foreign_keys_pragma_bcd931ae",
+    "id": "parser_row_grammar_parse_boolean_pragma_bcd931ae",
     "file": "src/parser/row/grammar.rs",
-    "line": 1595,
+    "line": 1602,
     "decision": "text.eq_ignore_ascii_case(\"yes\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35630,9 +35660,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "parser_row_grammar_parse_foreign_keys_pragma_ddebbff4",
+    "id": "parser_row_grammar_parse_boolean_pragma_ddebbff4",
     "file": "src/parser/row/grammar.rs",
-    "line": 1596,
+    "line": 1603,
     "decision": "text.eq_ignore_ascii_case(\"off\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35640,9 +35670,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "parser_row_grammar_parse_foreign_keys_pragma_add0907c",
+    "id": "parser_row_grammar_parse_boolean_pragma_add0907c",
     "file": "src/parser/row/grammar.rs",
-    "line": 1600,
+    "line": 1607,
     "decision": "paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35652,7 +35682,7 @@
   {
     "id": "parser_row_grammar_parse_foreign_key_list_pragma_281a46c0",
     "file": "src/parser/row/grammar.rs",
-    "line": 1612,
+    "line": 1616,
     "decision": "!paren && !self.eat_punct(&TokenKind::Eq)",
     "conditions": 2,
     "vectors_required": 3,
@@ -35662,7 +35692,7 @@
   {
     "id": "parser_row_grammar_parse_foreign_key_list_pragma_add0907c",
     "file": "src/parser/row/grammar.rs",
-    "line": 1616,
+    "line": 1620,
     "decision": "paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35672,7 +35702,7 @@
   {
     "id": "parser_row_grammar_parse_foreign_key_check_pragma_281a46c0",
     "file": "src/parser/row/grammar.rs",
-    "line": 1628,
+    "line": 1632,
     "decision": "!paren && !self.eat_punct(&TokenKind::Eq)",
     "conditions": 2,
     "vectors_required": 3,
@@ -35682,7 +35712,7 @@
   {
     "id": "parser_row_grammar_parse_foreign_key_check_pragma_add0907c",
     "file": "src/parser/row/grammar.rs",
-    "line": 1635,
+    "line": 1639,
     "decision": "paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35692,7 +35722,7 @@
   {
     "id": "parser_row_grammar_parse_wal_autocheckpoint_4275aa12",
     "file": "src/parser/row/grammar.rs",
-    "line": 1648,
+    "line": 1652,
     "decision": "!paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35702,7 +35732,7 @@
   {
     "id": "parser_row_grammar_parse_wal_autocheckpoint_144d54c7",
     "file": "src/parser/row/grammar.rs",
-    "line": 1650,
+    "line": 1654,
     "decision": "!self.eat_punct(&TokenKind::Eq)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35712,7 +35742,7 @@
   {
     "id": "parser_row_grammar_parse_wal_autocheckpoint_add0907c",
     "file": "src/parser/row/grammar.rs",
-    "line": 1662,
+    "line": 1666,
     "decision": "paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35722,7 +35752,7 @@
   {
     "id": "parser_row_grammar_parse_wal_autocheckpoint_9eb817f7",
     "file": "src/parser/row/grammar.rs",
-    "line": 1665,
+    "line": 1669,
     "decision": "negative",
     "conditions": 1,
     "vectors_required": 2,
@@ -35732,7 +35762,7 @@
   {
     "id": "parser_row_grammar_parse_wal_autocheckpoint_9eb817f7_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1666,
+    "line": 1670,
     "decision": "negative",
     "conditions": 1,
     "vectors_required": 2,
@@ -35742,7 +35772,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_4275aa12",
     "file": "src/parser/row/grammar.rs",
-    "line": 1676,
+    "line": 1680,
     "decision": "!paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35752,7 +35782,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_144d54c7",
     "file": "src/parser/row/grammar.rs",
-    "line": 1678,
+    "line": 1682,
     "decision": "!self.eat_punct(&TokenKind::Eq)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35762,7 +35792,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_9d03f5c9",
     "file": "src/parser/row/grammar.rs",
-    "line": 1685,
+    "line": 1689,
     "decision": "match self.peek().kind.clone() {\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"passive\") => {\n                PragmaCheckpointMode::Passive\n            }\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"restart\") => {\n                PragmaCheckpointMode::Restart\n            }\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"truncate\") => {\n                PragmaCheckpointMode::Truncate\n            }\n            // `FULL` is a reserved keyword, see `pragma_synchronous_value`.\n            TokenKind::Keyword(Keyword::FULL) => PragmaCheckpointMode::Full,\n            _ => {\n                return self\n                    .unsupported(\"wal_checkpoint mode must be PASSIVE, FULL, RESTART or TRUNCATE\")\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -35772,7 +35802,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_2adff2b0",
     "file": "src/parser/row/grammar.rs",
-    "line": 1686,
+    "line": 1690,
     "decision": "text.eq_ignore_ascii_case(\"passive\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35782,7 +35812,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_4328e083",
     "file": "src/parser/row/grammar.rs",
-    "line": 1689,
+    "line": 1693,
     "decision": "text.eq_ignore_ascii_case(\"restart\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35792,7 +35822,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_9630f537",
     "file": "src/parser/row/grammar.rs",
-    "line": 1692,
+    "line": 1696,
     "decision": "text.eq_ignore_ascii_case(\"truncate\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35802,7 +35832,7 @@
   {
     "id": "parser_row_grammar_parse_wal_checkpoint_add0907c",
     "file": "src/parser/row/grammar.rs",
-    "line": 1703,
+    "line": 1707,
     "decision": "paren",
     "conditions": 1,
     "vectors_required": 2,
@@ -35812,7 +35842,7 @@
   {
     "id": "parser_row_grammar_pragma_journal_mode_value_bc35e92d",
     "file": "src/parser/row/grammar.rs",
-    "line": 1719,
+    "line": 1723,
     "decision": "match self.peek().kind.clone() {\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"wal\") => {\n                let span = self.advance_span();\n                Ok((PragmaJournalMode::Wal, span))\n            }\n            TokenKind::Keyword(Keyword::DELETE) => {\n                let span = self.advance_span();\n                Ok((PragmaJournalMode::Delete, span))\n            }\n            _ => self.unsupported(\"unsupported journal_mode value (only WAL/DELETE are supported)\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -35822,7 +35852,7 @@
   {
     "id": "parser_row_grammar_pragma_journal_mode_value_97b27888",
     "file": "src/parser/row/grammar.rs",
-    "line": 1720,
+    "line": 1724,
     "decision": "text.eq_ignore_ascii_case(\"wal\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35832,7 +35862,7 @@
   {
     "id": "parser_row_grammar_pragma_synchronous_value_a68a0c2f",
     "file": "src/parser/row/grammar.rs",
-    "line": 1738,
+    "line": 1742,
     "decision": "match self.peek().kind.clone() {\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"off\") => {\n                Ok((PragmaSynchronous::Off, self.advance_span()))\n            }\n            TokenKind::Identifier(text) if text.eq_ignore_ascii_case(\"normal\") => {\n                Ok((PragmaSynchronous::Normal, self.advance_span()))\n            }\n            // `FULL` is a reserved keyword (used in `FULL [OUTER] JOIN`),\n            // never tokenized as a plain identifier -- same reason\n            // `journal_mode`'s `DELETE` value needs its own keyword\n            // match arm rather than falling out of `identifier()`.\n            TokenKind::Keyword(Keyword::FULL) => Ok((PragmaSynchronous::Full, self.advance_span())),\n            TokenKind::Integer(0) => Ok((PragmaSynchronous::Off, self.advance_span())),\n            TokenKind::Integer(1) => Ok((PragmaSynchronous::Normal, self.advance_span())),\n            TokenKind::Integer(2) => Ok((PragmaSynchronous::Full, self.advance_span())),\n            _ => self.unsupported(\n                \"unsupported synchronous value (only OFF/NORMAL/FULL/0/1/2 are supported)\",\n            ),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -35842,7 +35872,7 @@
   {
     "id": "parser_row_grammar_pragma_synchronous_value_ddebbff4",
     "file": "src/parser/row/grammar.rs",
-    "line": 1739,
+    "line": 1743,
     "decision": "text.eq_ignore_ascii_case(\"off\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35852,7 +35882,7 @@
   {
     "id": "parser_row_grammar_pragma_synchronous_value_30726b45",
     "file": "src/parser/row/grammar.rs",
-    "line": 1742,
+    "line": 1746,
     "decision": "text.eq_ignore_ascii_case(\"normal\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -35862,7 +35892,7 @@
   {
     "id": "parser_row_grammar_parse_analyze_stmt_58af3455",
     "file": "src/parser/row/grammar.rs",
-    "line": 1771,
+    "line": 1775,
     "decision": "matches!(self.peek().kind, TokenKind::Identifier(_))",
     "conditions": 1,
     "vectors_required": 2,
@@ -35872,7 +35902,7 @@
   {
     "id": "parser_row_grammar_parse_analyze_stmt_7980c406",
     "file": "src/parser/row/grammar.rs",
-    "line": 1774,
+    "line": 1778,
     "decision": "self.eat_punct(&TokenKind::Dot)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35882,7 +35912,7 @@
   {
     "id": "parser_row_grammar_parse_explain_stmt_b3be7002",
     "file": "src/parser/row/grammar.rs",
-    "line": 1800,
+    "line": 1804,
     "decision": "self.eat_kw(Keyword::QUERY)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35892,7 +35922,7 @@
   {
     "id": "parser_row_grammar_parse_explain_stmt_876e4837",
     "file": "src/parser/row/grammar.rs",
-    "line": 1806,
+    "line": 1810,
     "decision": "self.at_kw(Keyword::UPDATE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35902,7 +35932,7 @@
   {
     "id": "parser_row_grammar_parse_explain_stmt_6b345ac7",
     "file": "src/parser/row/grammar.rs",
-    "line": 1808,
+    "line": 1812,
     "decision": "self.at_kw(Keyword::DELETE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35912,7 +35942,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_26879197",
     "file": "src/parser/row/grammar.rs",
-    "line": 1817,
+    "line": 1821,
     "decision": "self.at_kw(Keyword::WITH)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35922,7 +35952,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_7fb35b2e",
     "file": "src/parser/row/grammar.rs",
-    "line": 1822,
+    "line": 1826,
     "decision": "self.at_kw(Keyword::VALUES)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35932,7 +35962,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_d6746c93",
     "file": "src/parser/row/grammar.rs",
-    "line": 1831,
+    "line": 1835,
     "decision": "with_clause.is_some()\n            && (self.at_kw(Keyword::INSERT)\n                || self.at_kw(Keyword::UPDATE)\n                || self.at_kw(Keyword::DELETE))",
     "conditions": 4,
     "vectors_required": 5,
@@ -35942,7 +35972,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_35bae04d",
     "file": "src/parser/row/grammar.rs",
-    "line": 1841,
+    "line": 1845,
     "decision": "self.eat_kw(Keyword::DISTINCT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35952,7 +35982,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_05bba3c2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1843,
+    "line": 1847,
     "decision": "self.eat_kw(Keyword::ALL)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35962,7 +35992,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 1850,
+    "line": 1854,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35972,7 +36002,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_8f306afb",
     "file": "src/parser/row/grammar.rs",
-    "line": 1854,
+    "line": 1858,
     "decision": "self.eat_kw(Keyword::FROM)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35982,7 +36012,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_26d8615b",
     "file": "src/parser/row/grammar.rs",
-    "line": 1860,
+    "line": 1864,
     "decision": "self.at_kw(Keyword::WINDOW)",
     "conditions": 1,
     "vectors_required": 2,
@@ -35992,7 +36022,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_0912c65b",
     "file": "src/parser/row/grammar.rs",
-    "line": 1864,
+    "line": 1868,
     "decision": "self.eat_kw(Keyword::WHERE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36002,7 +36032,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_6f209d02",
     "file": "src/parser/row/grammar.rs",
-    "line": 1872,
+    "line": 1876,
     "decision": "self.eat_kw(Keyword::GROUP)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36012,7 +36042,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_e9025c84_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1875,
+    "line": 1879,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36022,7 +36052,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_b6bf67ef",
     "file": "src/parser/row/grammar.rs",
-    "line": 1878,
+    "line": 1882,
     "decision": "self.eat_kw(Keyword::HAVING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36032,7 +36062,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_b6bf67ef_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1881,
+    "line": 1885,
     "decision": "self.eat_kw(Keyword::HAVING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36042,7 +36072,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_9cf34b6a",
     "file": "src/parser/row/grammar.rs",
-    "line": 1890,
+    "line": 1894,
     "decision": "self.at_kw(Keyword::INTERSECT) || self.at_kw(Keyword::EXCEPT)",
     "conditions": 2,
     "vectors_required": 3,
@@ -36052,7 +36082,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_76d80bd7",
     "file": "src/parser/row/grammar.rs",
-    "line": 1893,
+    "line": 1897,
     "decision": "!self.at_kw(Keyword::UNION)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36062,7 +36092,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_05bba3c2_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 1897,
+    "line": 1901,
     "decision": "self.eat_kw(Keyword::ALL)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36072,7 +36102,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_ba89af4a",
     "file": "src/parser/row/grammar.rs",
-    "line": 1903,
+    "line": 1907,
     "decision": "compound.len() >= MAX_COMPOUND_SELECT",
     "conditions": 1,
     "vectors_required": 2,
@@ -36082,7 +36112,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_980f2400",
     "file": "src/parser/row/grammar.rs",
-    "line": 1909,
+    "line": 1913,
     "decision": "self.eat_kw(Keyword::ORDER)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36092,7 +36122,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_e9025c84_3",
     "file": "src/parser/row/grammar.rs",
-    "line": 1912,
+    "line": 1916,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36102,7 +36132,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_9af79630",
     "file": "src/parser/row/grammar.rs",
-    "line": 1917,
+    "line": 1921,
     "decision": "self.eat_kw(Keyword::LIMIT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36112,7 +36142,7 @@
   {
     "id": "parser_row_grammar_select_stmt_body_96cb589c",
     "file": "src/parser/row/grammar.rs",
-    "line": 1919,
+    "line": 1923,
     "decision": "self.eat_kw(Keyword::OFFSET) || self.eat_punct(&TokenKind::Comma)",
     "conditions": 2,
     "vectors_required": 3,
@@ -36122,7 +36152,7 @@
   {
     "id": "parser_row_grammar_parse_scope_clause_2c7f0adf",
     "file": "src/parser/row/grammar.rs",
-    "line": 1960,
+    "line": 1964,
     "decision": "self.eat_kw(Keyword::SINCE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36132,7 +36162,7 @@
   {
     "id": "parser_row_grammar_parse_scope_clause_06a4c160",
     "file": "src/parser/row/grammar.rs",
-    "line": 1965,
+    "line": 1969,
     "decision": "self.eat_kw(Keyword::UNTIL)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36142,7 +36172,7 @@
   {
     "id": "parser_row_grammar_parse_scope_clause_6911cfb8",
     "file": "src/parser/row/grammar.rs",
-    "line": 1970,
+    "line": 1974,
     "decision": "since.is_none() && until.is_none()",
     "conditions": 2,
     "vectors_required": 3,
@@ -36152,7 +36182,7 @@
   {
     "id": "parser_row_grammar_scope_bound_4b309dbb",
     "file": "src/parser/row/grammar.rs",
-    "line": 1982,
+    "line": 1986,
     "decision": "match self.peek().kind.clone() {\n            TokenKind::Integer(n) if n >= 0 => {\n                self.advance();\n                u64::try_from(n).unwrap_or(0)\n            }\n            other => {\n                return Err(ParseFail::Invalid {\n                    message: format!(\"expected a non-negative integer, found {other:?}\"),\n                    span: start,\n                });\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36162,7 +36192,7 @@
   {
     "id": "parser_row_grammar_scope_bound_3c4e8be6",
     "file": "src/parser/row/grammar.rs",
-    "line": 1983,
+    "line": 1987,
     "decision": "n >= 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -36172,7 +36202,7 @@
   {
     "id": "parser_row_grammar_scope_bound_08910f25",
     "file": "src/parser/row/grammar.rs",
-    "line": 1995,
+    "line": 1999,
     "decision": "match &unit_tok.kind {\n            TokenKind::Identifier(name) => match_scope_unit(name).ok_or_else(|| {\n                ParseFail::Invalid {\n                    message: format!(\n                        \"unknown SINCE/UNTIL unit '{name}' (expected s/sec/seconds, m/min/minutes, h/hour/hours, d/day/days, lines, or b/kb/mb/gb/bytes)\"\n                    ),\n                    span: unit_tok.span,\n                }\n            })?,\n            other => {\n                return Err(ParseFail::Invalid {\n                    message: format!(\"expected a SINCE/UNTIL unit, found {other:?}\"),\n                    span: unit_tok.span,\n                });\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36182,7 +36212,7 @@
   {
     "id": "parser_row_grammar_parse_with_clause_6adaf4ca",
     "file": "src/parser/row/grammar.rs",
-    "line": 2028,
+    "line": 2032,
     "decision": "self.at_kw(Keyword::RECURSIVE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36192,7 +36222,7 @@
   {
     "id": "parser_row_grammar_parse_with_clause_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 2032,
+    "line": 2036,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36202,7 +36232,7 @@
   {
     "id": "parser_row_grammar_parse_common_table_expr_bffb0a0b",
     "file": "src/parser/row/grammar.rs",
-    "line": 2046,
+    "line": 2050,
     "decision": "self.eat_punct(&TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36212,7 +36242,7 @@
   {
     "id": "parser_row_grammar_parse_common_table_expr_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 2048,
+    "line": 2052,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36222,7 +36252,7 @@
   {
     "id": "parser_row_grammar_parse_common_table_expr_501ed359",
     "file": "src/parser/row/grammar.rs",
-    "line": 2062,
+    "line": 2066,
     "decision": "self.at_kw(Keyword::MATERIALIZED)\n            || (self.at_kw(Keyword::NOT)\n                && matches!(\n                    self.peek_at(1).kind,\n                    TokenKind::Keyword(Keyword::MATERIALIZED)\n                ))",
     "conditions": 3,
     "vectors_required": 4,
@@ -36232,7 +36262,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_7fb35b2e",
     "file": "src/parser/row/grammar.rs",
-    "line": 2092,
+    "line": 2096,
     "decision": "self.at_kw(Keyword::VALUES)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36242,7 +36272,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_35bae04d",
     "file": "src/parser/row/grammar.rs",
-    "line": 2097,
+    "line": 2101,
     "decision": "self.eat_kw(Keyword::DISTINCT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36252,7 +36282,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_05bba3c2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2099,
+    "line": 2103,
     "decision": "self.eat_kw(Keyword::ALL)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36262,7 +36292,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 2106,
+    "line": 2110,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36272,7 +36302,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_8f306afb",
     "file": "src/parser/row/grammar.rs",
-    "line": 2110,
+    "line": 2114,
     "decision": "self.eat_kw(Keyword::FROM)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36282,7 +36312,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_26d8615b",
     "file": "src/parser/row/grammar.rs",
-    "line": 2116,
+    "line": 2120,
     "decision": "self.at_kw(Keyword::WINDOW)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36292,7 +36322,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_0912c65b",
     "file": "src/parser/row/grammar.rs",
-    "line": 2120,
+    "line": 2124,
     "decision": "self.eat_kw(Keyword::WHERE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36302,7 +36332,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_6f209d02",
     "file": "src/parser/row/grammar.rs",
-    "line": 2128,
+    "line": 2132,
     "decision": "self.eat_kw(Keyword::GROUP)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36312,7 +36342,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_e9025c84_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2131,
+    "line": 2135,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36322,7 +36352,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_b6bf67ef",
     "file": "src/parser/row/grammar.rs",
-    "line": 2134,
+    "line": 2138,
     "decision": "self.eat_kw(Keyword::HAVING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36332,7 +36362,7 @@
   {
     "id": "parser_row_grammar_parse_compound_select_arm_b816a1d3",
     "file": "src/parser/row/grammar.rs",
-    "line": 2137,
+    "line": 2141,
     "decision": "self.at_kw(Keyword::HAVING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36342,7 +36372,7 @@
   {
     "id": "parser_row_grammar_result_column_9105415c",
     "file": "src/parser/row/grammar.rs",
-    "line": 2158,
+    "line": 2162,
     "decision": "self.eat_punct(&TokenKind::Star)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36352,7 +36382,7 @@
   {
     "id": "parser_row_grammar_result_column_ac148dfc",
     "file": "src/parser/row/grammar.rs",
-    "line": 2163,
+    "line": 2167,
     "decision": "let TokenKind::Identifier(name) = self.peek().kind.clone()",
     "conditions": 1,
     "vectors_required": 2,
@@ -36362,7 +36392,7 @@
   {
     "id": "parser_row_grammar_result_column_16fe68da",
     "file": "src/parser/row/grammar.rs",
-    "line": 2164,
+    "line": 2168,
     "decision": "matches!(self.peek_at(1).kind, TokenKind::Dot)\n                && matches!(self.peek_at(2).kind, TokenKind::Star)",
     "conditions": 2,
     "vectors_required": 3,
@@ -36372,7 +36402,7 @@
   {
     "id": "parser_row_grammar_opt_alias_be646807",
     "file": "src/parser/row/grammar.rs",
-    "line": 2181,
+    "line": 2185,
     "decision": "self.eat_kw(Keyword::AS)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36382,7 +36412,7 @@
   {
     "id": "parser_row_grammar_opt_alias_560664d2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2189,
+    "line": 2193,
     "decision": "matches!(self.peek().kind, TokenKind::String(_))",
     "conditions": 1,
     "vectors_required": 2,
@@ -36392,7 +36422,7 @@
   {
     "id": "parser_row_grammar_opt_alias_ac148dfc",
     "file": "src/parser/row/grammar.rs",
-    "line": 2197,
+    "line": 2201,
     "decision": "let TokenKind::Identifier(name) = self.peek().kind.clone()",
     "conditions": 1,
     "vectors_required": 2,
@@ -36402,7 +36432,7 @@
   {
     "id": "parser_row_grammar_using_columns_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 2210,
+    "line": 2214,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36412,7 +36442,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 2232,
+    "line": 2236,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36422,7 +36452,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_b7543630",
     "file": "src/parser/row/grammar.rs",
-    "line": 2239,
+    "line": 2243,
     "decision": "self.eat_kw(Keyword::ON)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36432,7 +36462,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_e770e3bc",
     "file": "src/parser/row/grammar.rs",
-    "line": 2241,
+    "line": 2245,
     "decision": "self.at_kw(Keyword::USING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36442,7 +36472,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_5823a159",
     "file": "src/parser/row/grammar.rs",
-    "line": 2263,
+    "line": 2267,
     "decision": "self.at_kw(Keyword::OUTER)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36452,7 +36482,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_53992f1c",
     "file": "src/parser/row/grammar.rs",
-    "line": 2267,
+    "line": 2271,
     "decision": "self.eat_kw(Keyword::CROSS)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36462,7 +36492,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_5a82e326",
     "file": "src/parser/row/grammar.rs",
-    "line": 2269,
+    "line": 2273,
     "decision": "natural",
     "conditions": 1,
     "vectors_required": 2,
@@ -36472,7 +36502,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_a14ff044",
     "file": "src/parser/row/grammar.rs",
-    "line": 2273,
+    "line": 2277,
     "decision": "self.at_kw(Keyword::ON)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36482,7 +36512,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_e770e3bc_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2276,
+    "line": 2280,
     "decision": "self.at_kw(Keyword::USING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36492,7 +36522,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_3e93cffa",
     "file": "src/parser/row/grammar.rs",
-    "line": 2289,
+    "line": 2293,
     "decision": "self.eat_kw(Keyword::LEFT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36502,7 +36532,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_c69361d4",
     "file": "src/parser/row/grammar.rs",
-    "line": 2293,
+    "line": 2297,
     "decision": "self.eat_kw(Keyword::RIGHT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36512,7 +36542,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_fb97edba",
     "file": "src/parser/row/grammar.rs",
-    "line": 2297,
+    "line": 2301,
     "decision": "self.eat_kw(Keyword::FULL)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36522,7 +36552,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_e235e1c5",
     "file": "src/parser/row/grammar.rs",
-    "line": 2301,
+    "line": 2305,
     "decision": "self.eat_kw(Keyword::INNER)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36532,7 +36562,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_afc648be",
     "file": "src/parser/row/grammar.rs",
-    "line": 2304,
+    "line": 2308,
     "decision": "self.eat_kw(Keyword::JOIN)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36542,7 +36572,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_5a82e326_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2310,
+    "line": 2314,
     "decision": "natural",
     "conditions": 1,
     "vectors_required": 2,
@@ -36552,7 +36582,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_5a82e326_3",
     "file": "src/parser/row/grammar.rs",
-    "line": 2316,
+    "line": 2320,
     "decision": "natural",
     "conditions": 1,
     "vectors_required": 2,
@@ -36562,7 +36592,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_e770e3bc_3",
     "file": "src/parser/row/grammar.rs",
-    "line": 2328,
+    "line": 2332,
     "decision": "self.at_kw(Keyword::USING)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36572,7 +36602,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_b583ecb6",
     "file": "src/parser/row/grammar.rs",
-    "line": 2347,
+    "line": 2351,
     "decision": "!self.at_kw(Keyword::ON)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36582,7 +36612,7 @@
   {
     "id": "parser_row_grammar_parse_from_clause_cb01d42e",
     "file": "src/parser/row/grammar.rs",
-    "line": 2363,
+    "line": 2367,
     "decision": "!self.column && joins.len() >= MAX_JOIN_TABLES",
     "conditions": 2,
     "vectors_required": 3,
@@ -36592,7 +36622,7 @@
   {
     "id": "parser_row_grammar_values_select_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 2382,
+    "line": 2386,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36602,7 +36632,7 @@
   {
     "id": "parser_row_grammar_values_select_261ea71f",
     "file": "src/parser/row/grammar.rs",
-    "line": 2386,
+    "line": 2390,
     "decision": "rows.iter().any(|(_, row)| row.len() != width)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36612,7 +36642,7 @@
   {
     "id": "parser_row_grammar_table_ref_dbaa03a3",
     "file": "src/parser/row/grammar.rs",
-    "line": 2433,
+    "line": 2437,
     "decision": "matches!(self.peek().kind, TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36622,7 +36652,7 @@
   {
     "id": "parser_row_grammar_table_ref_7fb35b2e",
     "file": "src/parser/row/grammar.rs",
-    "line": 2436,
+    "line": 2440,
     "decision": "self.at_kw(Keyword::VALUES)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36632,7 +36662,7 @@
   {
     "id": "parser_row_grammar_table_ref_2a50be6e",
     "file": "src/parser/row/grammar.rs",
-    "line": 2438,
+    "line": 2442,
     "decision": "self.at_kw(Keyword::SELECT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36642,7 +36672,7 @@
   {
     "id": "parser_row_grammar_table_ref_69f32dff",
     "file": "src/parser/row/grammar.rs",
-    "line": 2460,
+    "line": 2464,
     "decision": "matches!(self.peek().kind, TokenKind::Dot)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36652,7 +36682,7 @@
   {
     "id": "parser_row_grammar_table_ref_5bf510f0",
     "file": "src/parser/row/grammar.rs",
-    "line": 2466,
+    "line": 2470,
     "decision": "self.column",
     "conditions": 1,
     "vectors_required": 2,
@@ -36662,7 +36692,7 @@
   {
     "id": "parser_row_grammar_table_ref_53559182",
     "file": "src/parser/row/grammar.rs",
-    "line": 2469,
+    "line": 2473,
     "decision": "!name.eq_ignore_ascii_case(\"main\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -36672,7 +36702,7 @@
   {
     "id": "parser_row_grammar_table_ref_2b58834d",
     "file": "src/parser/row/grammar.rs",
-    "line": 2478,
+    "line": 2482,
     "decision": "match name.rsplit_once('.') {\n            Some((_, table)) if alias.is_none() && schema.is_none() => Some(table.to_string()),\n            _ => alias,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36682,7 +36712,7 @@
   {
     "id": "parser_row_grammar_table_ref_dcadaafb",
     "file": "src/parser/row/grammar.rs",
-    "line": 2479,
+    "line": 2483,
     "decision": "alias.is_none() && schema.is_none()",
     "conditions": 2,
     "vectors_required": 3,
@@ -36692,7 +36722,7 @@
   {
     "id": "parser_row_grammar_table_ref_32a35312",
     "file": "src/parser/row/grammar.rs",
-    "line": 2482,
+    "line": 2486,
     "decision": "end",
     "conditions": 1,
     "vectors_required": 2,
@@ -36702,7 +36732,7 @@
   {
     "id": "parser_row_grammar_table_ref_e46c4d34",
     "file": "src/parser/row/grammar.rs",
-    "line": 2493,
+    "line": 2497,
     "decision": "self.at_kw(Keyword::INDEXED)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36712,7 +36742,7 @@
   {
     "id": "parser_row_grammar_table_ref_c4a80912",
     "file": "src/parser/row/grammar.rs",
-    "line": 2496,
+    "line": 2500,
     "decision": "self.at_kw(Keyword::NOT)\n            && matches!(self.peek_at(1).kind, TokenKind::Keyword(Keyword::INDEXED))",
     "conditions": 2,
     "vectors_required": 3,
@@ -36722,7 +36752,7 @@
   {
     "id": "parser_row_grammar_table_ref_dbaa03a3_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2501,
+    "line": 2505,
     "decision": "matches!(self.peek().kind, TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36732,7 +36762,7 @@
   {
     "id": "parser_row_grammar_table_ref_930705dc",
     "file": "src/parser/row/grammar.rs",
-    "line": 2502,
+    "line": 2506,
     "decision": "name.eq_ignore_ascii_case(\"unnest\") && alias.is_none()",
     "conditions": 2,
     "vectors_required": 3,
@@ -36742,7 +36772,7 @@
   {
     "id": "parser_row_grammar_unnest_ref_74b9a9cc",
     "file": "src/parser/row/grammar.rs",
-    "line": 2524,
+    "line": 2528,
     "decision": "alias.is_some() && matches!(self.peek().kind, TokenKind::LParen)",
     "conditions": 2,
     "vectors_required": 3,
@@ -36752,7 +36782,7 @@
   {
     "id": "parser_row_grammar_unnest_ref_d9e96fdf",
     "file": "src/parser/row/grammar.rs",
-    "line": 2526,
+    "line": 2530,
     "decision": "!self.column",
     "conditions": 1,
     "vectors_required": 2,
@@ -36762,7 +36792,7 @@
   {
     "id": "parser_row_grammar_unnest_ref_41472221",
     "file": "src/parser/row/grammar.rs",
-    "line": 2531,
+    "line": 2535,
     "decision": "matches!(self.peek().kind, TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36772,7 +36802,7 @@
   {
     "id": "parser_row_grammar_ordering_term_4c01fddf",
     "file": "src/parser/row/grammar.rs",
-    "line": 2553,
+    "line": 2557,
     "decision": "self.eat_kw(Keyword::ASC)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36782,7 +36812,7 @@
   {
     "id": "parser_row_grammar_ordering_term_761732f3",
     "file": "src/parser/row/grammar.rs",
-    "line": 2555,
+    "line": 2559,
     "decision": "self.eat_kw(Keyword::DESC)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36792,7 +36822,7 @@
   {
     "id": "parser_row_grammar_ordering_term_ac34efe0",
     "file": "src/parser/row/grammar.rs",
-    "line": 2560,
+    "line": 2564,
     "decision": "self.eat_kw(Keyword::NULLS)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36802,7 +36832,7 @@
   {
     "id": "parser_row_grammar_ordering_term_55c168f3",
     "file": "src/parser/row/grammar.rs",
-    "line": 2561,
+    "line": 2565,
     "decision": "self.eat_kw(Keyword::FIRST)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36812,7 +36842,7 @@
   {
     "id": "parser_row_grammar_ordering_term_8c70a702",
     "file": "src/parser/row/grammar.rs",
-    "line": 2563,
+    "line": 2567,
     "decision": "self.eat_kw(Keyword::LAST)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36822,7 +36852,7 @@
   {
     "id": "parser_row_grammar_bool_expr_56d55d9f",
     "file": "src/parser/row/grammar.rs",
-    "line": 2611,
+    "line": 2615,
     "decision": "self.at_kw(Keyword::AND)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36832,7 +36862,7 @@
   {
     "id": "parser_row_grammar_bool_expr_b82160ce",
     "file": "src/parser/row/grammar.rs",
-    "line": 2612,
+    "line": 2616,
     "decision": "min_prec > 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -36842,7 +36872,7 @@
   {
     "id": "parser_row_grammar_bool_expr_a1d3e530",
     "file": "src/parser/row/grammar.rs",
-    "line": 2617,
+    "line": 2621,
     "decision": "self.at_kw(Keyword::OR)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36852,7 +36882,7 @@
   {
     "id": "parser_row_grammar_bool_expr_b821619d",
     "file": "src/parser/row/grammar.rs",
-    "line": 2618,
+    "line": 2622,
     "decision": "min_prec > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -36862,7 +36892,7 @@
   {
     "id": "parser_row_grammar_cap_chain_266c6e69",
     "file": "src/parser/row/grammar.rs",
-    "line": 2647,
+    "line": 2651,
     "decision": "!self.too_tall",
     "conditions": 1,
     "vectors_required": 2,
@@ -36872,7 +36902,7 @@
   {
     "id": "parser_row_grammar_cap_chain_09ea65a2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2649,
+    "line": 2653,
     "decision": "match (*height, children.split_first()) {\n                (0, _) | (_, None) => expr_height(node),\n                (known, Some((_, rest))) => rest\n                    .iter()\n                    .map(|c| expr_height(c))\n                    .fold(known, usize::max)\n                    .saturating_add(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36882,7 +36912,7 @@
   {
     "id": "parser_row_grammar_cap_chain_e9c3c5f7",
     "file": "src/parser/row/grammar.rs",
-    "line": 2660,
+    "line": 2664,
     "decision": "self.too_tall",
     "conditions": 1,
     "vectors_required": 2,
@@ -36892,7 +36922,7 @@
   {
     "id": "parser_row_grammar_not_expr_aeca0d40",
     "file": "src/parser/row/grammar.rs",
-    "line": 2668,
+    "line": 2672,
     "decision": "this.at_kw(Keyword::NOT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36902,7 +36932,7 @@
   {
     "id": "parser_row_grammar_not_expr_028d44e2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2670,
+    "line": 2674,
     "decision": "this.at_kw(Keyword::EXISTS)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36912,7 +36942,7 @@
   {
     "id": "parser_row_grammar_equality_expr_9fd175c2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2689,
+    "line": 2693,
     "decision": "let Some(multi_in) = self.try_tuple_in_subquery()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -36922,7 +36952,7 @@
   {
     "id": "parser_row_grammar_equality_expr_cc16bafb",
     "file": "src/parser/row/grammar.rs",
-    "line": 2695,
+    "line": 2699,
     "decision": "match self.peek().kind.clone() {\n                TokenKind::Eq => {\n                    self.advance();\n                    let rhs = self.binary_expr(1)?;\n                    bin(BinaryOp::Eq, lhs, rhs)\n                }\n                TokenKind::Ne => {\n                    self.advance();\n                    let rhs = self.binary_expr(1)?;\n                    bin(BinaryOp::Ne, lhs, rhs)\n                }\n                TokenKind::Keyword(Keyword::IS) => {\n                    self.advance();\n                    let negated = self.eat_kw(Keyword::NOT);\n                    let rhs = self.binary_expr(1)?;\n                    let span = join_span(lhs.span, rhs.span);\n                    Expr {\n                        kind: ExprKind::Is {\n                            lhs: Box::new(lhs),\n                            rhs: Box::new(rhs),\n                            negated,\n                        },\n                        span,\n                    }\n                }\n                TokenKind::Keyword(Keyword::ISNULL) => {\n                    let end = self.advance_span();\n                    let span = join_span(lhs.span, end);\n                    Expr {\n                        kind: ExprKind::IsNull {\n                            expr: Box::new(lhs),\n                            negated: false,\n                        },\n                        span,\n                    }\n                }\n                TokenKind::Keyword(Keyword::NOTNULL) => {\n                    let end = self.advance_span();\n                    let span = join_span(lhs.span, end);\n                    Expr {\n                        kind: ExprKind::IsNull {\n                            expr: Box::new(lhs),\n                            negated: true,\n                        },\n                        span,\n                    }\n                }\n                TokenKind::Keyword(Keyword::BETWEEN) => {\n                    self.advance();\n                    let (lo, hi) = self.between_tail()?;\n                    let span = join_span(lhs.span, hi.span);\n                    Expr {\n                        kind: ExprKind::Between {\n                            expr: Box::new(lhs),\n                            lo: Box::new(lo),\n                            hi: Box::new(hi),\n                            negated: false,\n                        },\n                        span,\n                    }\n                }\n                TokenKind::Keyword(Keyword::IN) => {\n                    self.advance();\n                    self.in_tail(lhs, false)?\n                }\n                TokenKind::Keyword(Keyword::LIKE)\n                | TokenKind::Keyword(Keyword::GLOB)\n                | TokenKind::Ilike => self.like_op(lhs, false)?,\n                TokenKind::Keyword(Keyword::NOT) => match self.peek_at(1).kind.clone() {\n                    TokenKind::Null => {\n                        self.advance();\n                        let end = self.advance_span();\n                        let span = join_span(lhs.span, end);\n                        Expr {\n                            kind: ExprKind::IsNull {\n                                expr: Box::new(lhs),\n                                negated: true,\n                            },\n                            span,\n                        }\n                    }\n                    TokenKind::Keyword(Keyword::BETWEEN) => {\n                        self.advance();\n                        self.advance();\n                        let (lo, hi) = self.between_tail()?;\n                        let span = join_span(lhs.span, hi.span);\n                        Expr {\n                            kind: ExprKind::Between {\n                                expr: Box::new(lhs),\n                                lo: Box::new(lo),\n                                hi: Box::new(hi),\n                                negated: true,\n                            },\n                            span,\n                        }\n                    }\n                    TokenKind::Keyword(Keyword::IN) => {\n                        self.advance();\n                        self.advance();\n                        self.in_tail(lhs, true)?\n                    }\n                    TokenKind::Keyword(Keyword::LIKE)\n                    | TokenKind::Keyword(Keyword::GLOB)\n                    | TokenKind::Ilike => {\n                        self.advance();\n                        self.like_op(lhs, true)?\n                    }\n                    _ => break,\n                },\n                _ => break,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36932,7 +36962,7 @@
   {
     "id": "parser_row_grammar_equality_expr_6b4f98ca",
     "file": "src/parser/row/grammar.rs",
-    "line": 2763,
+    "line": 2767,
     "decision": "match self.peek_at(1).kind.clone() {\n                    TokenKind::Null => {\n                        self.advance();\n                        let end = self.advance_span();\n                        let span = join_span(lhs.span, end);\n                        Expr {\n                            kind: ExprKind::IsNull {\n                                expr: Box::new(lhs),\n                                negated: true,\n                            },\n                            span,\n                        }\n                    }\n                    TokenKind::Keyword(Keyword::BETWEEN) => {\n                        self.advance();\n                        self.advance();\n                        let (lo, hi) = self.between_tail()?;\n                        let span = join_span(lhs.span, hi.span);\n                        Expr {\n                            kind: ExprKind::Between {\n                                expr: Box::new(lhs),\n                                lo: Box::new(lo),\n                                hi: Box::new(hi),\n                                negated: true,\n                            },\n                            span,\n                        }\n                    }\n                    TokenKind::Keyword(Keyword::IN) => {\n                        self.advance();\n                        self.advance();\n                        self.in_tail(lhs, true)?\n                    }\n                    TokenKind::Keyword(Keyword::LIKE)\n                    | TokenKind::Keyword(Keyword::GLOB)\n                    | TokenKind::Ilike => {\n                        self.advance();\n                        self.like_op(lhs, true)?\n                    }\n                    _ => break,\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36942,7 +36972,7 @@
   {
     "id": "parser_row_grammar_exists_tail_5c17547d",
     "file": "src/parser/row/grammar.rs",
-    "line": 2825,
+    "line": 2829,
     "decision": "!self.at_kw(Keyword::SELECT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -36952,7 +36982,7 @@
   {
     "id": "parser_row_grammar_exists_tail_6ef96ec0",
     "file": "src/parser/row/grammar.rs",
-    "line": 2829,
+    "line": 2833,
     "decision": "matches!(\n            self.peek().kind,\n            TokenKind::Keyword(Keyword::UNION)\n                | TokenKind::Keyword(Keyword::INTERSECT)\n                | TokenKind::Keyword(Keyword::EXCEPT)\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -36962,7 +36992,7 @@
   {
     "id": "parser_row_grammar_looks_like_tuple_in_48731267",
     "file": "src/parser/row/grammar.rs",
-    "line": 2864,
+    "line": 2868,
     "decision": "match self.tokens.get(idx) {\n                Some(t) => &t.kind,\n                None => return false,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36972,7 +37002,7 @@
   {
     "id": "parser_row_grammar_looks_like_tuple_in_b688b62b",
     "file": "src/parser/row/grammar.rs",
-    "line": 2868,
+    "line": 2872,
     "decision": "match kind {\n                TokenKind::Eof => return false,\n                TokenKind::LParen => depth = depth.saturating_add(1),\n                TokenKind::RParen => {\n                    if depth == 0 {\n                        let after_in = matches!(\n                            self.tokens.get(idx.saturating_add(1)).map(|t| &t.kind),\n                            Some(TokenKind::Keyword(Keyword::IN))\n                        );\n                        let after_not_in = matches!(\n                            self.tokens.get(idx.saturating_add(1)).map(|t| &t.kind),\n                            Some(TokenKind::Keyword(Keyword::NOT))\n                        ) && matches!(\n                            self.tokens.get(idx.saturating_add(2)).map(|t| &t.kind),\n                            Some(TokenKind::Keyword(Keyword::IN))\n                        );\n                        return saw_top_comma && (after_in || after_not_in);\n                    }\n                    depth = depth.saturating_sub(1);\n                }\n                TokenKind::Comma if depth == 0 => saw_top_comma = true,\n                _ => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -36982,7 +37012,7 @@
   {
     "id": "parser_row_grammar_looks_like_tuple_in_42bcd25d",
     "file": "src/parser/row/grammar.rs",
-    "line": 2888,
+    "line": 2892,
     "decision": "depth == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -36992,7 +37022,7 @@
   {
     "id": "parser_row_grammar_looks_like_tuple_in_42bcd25d_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 2872,
+    "line": 2876,
     "decision": "depth == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -37002,7 +37032,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_517114c6",
     "file": "src/parser/row/grammar.rs",
-    "line": 2907,
+    "line": 2911,
     "decision": "!matches!(self.peek().kind, TokenKind::LParen) || !self.looks_like_tuple_in()",
     "conditions": 2,
     "vectors_required": 3,
@@ -37012,7 +37042,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_91decef1",
     "file": "src/parser/row/grammar.rs",
-    "line": 2913,
+    "line": 2917,
     "decision": "match self.expr_list() {\n            Ok(list) => list,\n            Err(_) => {\n                self.pos = start_pos;\n                return Ok(None);\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37022,7 +37052,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_2e7a8ba6",
     "file": "src/parser/row/grammar.rs",
-    "line": 2920,
+    "line": 2924,
     "decision": "self.expect_punct(TokenKind::RParen, \"')'\").is_err()",
     "conditions": 1,
     "vectors_required": 2,
@@ -37032,7 +37062,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_989c1966",
     "file": "src/parser/row/grammar.rs",
-    "line": 2924,
+    "line": 2928,
     "decision": "self.at_kw(Keyword::IN)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37042,7 +37072,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_90cc7e65",
     "file": "src/parser/row/grammar.rs",
-    "line": 2927,
+    "line": 2931,
     "decision": "self.at_kw(Keyword::NOT)\n            && matches!(self.peek_at(1).kind, TokenKind::Keyword(Keyword::IN))",
     "conditions": 2,
     "vectors_required": 3,
@@ -37052,7 +37082,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_7a03b6fa",
     "file": "src/parser/row/grammar.rs",
-    "line": 2937,
+    "line": 2941,
     "decision": "list.len() < 2",
     "conditions": 1,
     "vectors_required": 2,
@@ -37062,7 +37092,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_5c17547d",
     "file": "src/parser/row/grammar.rs",
-    "line": 2942,
+    "line": 2946,
     "decision": "!self.at_kw(Keyword::SELECT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37072,7 +37102,7 @@
   {
     "id": "parser_row_grammar_try_tuple_in_subquery_6ef96ec0",
     "file": "src/parser/row/grammar.rs",
-    "line": 2947,
+    "line": 2951,
     "decision": "matches!(\n            self.peek().kind,\n            TokenKind::Keyword(Keyword::UNION)\n                | TokenKind::Keyword(Keyword::INTERSECT)\n                | TokenKind::Keyword(Keyword::EXCEPT)\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -37082,7 +37112,7 @@
   {
     "id": "parser_row_grammar_in_tail_849b6473",
     "file": "src/parser/row/grammar.rs",
-    "line": 2968,
+    "line": 2972,
     "decision": "!matches!(self.peek().kind, TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37092,7 +37122,7 @@
   {
     "id": "parser_row_grammar_in_tail_2a50be6e",
     "file": "src/parser/row/grammar.rs",
-    "line": 2972,
+    "line": 2976,
     "decision": "self.at_kw(Keyword::SELECT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37102,7 +37132,7 @@
   {
     "id": "parser_row_grammar_in_tail_6ef96ec0",
     "file": "src/parser/row/grammar.rs",
-    "line": 2974,
+    "line": 2978,
     "decision": "matches!(\n                self.peek().kind,\n                TokenKind::Keyword(Keyword::UNION)\n                    | TokenKind::Keyword(Keyword::INTERSECT)\n                    | TokenKind::Keyword(Keyword::EXCEPT)\n            )",
     "conditions": 1,
     "vectors_required": 2,
@@ -37112,7 +37142,7 @@
   {
     "id": "parser_row_grammar_in_tail_2629d5b7",
     "file": "src/parser/row/grammar.rs",
-    "line": 2994,
+    "line": 2998,
     "decision": "matches!(self.peek().kind, TokenKind::RParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37122,7 +37152,7 @@
   {
     "id": "parser_row_grammar_like_op_a1ba6010",
     "file": "src/parser/row/grammar.rs",
-    "line": 3018,
+    "line": 3022,
     "decision": "match op {\n            TokenKind::Ilike => self.ilike_tail(lhs, negated),\n            _ => self.like_tail(lhs, op == TokenKind::Keyword(Keyword::GLOB), negated),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37132,7 +37162,7 @@
   {
     "id": "parser_row_grammar_ilike_tail_22554140",
     "file": "src/parser/row/grammar.rs",
-    "line": 3029,
+    "line": 3033,
     "decision": "self.at_kw(Keyword::ESCAPE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37142,7 +37172,7 @@
   {
     "id": "parser_row_grammar_ilike_tail_5f337291",
     "file": "src/parser/row/grammar.rs",
-    "line": 3042,
+    "line": 3046,
     "decision": "negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -37152,7 +37182,7 @@
   {
     "id": "parser_row_grammar_like_tail_fe8c0a5a",
     "file": "src/parser/row/grammar.rs",
-    "line": 3058,
+    "line": 3062,
     "decision": "self.eat_kw(Keyword::ESCAPE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37162,7 +37192,7 @@
   {
     "id": "parser_row_grammar_binary_expr_4bd4b69d",
     "file": "src/parser/row/grammar.rs",
-    "line": 3094,
+    "line": 3098,
     "decision": "let Some((op, prec)) = Self::binary_op(&self.peek().kind)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37172,7 +37202,7 @@
   {
     "id": "parser_row_grammar_binary_expr_41e08d0e",
     "file": "src/parser/row/grammar.rs",
-    "line": 3095,
+    "line": 3099,
     "decision": "prec < min_prec",
     "conditions": 1,
     "vectors_required": 2,
@@ -37182,7 +37212,7 @@
   {
     "id": "parser_row_grammar_consume_binary_op_7b880e0b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3112,
+    "line": 3116,
     "decision": "self.column && op == BinaryOp::Div && self.next_is_adjacent_slash()",
     "conditions": 3,
     "vectors_required": 4,
@@ -37192,7 +37222,7 @@
   {
     "id": "parser_row_grammar_binary_op_628a1458",
     "file": "src/parser/row/grammar.rs",
-    "line": 3131,
+    "line": 3135,
     "decision": "match kind {\n            TokenKind::Lt => (BinaryOp::Lt, 1),\n            TokenKind::Le => (BinaryOp::Le, 1),\n            TokenKind::Gt => (BinaryOp::Gt, 1),\n            TokenKind::Ge => (BinaryOp::Ge, 1),\n            TokenKind::BitAnd => (BinaryOp::BitAnd, 2),\n            TokenKind::BitOr => (BinaryOp::BitOr, 2),\n            TokenKind::Shl => (BinaryOp::Shl, 2),\n            TokenKind::Shr => (BinaryOp::Shr, 2),\n            TokenKind::Plus => (BinaryOp::Add, 3),\n            TokenKind::Minus => (BinaryOp::Sub, 3),\n            TokenKind::Star => (BinaryOp::Mul, 4),\n            TokenKind::Slash => (BinaryOp::Div, 4),\n            TokenKind::Percent => (BinaryOp::Mod, 4),\n            TokenKind::Concat => (BinaryOp::Concat, 5),\n            _ => return None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37202,7 +37232,7 @@
   {
     "id": "parser_row_grammar_arrow_expr_505e4cbe",
     "file": "src/parser/row/grammar.rs",
-    "line": 3157,
+    "line": 3161,
     "decision": "matches!(self.peek().kind, TokenKind::Arrow | TokenKind::ArrowArrow)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37212,7 +37242,7 @@
   {
     "id": "parser_row_grammar_arrow_expr_d9e96fdf",
     "file": "src/parser/row/grammar.rs",
-    "line": 3158,
+    "line": 3162,
     "decision": "!self.column",
     "conditions": 1,
     "vectors_required": 2,
@@ -37222,7 +37252,7 @@
   {
     "id": "parser_row_grammar_arrow_chain_cb8c9bf9",
     "file": "src/parser/row/grammar.rs",
-    "line": 3172,
+    "line": 3176,
     "decision": "let TokenKind::Arrow | TokenKind::ArrowArrow = self.peek().kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -37232,7 +37262,7 @@
   {
     "id": "parser_row_grammar_arrow_chain_5ada558e",
     "file": "src/parser/row/grammar.rs",
-    "line": 3176,
+    "line": 3180,
     "decision": "let ExprKind::Literal(Literal::Integer(n)) = &path.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -37242,7 +37272,7 @@
   {
     "id": "parser_row_grammar_arrow_chain_2a2e6783",
     "file": "src/parser/row/grammar.rs",
-    "line": 3180,
+    "line": 3184,
     "decision": "as_text",
     "conditions": 1,
     "vectors_required": 2,
@@ -37252,7 +37282,7 @@
   {
     "id": "parser_row_grammar_collate_suffix_4a6546b9",
     "file": "src/parser/row/grammar.rs",
-    "line": 3202,
+    "line": 3206,
     "decision": "self.eat_kw(Keyword::COLLATE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37262,7 +37292,7 @@
   {
     "id": "parser_row_grammar_collate_expr_4a6546b9",
     "file": "src/parser/row/grammar.rs",
-    "line": 3220,
+    "line": 3224,
     "decision": "self.eat_kw(Keyword::COLLATE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37272,7 +37302,7 @@
   {
     "id": "parser_row_grammar_unary_expr_284bde8c",
     "file": "src/parser/row/grammar.rs",
-    "line": 3237,
+    "line": 3241,
     "decision": "match this.peek().kind {\n                TokenKind::Plus => Some(UnaryOp::Plus),\n                TokenKind::Minus => Some(UnaryOp::Minus),\n                TokenKind::BitNot => Some(UnaryOp::BitNot),\n                _ => None,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37282,7 +37312,7 @@
   {
     "id": "parser_row_grammar_unary_expr_00220ef9",
     "file": "src/parser/row/grammar.rs",
-    "line": 3243,
+    "line": 3247,
     "decision": "let Some(op) = op",
     "conditions": 1,
     "vectors_required": 2,
@@ -37292,7 +37322,7 @@
   {
     "id": "parser_row_grammar_unary_expr_97843e2a",
     "file": "src/parser/row/grammar.rs",
-    "line": 3252,
+    "line": 3256,
     "decision": "matches!(op, UnaryOp::Minus)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37302,7 +37332,7 @@
   {
     "id": "parser_row_grammar_unary_expr_b43080d3",
     "file": "src/parser/row/grammar.rs",
-    "line": 3253,
+    "line": 3257,
     "decision": "let ExprKind::Literal(Literal::Float(f, _)) = inner.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -37312,7 +37342,7 @@
   {
     "id": "parser_row_grammar_unary_expr_77230782",
     "file": "src/parser/row/grammar.rs",
-    "line": 3254,
+    "line": 3258,
     "decision": "f == 9_223_372_036_854_775_808.0",
     "conditions": 1,
     "vectors_required": 2,
@@ -37322,7 +37352,7 @@
   {
     "id": "parser_row_grammar_postfix_expr_eac9b416",
     "file": "src/parser/row/grammar.rs",
-    "line": 3280,
+    "line": 3284,
     "decision": "matches!(\n            self.peek().kind,\n            TokenKind::LBracket | TokenKind::DoubleColon\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -37332,7 +37362,7 @@
   {
     "id": "parser_row_grammar_postfix_chain_eac9b416",
     "file": "src/parser/row/grammar.rs",
-    "line": 3296,
+    "line": 3300,
     "decision": "matches!(\n            self.peek().kind,\n            TokenKind::LBracket | TokenKind::DoubleColon\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -37342,7 +37372,7 @@
   {
     "id": "parser_row_grammar_postfix_chain_95df9e70",
     "file": "src/parser/row/grammar.rs",
-    "line": 3302,
+    "line": 3306,
     "decision": "matches!(self.peek().kind, TokenKind::DoubleColon)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37352,7 +37382,7 @@
   {
     "id": "parser_row_grammar_primary_expr_12cc0ee4",
     "file": "src/parser/row/grammar.rs",
-    "line": 3358,
+    "line": 3362,
     "decision": "match &self.peek().kind {\n            TokenKind::Integer(v) => {\n                let v = *v;\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Literal(Literal::Integer(v)),\n                    span,\n                })\n            }\n            TokenKind::Float(..) => self.float_literal(),\n            TokenKind::String(s) => {\n                let s = s.clone();\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Literal(Literal::Str(s)),\n                    span,\n                })\n            }\n            TokenKind::Blob(b) => {\n                let b = (**b).clone();\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Literal(Literal::Blob(b)),\n                    span,\n                })\n            }\n            TokenKind::Null => {\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Literal(Literal::Null),\n                    span,\n                })\n            }\n            TokenKind::True => {\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Literal(Literal::True),\n                    span,\n                })\n            }\n            TokenKind::False => {\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Literal(Literal::False),\n                    span,\n                })\n            }\n            TokenKind::Param(p) => {\n                let kind = match p.as_ref() {\n                    Param::Anonymous => ParamKind::Anonymous,\n                    Param::Numbered(n) => ParamKind::Numbered(*n),\n                    Param::Colon(s) => ParamKind::Colon(s.clone()),\n                    Param::At(s) => ParamKind::At(s.clone()),\n                    Param::Dollar(s) => ParamKind::Dollar(s.clone()),\n                };\n                let span = self.advance_span();\n                Ok(Expr {\n                    kind: ExprKind::Param(kind),\n                    span,\n                })\n            }\n            TokenKind::Keyword(Keyword::CURRENT_TIME)\n            | TokenKind::Keyword(Keyword::CURRENT_DATE)\n            | TokenKind::Keyword(Keyword::CURRENT_TIMESTAMP) => {\n                self.unsupported(\"CURRENT_TIME/CURRENT_DATE/CURRENT_TIMESTAMP not yet supported\")\n            }\n            TokenKind::Keyword(Keyword::CASE) => self.case_expr(),\n            TokenKind::Keyword(Keyword::CAST) => self.cast_expr(),\n            // #1046: `EXTRACT(part FROM x)` (column dialect only: the\n            // tokenizer emits this token only in subscript mode).\n            TokenKind::Extract => self.extract_expr(),\n            TokenKind::Keyword(Keyword::EXISTS) => {\n                let start = self.advance_span();\n                self.exists_tail(start, false)\n            }\n            TokenKind::Identifier(name) => {\n                let name = name.clone();\n                let start = self.advance_span();\n                if matches!(self.peek().kind, TokenKind::LParen) {\n                    return self.function_call(name, start);\n                }\n                let mut parts = vec![name];\n                while matches!(self.peek().kind, TokenKind::Dot) && parts.len() < 3 {\n                    self.advance();\n                    let (part, _) = self.identifier()?;\n                    parts.push(part);\n                }\n                let end = self\n                    .tokens\n                    .get(self.pos.saturating_sub(1))\n                    .map_or(start, |t| t.span);\n                let span = join_span(start, end);\n                // Exactly one, two or three parts (db-core#232): the old\n                // wildcard arm also matched `a.b.c.d`, silently dropping\n                // the trailing parts, and `unwrap_or_default()` could\n                // mint an empty identifier. Moved out of `parts` by\n                // value (db-core#486: `parts.as_slice()` forced a\n                // `.clone()` of every identifier `String` here -- a\n                // second heap copy on top of the one `self.identifier()`/\n                // the `Identifier(name)` match already produced --\n                // instead of just moving the `String`s `parts` already\n                // owns.\n                let len = parts.len();\n                let mut parts = parts.into_iter();\n                let kind = match len {\n                    1..=3 => {\n                        let catalog = if len == 3 { parts.next() } else { None };\n                        let table = if len >= 2 { parts.next() } else { None };\n                        let Some(name) = parts.next() else {\n                            return self\n                                .invalid(\"a column reference has at most three dotted parts\");\n                        };\n                        ExprKind::Column {\n                            catalog,\n                            table,\n                            name,\n                        }\n                    }\n                    _ => return self.invalid(\"a column reference has at most three dotted parts\"),\n                };\n                Ok(Expr { kind, span })\n            }\n            // SQLite treats most keywords as usable function names when\n            // followed by `(` (e.g. `replace(...)`, `glob(...)`) — only\n            // the handful matched above (CASE/CAST/EXISTS/CURRENT_*)\n            // are true reserved words in expression position.\n            TokenKind::Keyword(kw) if matches!(self.peek_at(1).kind, TokenKind::LParen) => {\n                let kw = *kw;\n                let span = self.advance_span();\n                self.function_call(format!(\"{kw:?}\"), span)\n            }\n            TokenKind::LParen => {\n                let start = self.advance_span();\n                if self.at_kw(Keyword::SELECT) {\n                    let subquery = self.parse_select_stmt()?;\n                    if matches!(\n                        self.peek().kind,\n                        TokenKind::Keyword(Keyword::UNION)\n                            | TokenKind::Keyword(Keyword::INTERSECT)\n                            | TokenKind::Keyword(Keyword::EXCEPT)\n                    ) {\n                        return self.unsupported(\n                            \"compound SELECT (UNION/INTERSECT/EXCEPT) not yet supported\",\n                        );\n                    }\n                    let end = self.expect_punct(TokenKind::RParen, \"')' to close subquery\")?;\n                    let span = join_span(start, end);\n                    return Ok(Expr {\n                        kind: ExprKind::Subquery(Box::new(subquery)),\n                        span,\n                    });\n                }\n                let inner = self.expr()?;\n                let end = self.expect_punct(TokenKind::RParen, \"')' to close expression\")?;\n                let span = join_span(start, end);\n                Ok(Expr {\n                    kind: ExprKind::Paren(Box::new(inner)),\n                    span,\n                })\n            }\n            TokenKind::LBracket => self.list_literal(),\n            other => Err(ParseFail::Invalid {\n                message: format!(\"expected column or expression, found {other:?}\"),\n                span: self.peek().span,\n            }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37362,7 +37392,7 @@
   {
     "id": "parser_row_grammar_primary_expr_d95902fa",
     "file": "src/parser/row/grammar.rs",
-    "line": 3484,
+    "line": 3488,
     "decision": "matches!(self.peek_at(1).kind, TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37372,7 +37402,7 @@
   {
     "id": "parser_row_grammar_primary_expr_218f77c8",
     "file": "src/parser/row/grammar.rs",
-    "line": 3406,
+    "line": 3410,
     "decision": "match p.as_ref() {\n                    Param::Anonymous => ParamKind::Anonymous,\n                    Param::Numbered(n) => ParamKind::Numbered(*n),\n                    Param::Colon(s) => ParamKind::Colon(s.clone()),\n                    Param::At(s) => ParamKind::At(s.clone()),\n                    Param::Dollar(s) => ParamKind::Dollar(s.clone()),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37382,7 +37412,7 @@
   {
     "id": "parser_row_grammar_primary_expr_dbaa03a3",
     "file": "src/parser/row/grammar.rs",
-    "line": 3436,
+    "line": 3440,
     "decision": "matches!(self.peek().kind, TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37392,7 +37422,7 @@
   {
     "id": "parser_row_grammar_primary_expr_c99e92d7",
     "file": "src/parser/row/grammar.rs",
-    "line": 3440,
+    "line": 3444,
     "decision": "matches!(self.peek().kind, TokenKind::Dot) && parts.len() < 3",
     "conditions": 2,
     "vectors_required": 3,
@@ -37402,7 +37432,7 @@
   {
     "id": "parser_row_grammar_primary_expr_cca4606b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3462,
+    "line": 3466,
     "decision": "match len {\n                    1..=3 => {\n                        let catalog = if len == 3 { parts.next() } else { None };\n                        let table = if len >= 2 { parts.next() } else { None };\n                        let Some(name) = parts.next() else {\n                            return self\n                                .invalid(\"a column reference has at most three dotted parts\");\n                        };\n                        ExprKind::Column {\n                            catalog,\n                            table,\n                            name,\n                        }\n                    }\n                    _ => return self.invalid(\"a column reference has at most three dotted parts\"),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37412,7 +37442,7 @@
   {
     "id": "parser_row_grammar_primary_expr_c2cb254b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3464,
+    "line": 3468,
     "decision": "len == 3",
     "conditions": 1,
     "vectors_required": 2,
@@ -37422,7 +37452,7 @@
   {
     "id": "parser_row_grammar_primary_expr_1511b2a6",
     "file": "src/parser/row/grammar.rs",
-    "line": 3465,
+    "line": 3469,
     "decision": "len >= 2",
     "conditions": 1,
     "vectors_required": 2,
@@ -37432,7 +37462,7 @@
   {
     "id": "parser_row_grammar_primary_expr_2a50be6e",
     "file": "src/parser/row/grammar.rs",
-    "line": 3491,
+    "line": 3495,
     "decision": "self.at_kw(Keyword::SELECT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37442,7 +37472,7 @@
   {
     "id": "parser_row_grammar_primary_expr_6ef96ec0",
     "file": "src/parser/row/grammar.rs",
-    "line": 3493,
+    "line": 3497,
     "decision": "matches!(\n                        self.peek().kind,\n                        TokenKind::Keyword(Keyword::UNION)\n                            | TokenKind::Keyword(Keyword::INTERSECT)\n                            | TokenKind::Keyword(Keyword::EXCEPT)\n                    )",
     "conditions": 1,
     "vectors_required": 2,
@@ -37452,7 +37482,7 @@
   {
     "id": "parser_row_grammar_list_literal_ad3c638b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3534,
+    "line": 3538,
     "decision": "matches!(self.peek().kind, TokenKind::RBracket)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37462,7 +37492,7 @@
   {
     "id": "parser_row_grammar_function_call_9105415c",
     "file": "src/parser/row/grammar.rs",
-    "line": 3554,
+    "line": 3558,
     "decision": "self.eat_punct(&TokenKind::Star)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37472,7 +37502,7 @@
   {
     "id": "parser_row_grammar_function_call_2629d5b7",
     "file": "src/parser/row/grammar.rs",
-    "line": 3556,
+    "line": 3560,
     "decision": "matches!(self.peek().kind, TokenKind::RParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37482,7 +37512,7 @@
   {
     "id": "parser_row_grammar_function_tail_3403c85a",
     "file": "src/parser/row/grammar.rs",
-    "line": 3599,
+    "line": 3603,
     "decision": "self.eat_kw(Keyword::RANGE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37492,7 +37522,7 @@
   {
     "id": "parser_row_grammar_function_tail_f75851c6",
     "file": "src/parser/row/grammar.rs",
-    "line": 3604,
+    "line": 3608,
     "decision": "let Some(r) = &range",
     "conditions": 1,
     "vectors_required": 2,
@@ -37502,7 +37532,7 @@
   {
     "id": "parser_row_grammar_function_tail_2258eb7c",
     "file": "src/parser/row/grammar.rs",
-    "line": 3607,
+    "line": 3611,
     "decision": "self.eat_kw(Keyword::FILTER)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37512,7 +37542,7 @@
   {
     "id": "parser_row_grammar_function_tail_87133733",
     "file": "src/parser/row/grammar.rs",
-    "line": 3616,
+    "line": 3620,
     "decision": "self.eat_kw(Keyword::OVER)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37522,7 +37552,7 @@
   {
     "id": "parser_row_grammar_function_tail_b001c5a8",
     "file": "src/parser/row/grammar.rs",
-    "line": 3623,
+    "line": 3627,
     "decision": "filter.is_none() && over.is_none() && range.is_none()",
     "conditions": 3,
     "vectors_required": 4,
@@ -37532,7 +37562,7 @@
   {
     "id": "parser_row_grammar_window_def_849b6473",
     "file": "src/parser/row/grammar.rs",
-    "line": 3640,
+    "line": 3644,
     "decision": "!matches!(self.peek().kind, TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37542,7 +37572,7 @@
   {
     "id": "parser_row_grammar_window_def_c4d1976d",
     "file": "src/parser/row/grammar.rs",
-    "line": 3648,
+    "line": 3652,
     "decision": "self.eat_kw(Keyword::PARTITION)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37552,7 +37582,7 @@
   {
     "id": "parser_row_grammar_window_def_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 3651,
+    "line": 3655,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37562,7 +37592,7 @@
   {
     "id": "parser_row_grammar_window_def_980f2400",
     "file": "src/parser/row/grammar.rs",
-    "line": 3657,
+    "line": 3661,
     "decision": "self.eat_kw(Keyword::ORDER)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37572,7 +37602,7 @@
   {
     "id": "parser_row_grammar_window_def_e9025c84_2",
     "file": "src/parser/row/grammar.rs",
-    "line": 3660,
+    "line": 3664,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37582,7 +37612,7 @@
   {
     "id": "parser_row_grammar_window_def_6907c266",
     "file": "src/parser/row/grammar.rs",
-    "line": 3665,
+    "line": 3669,
     "decision": "matches!(\n            self.peek().kind,\n            TokenKind::Keyword(Keyword::ROWS)\n                | TokenKind::Keyword(Keyword::RANGE)\n                | TokenKind::Keyword(Keyword::GROUPS)\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -37592,7 +37622,7 @@
   {
     "id": "parser_row_grammar_case_expr_d359b45c",
     "file": "src/parser/row/grammar.rs",
-    "line": 3686,
+    "line": 3690,
     "decision": "self.at_kw(Keyword::WHEN)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37602,7 +37632,7 @@
   {
     "id": "parser_row_grammar_case_expr_47ae9dae",
     "file": "src/parser/row/grammar.rs",
-    "line": 3692,
+    "line": 3696,
     "decision": "self.eat_kw(Keyword::WHEN)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37612,7 +37642,7 @@
   {
     "id": "parser_row_grammar_case_expr_2c73542b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3698,
+    "line": 3702,
     "decision": "whens.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -37622,7 +37652,7 @@
   {
     "id": "parser_row_grammar_case_expr_9ca297d5",
     "file": "src/parser/row/grammar.rs",
-    "line": 3701,
+    "line": 3705,
     "decision": "self.eat_kw(Keyword::ELSE)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37632,7 +37662,7 @@
   {
     "id": "parser_row_grammar_type_name_ac37c31a",
     "file": "src/parser/row/grammar.rs",
-    "line": 3766,
+    "line": 3770,
     "decision": "let TokenKind::Identifier(_) = self.peek().kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -37642,7 +37672,7 @@
   {
     "id": "parser_row_grammar_type_name_bffb0a0b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3771,
+    "line": 3775,
     "decision": "self.eat_punct(&TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37652,7 +37682,7 @@
   {
     "id": "parser_row_grammar_type_name_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 3775,
+    "line": 3779,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37662,7 +37692,7 @@
   {
     "id": "parser_row_grammar_postfix_type_name_bffb0a0b",
     "file": "src/parser/row/grammar.rs",
-    "line": 3808,
+    "line": 3812,
     "decision": "self.eat_punct(&TokenKind::LParen)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37672,7 +37702,7 @@
   {
     "id": "parser_row_grammar_postfix_type_name_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 3812,
+    "line": 3816,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37682,7 +37712,7 @@
   {
     "id": "parser_row_grammar_number_literal_84884d30",
     "file": "src/parser/row/grammar.rs",
-    "line": 3824,
+    "line": 3828,
     "decision": "match self.peek().kind.clone() {\n            TokenKind::Integer(v) => {\n                self.advance();\n                Ok(v.to_string())\n            }\n            other => {\n                let span = self.peek().span;\n                Err(ParseFail::Invalid {\n                    message: format!(\"expected number, found {other:?}\"),\n                    span,\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37692,7 +37722,7 @@
   {
     "id": "parser_row_grammar_expr_list_e9025c84",
     "file": "src/parser/row/grammar.rs",
-    "line": 3841,
+    "line": 3845,
     "decision": "self.eat_punct(&TokenKind::Comma)",
     "conditions": 1,
     "vectors_required": 2,
@@ -37702,7 +37732,7 @@
   {
     "id": "parser_row_grammar_expr_height_8db688f6",
     "file": "src/parser/row/grammar.rs",
-    "line": 3866,
+    "line": 3870,
     "decision": "let Some((e, h)) = stack.pop()",
     "conditions": 1,
     "vectors_required": 2,
@@ -37712,7 +37742,7 @@
   {
     "id": "parser_row_grammar_expr_height_66b87bd9",
     "file": "src/parser/row/grammar.rs",
-    "line": 3869,
+    "line": 3873,
     "decision": "matches!(e.kind, ExprKind::Paren(_))",
     "conditions": 1,
     "vectors_required": 2,
@@ -37722,7 +37752,7 @@
   {
     "id": "parser_row_grammar_children_8a8586eb",
     "file": "src/parser/row/grammar.rs",
-    "line": 3881,
+    "line": 3885,
     "decision": "match &e.kind {\n        ExprKind::Unary { expr, .. }\n        | ExprKind::IsNull { expr, .. }\n        | ExprKind::Cast { expr, .. }\n        | ExprKind::Collate { expr, .. }\n        | ExprKind::Paren(expr)\n        | ExprKind::InSubquery { expr, .. } => vec![expr],\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => vec![lhs, rhs],\n        ExprKind::Between { expr, lo, hi, .. } => vec![expr, lo, hi],\n        ExprKind::In { expr, list, .. } => std::iter::once(&**expr).chain(list).collect(),\n        ExprKind::Like {\n            expr,\n            pattern,\n            escape,\n            ..\n        } => [Some(&**expr), Some(&**pattern), escape.as_deref()]\n            .into_iter()\n            .flatten()\n            .collect(),\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => operand\n            .as_deref()\n            .into_iter()\n            .chain(whens.iter().flat_map(|(w, t)| [w, t]))\n            .chain(else_.as_deref())\n            .collect(),\n        ExprKind::FunctionCall {\n            args: FunctionArgs::List(list),\n            ..\n        }\n        | ExprKind::InSubqueryMulti { exprs: list, .. } => list.iter().collect(),\n        _ => Vec::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37732,7 +37762,7 @@
   {
     "id": "parser_row_grammar_first_op_f54306c6",
     "file": "src/parser/row/grammar.rs",
-    "line": 4303,
+    "line": 4307,
     "decision": "match &select.columns.first()? {\n            ResultColumn::Expr { expr, .. } => match &expr.kind {\n                ExprKind::Binary { op, .. } => Some(*op),\n                _ => None,\n            },\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37742,7 +37772,7 @@
   {
     "id": "parser_row_grammar_first_op_d71646f5",
     "file": "src/parser/row/grammar.rs",
-    "line": 4304,
+    "line": 4308,
     "decision": "match &expr.kind {\n                ExprKind::Binary { op, .. } => Some(*op),\n                _ => None,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37752,7 +37782,7 @@
   {
     "id": "parser_row_grammar_insert_select_6e847832",
     "file": "src/parser/row/grammar.rs",
-    "line": 4340,
+    "line": 4344,
     "decision": "match parser(sql).parse_insert_stmt().unwrap().source {\n            InsertSource::Select(select) => *select,\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37762,7 +37792,7 @@
   {
     "id": "parser_row_grammar_operator_chains_are_capped_at_sqlite3s_expression_height_acbcd3da",
     "file": "src/parser/row/grammar.rs",
-    "line": 5091,
+    "line": 5095,
     "decision": "match parse(&over) {\n                    crate::parser::row::ParseOutcome::Invalid { message, .. } => assert!(\n                        message.contains(\"Expression tree is too large (maximum depth 1000)\"),\n                        \"{message}\"\n                    ),\n                    other => panic!(\"{term}{op} x {n}: {other:?}\"),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37772,7 +37802,7 @@
   {
     "id": "parser_row_grammar_collate_may_follow_a_postfix_null_test_37425c10",
     "file": "src/parser/row/grammar.rs",
-    "line": 5153,
+    "line": 5157,
     "decision": "sql.starts_with(\"CREATE\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -37782,7 +37812,7 @@
   {
     "id": "parser_row_grammar_function_tail_of_e4a5bc85",
     "file": "src/parser/row/grammar.rs",
-    "line": 5173,
+    "line": 5177,
     "decision": "match crate::parser::row::parse_select(sql) {\n            crate::parser::row::ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37792,7 +37822,7 @@
   {
     "id": "parser_row_grammar_function_tail_of_20abd9ee",
     "file": "src/parser/row/grammar.rs",
-    "line": 5177,
+    "line": 5181,
     "decision": "match &select.columns[0] {\n            ResultColumn::Expr { expr, .. } => match &expr.kind {\n                ExprKind::FunctionCall { tail, .. } => tail.clone(),\n                other => panic!(\"expected a function call, got {other:?}\"),\n            },\n            other => panic!(\"expected an expression column, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37802,7 +37832,7 @@
   {
     "id": "parser_row_grammar_function_tail_of_0bdb902e",
     "file": "src/parser/row/grammar.rs",
-    "line": 5178,
+    "line": 5182,
     "decision": "match &expr.kind {\n                ExprKind::FunctionCall { tail, .. } => tail.clone(),\n                other => panic!(\"expected a function call, got {other:?}\"),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -37812,7 +37842,7 @@
   {
     "id": "parser_row_grammar_parse_select_stmt_aa58f6cd",
     "file": "src/parser/row/grammar.rs",
-    "line": 5242,
+    "line": 5246,
     "decision": "self.depth > MAX_EXPR_DEPTH",
     "conditions": 1,
     "vectors_required": 2,

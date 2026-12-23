@@ -12,6 +12,9 @@
 //! that check ([`actions`]). A key declared `DEFERRABLE INITIALLY
 //! DEFERRED` that a statement inside a transaction breaks is judged again
 //! at `COMMIT`, against the rows it held before that statement.
+//! `defer_foreign_keys` does the same for every key. Unlike sqlite3,
+//! turning it off does not drop what is still broken: that would commit
+//! rows with no parent.
 
 mod actions;
 mod check;
@@ -616,13 +619,15 @@ impl RowEngine {
             };
             let after = engine.key_state(key)?;
             let removed = before.referenced.iter().any(|k| !after.parents.contains(k));
-            let restricted = key.parent_deleted && key.on_delete == ForeignKeyAction::Restrict
-                || key.parent_updated && key.on_update == ForeignKeyAction::Restrict;
+            // `defer_foreign_keys` puts `RESTRICT` off too.
+            let restricted = !self.defer_foreign_keys
+                && (key.parent_deleted && key.on_delete == ForeignKeyAction::Restrict
+                    || key.parent_updated && key.on_update == ForeignKeyAction::Restrict);
             if removed && restricted {
                 return Err(constraint_failed());
             }
             if orphaned(before, &after) {
-                if !key.deferred || autocommit {
+                if autocommit || !(key.deferred || self.defer_foreign_keys) {
                     return Err(constraint_failed());
                 }
                 deferred.push(watched);
@@ -697,6 +702,19 @@ impl RowEngine {
                     Vec::new()
                 } else {
                     vec!["foreign_keys".to_string()]
+                };
+                Some(Ok(result(columns, rows)))
+            }
+            Pragma::DeferForeignKeys { value, .. } => {
+                let (columns, rows) = match value {
+                    None => (
+                        vec!["defer_foreign_keys".to_string()],
+                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],
+                    ),
+                    Some(on) => {
+                        self.defer_foreign_keys = on;
+                        (Vec::new(), Vec::new())
+                    }
                 };
                 Some(Ok(result(columns, rows)))
             }

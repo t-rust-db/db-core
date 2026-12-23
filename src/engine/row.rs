@@ -101,6 +101,9 @@ pub struct RowEngine {
     /// The deferred keys the open transaction has broken, each with what
     /// it held before. `COMMIT` fails while one of them still is.
     deferred_keys: Vec<foreign_key::Watched>,
+    /// `PRAGMA defer_foreign_keys` (#1065): every key is deferred until
+    /// the transaction ends, which also turns this off.
+    defer_foreign_keys: bool,
 }
 
 /// sqlite3's `SQLITE_MAX_ATTACHED` default.
@@ -625,6 +628,19 @@ impl RowEngine {
         program: &Program,
         params: Option<&[Value]>,
     ) -> Result<QueryResult, EngineError> {
+        let result = self.run_in_transaction(stmt, program, params);
+        if self.autocommit {
+            self.defer_foreign_keys = false;
+        }
+        result
+    }
+
+    fn run_in_transaction(
+        &mut self,
+        stmt: &str,
+        program: &Program,
+        params: Option<&[Value]>,
+    ) -> Result<QueryResult, EngineError> {
         // A `COMMIT` that would leave a key broken does not run: the
         // transaction stays open.
         if program
@@ -823,6 +839,7 @@ impl Engine for RowEngine {
             attached: Vec::new(),
             foreign_keys: false,
             deferred_keys: Vec::new(),
+            defer_foreign_keys: false,
         })
     }
 

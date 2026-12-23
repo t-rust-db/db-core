@@ -769,3 +769,75 @@ fn deferred_keys_are_checked_at_commit() {
         &["BEGIN", "DROP TABLE p", "COMMIT", "DELETE FROM d", "COMMIT"],
     );
 }
+
+#[test]
+fn defer_foreign_keys_puts_every_key_off() {
+    let setup = "CREATE TABLE p(id INTEGER PRIMARY KEY);
+        CREATE TABLE c(x REFERENCES p);
+        CREATE TABLE r(x REFERENCES p ON DELETE RESTRICT);
+        CREATE TABLE d(x REFERENCES p DEFERRABLE INITIALLY DEFERRED);
+        INSERT INTO p VALUES (1),(2); INSERT INTO r VALUES (1);";
+    let tables = ["p", "c", "r", "d"];
+    // RESTRICT waits too, and a failed commit keeps the setting.
+    session(
+        setup,
+        &tables,
+        &[
+            "BEGIN",
+            "PRAGMA defer_foreign_keys = 1",
+            "INSERT INTO c VALUES (9)",
+            "DELETE FROM p WHERE id = 1",
+            "COMMIT",
+            "DELETE FROM r",
+            "DELETE FROM c",
+            "COMMIT",
+            // Off again after the commit.
+            "BEGIN",
+            "INSERT INTO c VALUES (9)",
+            "ROLLBACK",
+        ],
+    );
+    // A statement on its own is its own transaction: due at once, and the
+    // setting goes with it.
+    session(
+        setup,
+        &tables,
+        &[
+            "PRAGMA defer_foreign_keys = ON",
+            "INSERT INTO c VALUES (9)",
+            "BEGIN",
+            "INSERT INTO c VALUES (8)",
+            "PRAGMA defer_foreign_keys = ON",
+            "INSERT INTO p VALUES (3)",
+            "COMMIT",
+        ],
+    );
+    let (_db, mut engine) = created("CREATE TABLE t(a);");
+    let setting = |engine: &mut RowEngine| {
+        engine.run_query("PRAGMA defer_foreign_keys").unwrap().rows[0][0].clone()
+    };
+    engine.run_query("PRAGMA defer_foreign_keys(1)").unwrap();
+    engine.run_query("SELECT * FROM t").unwrap();
+    assert_eq!(setting(&mut engine), Cell::Int(1));
+    engine.run_query("INSERT INTO t VALUES (1)").unwrap();
+    assert_eq!(setting(&mut engine), Cell::Int(0));
+}
+
+#[test]
+fn turning_defer_foreign_keys_off_keeps_what_is_broken() {
+    // sqlite3 commits here and leaves the orphan behind.
+    let (_db, mut engine) = created(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY); CREATE TABLE c(x REFERENCES p);
+         PRAGMA foreign_keys = ON",
+    );
+    engine
+        .run_query("BEGIN; PRAGMA defer_foreign_keys = ON; INSERT INTO c VALUES (9)")
+        .unwrap();
+    engine.run_query("PRAGMA defer_foreign_keys = OFF").unwrap();
+    let error = engine.run_query("COMMIT").unwrap_err();
+    assert!(
+        error.to_string().contains("FOREIGN KEY constraint failed"),
+        "{error}"
+    );
+    engine.run_query("DELETE FROM c; COMMIT").unwrap();
+}
