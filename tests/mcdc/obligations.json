@@ -22362,7 +22362,7 @@
   {
     "id": "engine_row_triggers_schema_entries_5f3d94b0",
     "file": "src/engine/row/triggers.rs",
-    "line": 31,
+    "line": 34,
     "decision": "let Some(entry) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -22372,7 +22372,7 @@
   {
     "id": "engine_row_triggers_schema_entries_2358b6b0",
     "file": "src/engine/row/triggers.rs",
-    "line": 34,
+    "line": 37,
     "decision": "let [Value::Text(kind), _, Value::Text(table), _, Value::Text(sql)] =\n                values.as_slice()",
     "conditions": 1,
     "vectors_required": 2,
@@ -22380,10 +22380,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_triggers_refuse_triggered_7cf68b35",
+    "id": "engine_row_triggers_refuse_triggered_fe943f32",
     "file": "src/engine/row/triggers.rs",
     "line": 58,
-    "decision": "triggered",
+    "decision": "entries.iter().any(|e| e.kind == \"trigger\" && on_table(e))",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
