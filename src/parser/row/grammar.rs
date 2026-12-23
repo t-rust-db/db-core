@@ -983,9 +983,17 @@ impl Parser {
             None
         };
         if self.eat_kw(Keyword::NOT) {
+            if self.at_kw(Keyword::DEFERRABLE) {
+                let defer = self.deferrability(true)?;
+                return Ok(Some(ColumnConstraint::Deferrable(defer)));
+            }
             self.expect_punct(TokenKind::Null, "NULL")?;
             self.check_no_conflict_clause()?;
             return Ok(Some(ColumnConstraint::NotNull));
+        }
+        if self.at_kw(Keyword::DEFERRABLE) {
+            let defer = self.deferrability(false)?;
+            return Ok(Some(ColumnConstraint::Deferrable(defer)));
         }
         if matches!(self.peek().kind, TokenKind::Null) {
             return self.unsupported("bare NULL column constraint not yet supported");
@@ -1022,8 +1030,8 @@ impl Parser {
             return Ok(Some(ColumnConstraint::Collate(name)));
         }
         if self.at_kw(Keyword::REFERENCES) {
-            return self
-                .unsupported("REFERENCES (foreign key) column constraint not yet supported");
+            let clause = self.foreign_key_clause()?;
+            return Ok(Some(ColumnConstraint::References(clause)));
         }
         if self.at_kw(Keyword::GENERATED)
             || (self.at_kw(Keyword::AS) && matches!(self.peek_at(1).kind, TokenKind::LParen))
@@ -1165,10 +1173,123 @@ impl Parser {
             let (expr, body) = self.check_body()?;
             return Ok(TableConstraint::Check { expr, name, body });
         }
-        if self.at_kw(Keyword::FOREIGN) {
-            return self.unsupported("FOREIGN KEY table constraint not yet supported");
+        if self.eat_kw(Keyword::FOREIGN) {
+            self.expect_bareword_ci("KEY")?;
+            let columns = self.column_name_list()?;
+            let clause = self.foreign_key_clause()?;
+            return Ok(TableConstraint::ForeignKey { columns, clause });
         }
         self.invalid("expected PRIMARY KEY, UNIQUE, CHECK, or FOREIGN KEY table constraint")
+    }
+
+    /// `( column-name [, ...] )`: bare names, no `COLLATE` or `ASC`/`DESC`.
+    fn column_name_list(&mut self) -> PResult<Vec<String>> {
+        self.expect_punct(TokenKind::LParen, "'(' before column names")?;
+        let mut names = vec![self.identifier()?.0];
+        while self.eat_punct(&TokenKind::Comma) {
+            names.push(self.identifier()?.0);
+        }
+        self.expect_punct(TokenKind::RParen, "')' to close column list")?;
+        Ok(names)
+    }
+
+    /// `REFERENCES parent[(columns)]`, then `ON`/`MATCH` arguments in any
+    /// order (the last of a kind wins), then an optional defer clause.
+    fn foreign_key_clause(&mut self) -> PResult<ForeignKeyClause> {
+        self.expect_kw(Keyword::REFERENCES)?;
+        let (table, _) = self.identifier()?;
+        self.check_no_schema_qualifier()?;
+        let columns = if self.peek().kind == TokenKind::LParen {
+            self.column_name_list()?
+        } else {
+            Vec::new()
+        };
+        let mut clause = ForeignKeyClause {
+            table,
+            columns,
+            on_delete: None,
+            on_update: None,
+            match_name: None,
+            deferrable: None,
+        };
+        loop {
+            if self.eat_kw(Keyword::ON) {
+                if self.eat_kw(Keyword::DELETE) {
+                    clause.on_delete = Some(self.foreign_key_action()?);
+                } else if self.eat_kw(Keyword::UPDATE) {
+                    clause.on_update = Some(self.foreign_key_action()?);
+                } else if self.eat_kw(Keyword::INSERT) {
+                    // sqlite3 accepts and discards `ON INSERT`.
+                    self.foreign_key_action()?;
+                } else {
+                    return self.invalid("expected DELETE, UPDATE or INSERT after ON");
+                }
+            } else if self.eat_kw(Keyword::MATCH) {
+                clause.match_name = Some(self.match_name()?);
+            } else {
+                break;
+            }
+        }
+        // `NOT` alone starts `NOT NULL`, which belongs to the column.
+        let not = self.at_kw(Keyword::NOT)
+            && matches!(
+                self.peek_at(1).kind,
+                TokenKind::Keyword(Keyword::DEFERRABLE)
+            );
+        if not {
+            self.advance();
+        }
+        if not || self.at_kw(Keyword::DEFERRABLE) {
+            clause.deferrable = Some(self.deferrability(not)?);
+        }
+        Ok(clause)
+    }
+
+    fn foreign_key_action(&mut self) -> PResult<ForeignKeyAction> {
+        if self.eat_kw(Keyword::CASCADE) {
+            return Ok(ForeignKeyAction::Cascade);
+        }
+        if self.eat_kw(Keyword::RESTRICT) {
+            return Ok(ForeignKeyAction::Restrict);
+        }
+        if self.eat_kw(Keyword::NO) {
+            self.expect_kw(Keyword::ACTION)?;
+            return Ok(ForeignKeyAction::NoAction);
+        }
+        self.expect_kw(Keyword::SET)?;
+        if self.eat_kw(Keyword::DEFAULT) {
+            return Ok(ForeignKeyAction::SetDefault);
+        }
+        self.expect_punct(TokenKind::Null, "NULL or DEFAULT after SET")?;
+        Ok(ForeignKeyAction::SetNull)
+    }
+
+    fn match_name(&mut self) -> PResult<String> {
+        if let TokenKind::Keyword(keyword) = self.peek().kind {
+            self.advance();
+            return Ok(format!("{keyword:?}"));
+        }
+        Ok(self.identifier()?.0)
+    }
+
+    /// `DEFERRABLE [INITIALLY DEFERRED|IMMEDIATE]`; the caller has consumed
+    /// any leading `NOT`.
+    fn deferrability(&mut self, not: bool) -> PResult<Deferrability> {
+        self.expect_kw(Keyword::DEFERRABLE)?;
+        let initially_deferred = if self.eat_kw(Keyword::INITIALLY) {
+            if self.eat_kw(Keyword::DEFERRED) {
+                Some(true)
+            } else {
+                self.expect_kw(Keyword::IMMEDIATE)?;
+                Some(false)
+            }
+        } else {
+            None
+        };
+        Ok(Deferrability {
+            not,
+            initially_deferred,
+        })
     }
 
     fn indexed_column_list(&mut self) -> PResult<Vec<IndexedColumn>> {

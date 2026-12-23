@@ -732,14 +732,28 @@ column-constraint ::= "NOT" "NULL"                                        (* V3 
                     | "UNIQUE"                                            (* V3 *)
                     | "DEFAULT" ( literal-value | "(" expr ")" )          (* V3 *)
                     | "CHECK" "(" expr ")"                                (* V3 *)
-                    | "COLLATE" collation-name ;                         (* V3; FK REFERENCES V8; GENERATED V10;
+                    | "COLLATE" collation-name                           (* V3 *)
+                    | foreign-key-clause                                 (* V8 [parse.y ccons] *)
+                    | defer-clause ;                                     (* V8; GENERATED V10;
                                                                              ON CONFLICT resolution after NOT NULL/
                                                                              PRIMARY KEY/UNIQUE not yet supported *)
 
 table-constraint ::= [ "CONSTRAINT" identifier ]
                      ( "PRIMARY" "KEY" "(" indexed-column { "," indexed-column } ")"
                      | "UNIQUE" "(" indexed-column { "," indexed-column } ")"
-                     | "CHECK" "(" expr ")" ) ;                           (* V3; FOREIGN KEY V8 *)
+                     | "CHECK" "(" expr ")"                               (* V3 *)
+                     | "FOREIGN" "KEY" "(" column-name { "," column-name } ")"
+                       foreign-key-clause ) ;                             (* V8 [parse.y tcons] *)
+
+foreign-key-clause ::= "REFERENCES" table-name [ "(" column-name { "," column-name } ")" ]
+                       { "MATCH" identifier
+                       | "ON" ( "INSERT" | "DELETE" | "UPDATE" ) foreign-key-action }
+                       [ defer-clause ] ;                                 (* V8 [parse.y refargs];
+                                                                             declaration only, not enforced *)
+
+foreign-key-action ::= "SET" "NULL" | "SET" "DEFAULT" | "CASCADE" | "RESTRICT" | "NO" "ACTION" ;
+
+defer-clause    ::= [ "NOT" ] "DEFERRABLE" [ "INITIALLY" ( "DEFERRED" | "IMMEDIATE" ) ] ;
 
 indexed-column  ::= expr [ "ASC" | "DESC" ] ;                             (* V3 [parse.y sortlist];
                                                                              expr already covers optional COLLATE
@@ -879,7 +893,7 @@ quoted-identifier ::= '"' { any character, `""` escapes a literal `"` } '"'
  *      future-block stub (EXPLAIN [QUERY PLAN] pulled forward to V4 --
  *      #243), `INTERSECT`/`EXCEPT` compound-select ops (see compound-op
  *      above)
- * V8:  FOREIGN KEY refs + actions, CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
+ * V8:  FOREIGN KEY enforcement + actions, CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
  *      ALTER TABLE (RENAME / ADD|DROP|RENAME COLUMN)
  * V9:  UPSERT (ON CONFLICT DO ...), RETURNING, window functions (OVER/PARTITION/frames),
  *      FILTER, CURRENT_* semantics

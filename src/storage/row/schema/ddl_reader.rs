@@ -495,12 +495,15 @@ fn parse_create_table(sql: &str) -> Option<ParsedCreateTable> {
 /// KEY`) don't start with the keyword — the column name comes first —
 /// so this check doesn't false-positive on those.
 fn is_table_constraint(def: &str) -> bool {
-    let trimmed = def.trim();
-    starts_with_ignore_case(trimmed, "PRIMARY KEY")
-        || starts_with_ignore_case(trimmed, "UNIQUE")
-        || starts_with_ignore_case(trimmed, "FOREIGN KEY")
-        || starts_with_ignore_case(trimmed, "CHECK")
-        || starts_with_ignore_case(trimmed, "CONSTRAINT")
+    // These words are reserved, so as a whole first word they can't be a
+    // column name. Comparing whole words keeps `unique_id` a column.
+    let first = def
+        .split(|c: char| c.is_whitespace() || c == '(')
+        .find(|word| !word.is_empty())
+        .unwrap_or_default();
+    ["PRIMARY", "UNIQUE", "FOREIGN", "CHECK", "CONSTRAINT"]
+        .iter()
+        .any(|kw| first.eq_ignore_ascii_case(kw))
 }
 
 /// Replaces the contents of quoted regions (`'...'`, `"..."`,
@@ -691,7 +694,7 @@ fn split_column_name(def: &str) -> (String, &str) {
 /// PRECISION`, `UNSIGNED BIG INT`). Empty when the column has no type
 /// (`CREATE TABLE t(x)`).
 pub fn column_type(def: &str) -> String {
-    const CONSTRAINT_KEYWORDS: [&str; 8] = [
+    const CONSTRAINT_KEYWORDS: [&str; 12] = [
         "PRIMARY",
         "NOT",
         "NULL",
@@ -700,6 +703,10 @@ pub fn column_type(def: &str) -> String {
         "DEFAULT",
         "COLLATE",
         "REFERENCES",
+        "CONSTRAINT",
+        "DEFERRABLE",
+        "GENERATED",
+        "AS",
     ];
     split_column_name(def)
         .1

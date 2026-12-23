@@ -804,7 +804,11 @@ pub(crate) fn column_plans(
                 ColumnConstraint::Check { expr, name, body } => plan
                     .checks
                     .push((expr.clone(), check_label(schema, name.as_deref(), *body))),
-                ColumnConstraint::Unique | ColumnConstraint::Collate(_) => {}
+                // Foreign keys are declarations only until enforcement exists.
+                ColumnConstraint::Unique
+                | ColumnConstraint::Collate(_)
+                | ColumnConstraint::References(_)
+                | ColumnConstraint::Deferrable(_) => {}
             }
         }
     }
@@ -1221,7 +1225,9 @@ pub(crate) fn table_check_constraints(
             TableConstraint::Check { expr, name, body } => {
                 Some((expr.clone(), check_label(schema, name.as_deref(), *body)))
             }
-            TableConstraint::PrimaryKey(_) | TableConstraint::Unique(_) => None,
+            TableConstraint::PrimaryKey(_)
+            | TableConstraint::Unique(_)
+            | TableConstraint::ForeignKey { .. } => None,
         })
         .collect()
 }
