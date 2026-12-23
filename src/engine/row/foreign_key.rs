@@ -7,9 +7,11 @@
 //! already orphaned do not block unrelated writes. Both passes scan the
 //! child and parent tables, so a write to either costs O(rows).
 //!
-//! Referential actions (`CASCADE`, `SET NULL`, `SET DEFAULT`) and checks
-//! deferred past the statement are not implemented: a statement that
-//! needs one is refused.
+//! Referential actions (`CASCADE`, `SET NULL`, `SET DEFAULT`) run before
+//! that check ([`actions`]). Checks deferred past the statement are not
+//! implemented: a statement that needs one is refused.
+
+mod actions;
 
 use std::collections::{HashMap, HashSet};
 
@@ -17,11 +19,13 @@ use crate::codegen::row::stmt::insert::cached_create_table;
 use crate::parser::ast::{
     ColumnConstraint, CreateTable, ForeignKeyAction, ForeignKeyClause, Pragma, TableConstraint,
 };
-use crate::parser::row::error::{parse_pragma, ParseOutcome};
+use crate::parser::row::error::{parse_delete, parse_pragma, ParseOutcome};
 use crate::parser::row::tokenizer::{Keyword, TokenKind, Tokenizer};
 use crate::schema::{autoindexes, TableSchema};
 use crate::value::{Collation, Value};
 use crate::vm::row::{affinity_of, apply_affinity, Affinity, Opcode, Program, OPFLAG_P2ISREG, P4};
+
+use actions::{is_action, Row};
 
 use super::{attached_index, Cell, EngineError, ErrorKind, QueryResult, RowEngine};
 
@@ -42,6 +46,10 @@ struct Key {
     deferred: bool,
     on_delete: ForeignKeyAction,
     on_update: ForeignKeyAction,
+    /// The statement, or an action it leads to, removes parent rows.
+    parent_deleted: bool,
+    /// The statement, or an action it leads to, rewrites parent rows.
+    parent_updated: bool,
 }
 
 /// A key value as the parent column compares it.
@@ -65,12 +73,25 @@ struct State {
 
 /// What a write statement must not break, taken before it runs.
 pub(super) struct Guard {
-    /// `(database index, key, state before the statement)`.
-    keys: Vec<(u32, Key, State)>,
-    /// The statement removes rows: `ON DELETE` applies, not `ON UPDATE`.
-    deletes: bool,
-    /// The statement says `REPLACE`, so it may both delete and update.
-    replaces: bool,
+    keys: Vec<Watched>,
+}
+
+struct Watched {
+    database: u32,
+    key: Key,
+    before: State,
+    /// The parent's rows before the statement, for a key with an action
+    /// the statement can call for.
+    parent_rows: Option<Vec<Row>>,
+}
+
+/// A table a statement writes, or an action it leads to would.
+struct Written {
+    database: u32,
+    table: String,
+    dropped: bool,
+    deleted: bool,
+    updated: bool,
 }
 
 fn failed(message: impl Into<String>) -> EngineError {
@@ -113,6 +134,40 @@ fn declared(create: &CreateTable) -> Vec<Declared> {
         }
     }
     keys
+}
+
+/// Whether `sql` uses the `REPLACE` keyword.
+fn says_replace(sql: &str) -> bool {
+    Tokenizer::tokenize(sql)
+        .iter()
+        .any(|t| matches!(t.kind, TokenKind::Keyword(Keyword::REPLACE)))
+}
+
+/// Records that `table` has rows deleted or updated; whether that is new.
+fn mark(
+    written: &mut Vec<Written>,
+    database: u32,
+    table: &str,
+    deleted: bool,
+    updated: bool,
+) -> bool {
+    let found = written
+        .iter_mut()
+        .find(|w| w.database == database && w.table.eq_ignore_ascii_case(table));
+    let Some(entry) = found else {
+        written.push(Written {
+            database,
+            table: table.to_string(),
+            dropped: false,
+            deleted,
+            updated,
+        });
+        return true;
+    };
+    let new = deleted && !entry.deleted || updated && !entry.updated;
+    entry.deleted |= deleted;
+    entry.updated |= updated;
+    new
 }
 
 /// `table`'s declared keys; none when its DDL does not parse.
@@ -256,6 +311,8 @@ fn resolve(
         deferred: clause
             .deferrable
             .is_some_and(|d| !d.not && d.initially_deferred == Some(true)),
+        parent_deleted: false,
+        parent_updated: false,
         on_delete: clause.on_delete.unwrap_or(ForeignKeyAction::NoAction),
         on_update: clause.on_update.unwrap_or(ForeignKeyAction::NoAction),
     }))
@@ -379,6 +436,40 @@ impl RowEngine {
         Ok(written)
     }
 
+    /// Adds to `written` the children the actions on those tables write.
+    fn add_action_targets(&self, written: &mut Vec<Written>) -> Result<(), EngineError> {
+        loop {
+            let mut changed = false;
+            let mut i = 0;
+            while let Some(parent) = written.get(i) {
+                i = i.saturating_add(1);
+                let (database, name) = (parent.database, parent.table.clone());
+                let (deleted, updated) = (parent.deleted, parent.updated);
+                let Some(engine) = self.database(database) else {
+                    continue;
+                };
+                for child in &engine.catalog()?.0 {
+                    for declared in declared_on(child) {
+                        if !declared.clause.table.eq_ignore_ascii_case(&name) {
+                            continue;
+                        }
+                        let on_delete = declared.clause.on_delete.filter(|_| deleted);
+                        let on_update = declared.clause.on_update.filter(|_| updated);
+                        let deletes = on_delete == Some(ForeignKeyAction::Cascade);
+                        let updates = on_update.is_some_and(is_action)
+                            || on_delete.is_some_and(|a| is_action(a) && !deletes);
+                        if deletes || updates {
+                            changed |= mark(written, database, &child.name, deletes, updates);
+                        }
+                    }
+                }
+            }
+            if !changed {
+                return Ok(());
+            }
+        }
+    }
+
     /// The [`Guard`] for `stmt`, `None` when no foreign key is at stake.
     pub(super) fn foreign_key_guard(
         &self,
@@ -389,20 +480,31 @@ impl RowEngine {
             return Ok(None);
         }
         // The program, not the statement's first word, says what is written.
-        let written = self.written_tables(program)?;
-        if written.is_empty() {
+        let targets = self.written_tables(program)?;
+        if targets.is_empty() {
             return Ok(None);
         }
         let has = |opcode| program.instructions.iter().any(|i| i.opcode == opcode);
-        let dropping = written.iter().any(|(_, _, dropped)| *dropped);
-        let replaces = Tokenizer::tokenize(stmt)
-            .iter()
-            .any(|t| matches!(t.kind, TokenKind::Keyword(Keyword::REPLACE)));
-        let deletes =
-            dropping || (has(Opcode::Delete) && !has(Opcode::Insert) && !has(Opcode::Update));
+        let dropping = targets.iter().any(|(_, _, dropped)| *dropped);
+        let replaces = says_replace(stmt);
+        // Not the opcodes: a `DELETE` may also insert, into a table of
+        // the keys it is about to remove.
+        let deletes = dropping || matches!(parse_delete(stmt), ParseOutcome::Accepted(_));
+        let updates = !deletes && (replaces || has(Opcode::Update) || has(Opcode::Delete));
+        let mut written: Vec<Written> = targets
+            .into_iter()
+            .map(|(database, table, dropped)| Written {
+                database,
+                table,
+                dropped,
+                deleted: deletes || replaces,
+                updated: updates,
+            })
+            .collect();
+        self.add_action_targets(&mut written)?;
 
         let mut keys = Vec::new();
-        let mut databases: Vec<u32> = written.iter().map(|(d, _, _)| *d).collect();
+        let mut databases: Vec<u32> = written.iter().map(|w| w.database).collect();
         databases.sort_unstable();
         databases.dedup();
         for database in databases {
@@ -416,10 +518,10 @@ impl RowEngine {
                 .find(|(i, _)| attached_index(*i) == database)
                 .map_or("main", |(_, (name, _))| name.as_str());
             let (tables, _views) = engine.catalog()?;
-            let is_written = |table: &str, dropped: bool| {
-                written.iter().any(|(d, t, drop)| {
-                    *d == database && t.eq_ignore_ascii_case(table) && *drop == dropped
-                })
+            let entry = |table: &str| {
+                written
+                    .iter()
+                    .find(|w| w.database == database && w.table.eq_ignore_ascii_case(table))
             };
             for child in &tables {
                 let declared_keys = match cached_create_table(child) {
@@ -434,50 +536,69 @@ impl RowEngine {
                     Err(_) => Vec::new(),
                 };
                 for declared in declared_keys {
-                    let parent = &declared.clause.table;
-                    let dropped = is_written(parent, true);
-                    if !(dropped || is_written(&child.name, false) || is_written(parent, false)) {
+                    let parent = entry(&declared.clause.table);
+                    if parent.is_none() && entry(&child.name).is_none_or(|c| c.dropped) {
                         continue;
                     }
-                    let Some(key) = resolve(child, &declared, &tables, name, dropping)? else {
+                    let Some(mut key) = resolve(child, &declared, &tables, name, dropping)? else {
                         continue;
                     };
-                    let state = engine.key_state(&key)?;
+                    key.parent_deleted = parent.is_some_and(|p| p.deleted);
+                    key.parent_updated = parent.is_some_and(|p| p.updated);
+                    let before = engine.key_state(&key)?;
                     // A `REPLACE` can delete a parent row and write the
                     // same key back, which the after-state cannot show and
                     // sqlite3 still answers with the delete action.
-                    if replaces
-                        && is_written(&key.parent, false)
-                        && !state.referenced.is_empty()
-                        && key.on_delete != ForeignKeyAction::NoAction
+                    let may_replace = replaces
+                        || tables.iter().any(|t| {
+                            t.name.eq_ignore_ascii_case(&key.parent) && says_replace(&t.sql)
+                        });
+                    if may_replace
+                        && parent.is_some()
+                        && !before.referenced.is_empty()
+                        && (key.on_delete != ForeignKeyAction::NoAction || is_action(key.on_update))
                     {
                         return Err(EngineError::new(
                             ErrorKind::Unsupported,
-                            "REPLACE on a table referenced with an ON DELETE clause is not yet \
-                             supported while foreign_keys is on",
+                            "REPLACE on a table referenced with an ON DELETE or ON UPDATE clause \
+                             is not yet supported while foreign_keys is on",
                         ));
                     }
-                    keys.push((database, key, state));
+                    let acts = key.parent_deleted && is_action(key.on_delete)
+                        || key.parent_updated && is_action(key.on_update);
+                    let parent_rows = if acts {
+                        Some(engine.action_rows(
+                            &key.parent,
+                            &key.parent_columns,
+                            &key.comparisons,
+                        )?)
+                    } else {
+                        None
+                    };
+                    keys.push(Watched {
+                        database,
+                        key,
+                        before,
+                        parent_rows,
+                    });
                 }
             }
         }
-        Ok((!keys.is_empty()).then_some(Guard {
-            keys,
-            deletes,
-            replaces,
-        }))
+        Ok((!keys.is_empty()).then_some(Guard { keys }))
     }
 
-    /// Fails when the statement `guard` was taken for broke a key.
-    /// `autocommit` says the statement is its own transaction, so a
-    /// deferred key is due now.
+    /// Carries out the actions of the statement `guard` was taken for,
+    /// then fails when it broke a key. `autocommit` says the statement is
+    /// its own transaction, so a deferred key is due now.
     pub(super) fn check_foreign_keys(
         &self,
         guard: &Guard,
         autocommit: bool,
     ) -> Result<(), EngineError> {
-        for (database, key, before) in &guard.keys {
-            let Some(engine) = self.database(*database) else {
+        self.apply_foreign_key_actions(guard)?;
+        for watched in &guard.keys {
+            let (key, before) = (&watched.key, &watched.before);
+            let Some(engine) = self.database(watched.database) else {
                 continue;
             };
             let after = engine.key_state(key)?;
@@ -486,26 +607,10 @@ impl RowEngine {
                 .orphans
                 .iter()
                 .any(|(k, n)| before.orphans.get(k).is_none_or(|was| n > was));
-            let actions = [
-                (guard.deletes || guard.replaces).then_some(key.on_delete),
-                (!guard.deletes).then_some(key.on_update),
-            ];
-            for action in actions.into_iter().flatten() {
-                match action {
-                    ForeignKeyAction::Restrict if removed => return Err(constraint_failed()),
-                    ForeignKeyAction::Cascade
-                    | ForeignKeyAction::SetNull
-                    | ForeignKeyAction::SetDefault
-                        if removed =>
-                    {
-                        return Err(EngineError::new(
-                            ErrorKind::Unsupported,
-                            "foreign key actions (CASCADE, SET NULL, SET DEFAULT) are not yet \
-                             supported",
-                        ));
-                    }
-                    _ => {}
-                }
+            let restricted = key.parent_deleted && key.on_delete == ForeignKeyAction::Restrict
+                || key.parent_updated && key.on_update == ForeignKeyAction::Restrict;
+            if removed && restricted {
+                return Err(constraint_failed());
             }
             if orphaned {
                 if key.deferred && !autocommit {

@@ -75,6 +75,10 @@ fn differential(setup: &str, tables: &[&str], statements: &[&str]) {
                     "FOREIGN KEY constraint failed",
                     "foreign key mismatch",
                     "no such table",
+                    "NOT NULL constraint failed",
+                    "UNIQUE constraint failed",
+                    "CHECK constraint failed",
+                    "triggers nested too deep",
                 ]
                 .into_iter()
                 .find(|r| err.contains(r))
@@ -261,6 +265,190 @@ fn a_transaction_keeps_its_earlier_statements() {
     assert_eq!(rows, vec![vec![Cell::Int(1)]]);
 }
 
+/// A parent and one child per action, `{rule}` naming the action's event.
+fn action_schema(action: &str) -> String {
+    format!(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY, k TEXT UNIQUE, n);
+         CREATE TABLE c(id INTEGER PRIMARY KEY,
+             a REFERENCES p ON DELETE {action} ON UPDATE {action},
+             b TEXT DEFAULT ('z') REFERENCES p(k) ON DELETE {action} ON UPDATE {action});
+         CREATE INDEX ca ON c(a);
+         INSERT INTO p VALUES (1,'x',0),(2,'y',0),(3,'z',0),(5,'w',0);
+         INSERT INTO c VALUES (10,1,'x'),(11,1,NULL),(12,2,'Y'),(13,NULL,'w');"
+    )
+}
+
+#[test]
+fn delete_and_update_actions_match_sqlite3() {
+    for action in ["CASCADE", "SET NULL", "SET DEFAULT"] {
+        for statement in [
+            "DELETE FROM p WHERE id = 1",
+            "DELETE FROM p WHERE id = 3",
+            "DELETE FROM p",
+            "DROP TABLE p",
+            "UPDATE p SET id = 7 WHERE id = 1",
+            "UPDATE p SET k = 'q' WHERE id = 2",
+            "UPDATE p SET k = 'Y' WHERE id = 2",
+            "UPDATE p SET k = NULL WHERE id = 1",
+            "UPDATE p SET k = k || k",
+            "UPDATE p SET n = 1",
+            "UPDATE p SET id = 7, k = 'r' WHERE id = 5",
+            "INSERT INTO p VALUES (1,'m',0) ON CONFLICT(id) DO UPDATE SET k = 'm'",
+        ] {
+            differential(&action_schema(action), &["c"], &[statement]);
+        }
+    }
+}
+
+#[test]
+fn actions_chain_through_further_tables() {
+    differential(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE c(id INTEGER PRIMARY KEY, up REFERENCES p ON DELETE CASCADE);
+         CREATE TABLE g(id INTEGER PRIMARY KEY, up REFERENCES c ON DELETE SET NULL);
+         CREATE TABLE r(up REFERENCES c ON DELETE RESTRICT);
+         CREATE TABLE t(id INTEGER PRIMARY KEY, up REFERENCES t ON DELETE CASCADE);
+         CREATE TABLE s(id INTEGER PRIMARY KEY, up REFERENCES s ON DELETE SET NULL);
+         INSERT INTO p VALUES (1),(2),(3);
+         INSERT INTO c VALUES (10,1),(20,2),(30,3);
+         INSERT INTO g VALUES (100,10),(200,20);
+         INSERT INTO r VALUES (30);
+         INSERT INTO t VALUES (1,NULL),(2,1),(3,2),(4,3),(5,NULL);
+         INSERT INTO s VALUES (1,NULL),(2,1),(3,2);",
+        &["p", "c", "g", "t", "s"],
+        &[
+            "DELETE FROM p WHERE id = 1",
+            "DELETE FROM p WHERE id = 3",
+            "DELETE FROM t WHERE id = 1",
+            "DELETE FROM s WHERE id = 1",
+            "DELETE FROM p WHERE id = 2",
+            "DELETE FROM p",
+        ],
+    );
+}
+
+#[test]
+fn update_cascades_chain_and_work_on_keyed_tables() {
+    differential(
+        "CREATE TABLE p(a, b, n, PRIMARY KEY(a, b)) WITHOUT ROWID;
+         CREATE TABLE c(a, b, x, PRIMARY KEY(x, a),
+             FOREIGN KEY(a, b) REFERENCES p ON DELETE CASCADE ON UPDATE CASCADE) WITHOUT ROWID;
+         CREATE TABLE u(k UNIQUE);
+         CREATE TABLE v(k UNIQUE REFERENCES u(k) ON UPDATE CASCADE);
+         CREATE TABLE w(k REFERENCES v(k) ON UPDATE CASCADE);
+         INSERT INTO p VALUES (1,1,0),(1,2,0);
+         INSERT INTO c VALUES (1,1,'i'),(1,2,'j');
+         INSERT INTO u VALUES (1),(2),(3);
+         INSERT INTO v VALUES (1),(2);
+         INSERT INTO w VALUES (1),(1),(2);",
+        &["p", "c", "u", "v", "w"],
+        &[
+            "UPDATE p SET b = 9 WHERE b = 1",
+            "DELETE FROM p WHERE b = 2",
+            "UPDATE u SET k = 8 WHERE k = 1",
+            "UPDATE u SET k = k + 10",
+            "UPDATE u SET k = 2 WHERE k = 18",
+        ],
+    );
+}
+
+#[test]
+fn a_chain_of_actions_is_limited_as_in_sqlite3() {
+    for rows in [200, 1200] {
+        differential(
+            &format!(
+                "CREATE TABLE t(id INTEGER PRIMARY KEY, up REFERENCES t ON DELETE CASCADE);
+                 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {rows})
+                 INSERT INTO t SELECT i, nullif(i - 1, 0) FROM n;"
+            ),
+            &["t"],
+            &["DELETE FROM t WHERE id = 1"],
+        );
+    }
+}
+
+#[test]
+fn restrict_applies_to_a_delete_from_a_without_rowid_parent() {
+    differential(
+        "CREATE TABLE p(k PRIMARY KEY, n) WITHOUT ROWID;
+         CREATE TABLE c(a REFERENCES p ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED);
+         INSERT INTO p VALUES (1,0),(2,0); INSERT INTO c VALUES (1);",
+        &["p", "c"],
+        &["DELETE FROM p WHERE k = 1", "DELETE FROM p WHERE k = 2"],
+    );
+}
+
+#[test]
+fn actions_that_break_a_constraint_undo_the_statement() {
+    differential(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE nn(a NOT NULL REFERENCES p ON DELETE SET NULL);
+         CREATE TABLE ck(a CHECK(a < 5) REFERENCES p ON UPDATE CASCADE);
+         CREATE TABLE dflt(a DEFAULT 99 REFERENCES p ON DELETE SET DEFAULT);
+         INSERT INTO p VALUES (1),(2),(3);
+         INSERT INTO nn VALUES (1);
+         INSERT INTO ck VALUES (2);
+         INSERT INTO dflt VALUES (3);",
+        &["p", "nn", "ck", "dflt"],
+        &[
+            "DELETE FROM p WHERE id = 1",
+            "UPDATE p SET id = 9 WHERE id = 2",
+            "DELETE FROM p WHERE id = 3",
+            "DELETE FROM p",
+            "DELETE FROM p WHERE id = 2",
+        ],
+    );
+}
+
+#[test]
+fn a_transaction_undoes_only_the_statement_whose_action_fails() {
+    let (_db, mut engine) = created(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE c(a REFERENCES p ON DELETE CASCADE);
+         CREATE TABLE nn(a NOT NULL REFERENCES p ON DELETE SET NULL);
+         INSERT INTO p VALUES (1),(2); INSERT INTO c VALUES (1),(2);
+         INSERT INTO nn VALUES (2);
+         PRAGMA foreign_keys = ON",
+    );
+    engine
+        .run_query("BEGIN; DELETE FROM p WHERE id = 1")
+        .unwrap();
+    assert!(engine.run_query("DELETE FROM p WHERE id = 2").is_err());
+    engine.run_query("COMMIT").unwrap();
+    assert_eq!(
+        engine.run_query("SELECT a FROM c").unwrap().rows,
+        [vec![Cell::Int(2)]]
+    );
+}
+
+#[test]
+fn an_attached_database_runs_its_own_actions() {
+    let (db, mut engine) = created("CREATE TABLE keep(x)");
+    let aux = TempDb::new();
+    let mut other = RowEngine::create(&aux.0, Default::default(), "").unwrap();
+    other
+        .run_query(
+            "CREATE TABLE p(id INTEGER PRIMARY KEY); CREATE TABLE c(a REFERENCES p ON DELETE CASCADE);
+             INSERT INTO p VALUES (1),(2); INSERT INTO c VALUES (1),(2)",
+        )
+        .unwrap();
+    drop(other);
+    let attach = format!("ATTACH DATABASE '{}' AS aux", aux.0.display());
+    for sql in [
+        attach.as_str(),
+        "PRAGMA foreign_keys = ON",
+        "DELETE FROM aux.p WHERE id = 1",
+    ] {
+        engine.run_query(sql).unwrap();
+    }
+    assert_eq!(
+        engine.run_query("SELECT a FROM aux.c").unwrap().rows,
+        [vec![Cell::Int(2)]]
+    );
+    drop(engine);
+    drop(db);
+}
+
 fn created(schema: &str) -> (TempDb, RowEngine) {
     let db = TempDb::new();
     let mut engine = RowEngine::create(&db.0, Default::default(), "").unwrap();
@@ -274,25 +462,20 @@ fn unsupported(engine: &mut RowEngine, sql: &str) {
 }
 
 #[test]
-fn actions_and_deferred_violations_are_refused() {
+fn ambiguous_actions_and_deferred_violations_are_refused() {
     let (_db, mut engine) = created(
         "CREATE TABLE p(id INTEGER PRIMARY KEY, n);
-         CREATE TABLE c(pid REFERENCES p ON DELETE CASCADE ON UPDATE SET NULL);
+         CREATE TABLE c(pid REFERENCES p ON DELETE CASCADE ON UPDATE CASCADE);
          CREATE TABLE d(pid REFERENCES p DEFERRABLE INITIALLY DEFERRED);
-         INSERT INTO p VALUES (1,0),(2,0); INSERT INTO c VALUES (1);
+         INSERT INTO p VALUES (1,0),(3,0); INSERT INTO c VALUES (1),(3);
          PRAGMA foreign_keys = ON",
     );
-    unsupported(&mut engine, "DELETE FROM p WHERE id = 1");
-    unsupported(&mut engine, "UPDATE p SET id = 3 WHERE id = 1");
+    unsupported(&mut engine, "UPDATE p SET id = id + 10");
     unsupported(&mut engine, "INSERT OR REPLACE INTO p VALUES (1,1)");
-    engine
-        .run_query("UPDATE p SET n = 1; DELETE FROM p WHERE id = 2")
-        .unwrap();
-    assert!(engine
-        .run_query("INSERT INTO d VALUES (9)")
-        .unwrap_err()
-        .to_string()
-        .contains("FOREIGN KEY constraint failed"));
+    assert_eq!(
+        engine.run_query("SELECT pid FROM c").unwrap().rows,
+        [vec![Cell::Int(1)], vec![Cell::Int(3)]]
+    );
     engine.run_query("BEGIN").unwrap();
     unsupported(&mut engine, "INSERT INTO d VALUES (9)");
     engine.run_query("ROLLBACK").unwrap();
