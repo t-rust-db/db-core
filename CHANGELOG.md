@@ -4,6 +4,16 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.243.0] - 2026-12-23
+
+### Added
+
+- The row engine enforces foreign keys under `PRAGMA foreign_keys = ON`, and answers `PRAGMA foreign_key_list`. Referential actions and deferred violations in a transaction are not yet supported (#1065).
+
+### Changed
+
+- **Breaking:** the public `Pragma` enum has the new variants `ForeignKeys` and `ForeignKeyList` (#1065).
+
 ## [0.242.1] - 2026-12-23
 
 ### Fixed
