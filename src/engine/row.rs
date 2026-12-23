@@ -42,6 +42,7 @@ use super::{
 };
 
 pub mod adapter;
+mod foreign_key;
 pub mod stats;
 
 use adapter::{BtreeSchemaStorage, PagerTransaction, StorageFactory};
@@ -95,6 +96,8 @@ pub struct RowEngine {
     /// The files `ATTACH` opened (#924, ADR 0043), in attach order: the
     /// first is database 2 (`main` is 0, `temp` 1).
     attached: Vec<(String, RowEngine)>,
+    /// `PRAGMA foreign_keys` (#1065): off by default, as in sqlite3.
+    foreign_keys: bool,
 }
 
 /// sqlite3's `SQLITE_MAX_ATTACHED` default.
@@ -307,12 +310,15 @@ impl RowEngine {
             return result;
         }
         let catalog = self.connection_catalog()?;
+        if let Some(result) = self.run_foreign_key_pragma(&stmt) {
+            return result;
+        }
         let result = if Self::is_select(&stmt) {
             let select = Self::parse_select_or_err(&stmt)?;
             self.run_select(&select, &stmt, &catalog, Some(params))?
         } else {
             let program = self.compile_one(&stmt, &catalog)?;
-            self.run_statement(&program, Some(params))?
+            self.run_statement(&stmt, &program, Some(params))?
         };
         if Self::is_schema_changing(&stmt) {
             *self.catalog.borrow_mut() = None;
@@ -612,9 +618,20 @@ impl RowEngine {
     /// `AutoCommit` opcode flushes instead.
     fn run_statement(
         &mut self,
+        stmt: &str,
         program: &Program,
         params: Option<&[Value]>,
     ) -> Result<QueryResult, EngineError> {
+        let guard = self.foreign_key_guard(stmt, program)?;
+        // The statement's own undo point, for a key it turns out to break.
+        let snapshots: Vec<_> = if guard.is_some() {
+            std::iter::once(&self.pager)
+                .chain(self.attached_pagers())
+                .map(|pager| pager.borrow().dirty_snapshot())
+                .collect()
+        } else {
+            Vec::new()
+        };
         let mut vm = self.writable_vm();
         bind_params(&mut vm, program, params)?;
         let rows = match execute(&mut vm, program) {
@@ -625,17 +642,37 @@ impl RowEngine {
                 // by the next statement.
                 if vm.autocommit() {
                     for pager in std::iter::once(&self.pager).chain(self.attached_pagers()) {
-                        pager.borrow_mut().rollback().map_err(|r| {
-                            EngineError::new(
-                                ErrorKind::Execute,
-                                format!("{e}; rollback of the failed statement also failed: {r}"),
-                            )
-                        })?;
+                        pager
+                            .borrow_mut()
+                            .rollback()
+                            .map_err(|r| failed_rollback(&e, &r))?;
                     }
                 }
                 return Err(EngineError::new(ErrorKind::Execute, e));
             }
         };
+        if let Some(guard) = guard {
+            if Self::is_schema_changing(stmt) {
+                *self.catalog.borrow_mut() = None;
+            }
+            if let Err(e) = self.check_foreign_keys(&guard, vm.autocommit()) {
+                for (pager, snapshot) in std::iter::once(&self.pager)
+                    .chain(self.attached_pagers())
+                    .zip(snapshots)
+                {
+                    if vm.autocommit() {
+                        pager
+                            .borrow_mut()
+                            .rollback()
+                            .map_err(|r| failed_rollback(&e, &r))?;
+                    } else {
+                        pager.borrow_mut().restore_dirty(snapshot);
+                    }
+                }
+                *self.catalog.borrow_mut() = None;
+                return Err(e);
+            }
+        }
         if vm.autocommit() {
             // One file at a time, `main` first (ADR 0043): each commit is
             // atomic, the set is not.
@@ -734,6 +771,13 @@ impl RowEngine {
     }
 }
 
+fn failed_rollback(cause: &dyn std::fmt::Display, error: &dyn std::fmt::Display) -> EngineError {
+    EngineError::new(
+        ErrorKind::Execute,
+        format!("{cause}; rollback of the failed statement also failed: {error}"),
+    )
+}
+
 /// Reads and parses the 100-byte database header, looping over short
 /// reads (#1003): a `pread` that stops early must not leave the tail of
 /// the header zeroed.
@@ -762,6 +806,7 @@ impl Engine for RowEngine {
             autocommit: true,
             connection: ConnectionState::default(),
             attached: Vec::new(),
+            foreign_keys: false,
         })
     }
 
@@ -776,13 +821,20 @@ impl Engine for RowEngine {
                 result?;
                 continue;
             }
+            if let Some(result) = self.run_foreign_key_pragma(&stmt) {
+                let result = result?;
+                if !result.is_empty() {
+                    last = result;
+                }
+                continue;
+            }
             let catalog = self.connection_catalog()?;
             let result = if Self::is_select(&stmt) {
                 let select = Self::parse_select_or_err(&stmt)?;
                 self.run_select(&select, &stmt, &catalog, None)?
             } else {
                 let program = self.compile_one(&stmt, &catalog)?;
-                self.run_statement(&program, None)?
+                self.run_statement(&stmt, &program, None)?
             };
             if Self::is_schema_changing(&stmt) {
                 *self.catalog.borrow_mut() = None;

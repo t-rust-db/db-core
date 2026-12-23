@@ -1553,6 +1553,12 @@ impl Parser {
         if name.eq_ignore_ascii_case("wal_checkpoint") {
             return self.parse_wal_checkpoint(start, name_span);
         }
+        if name.eq_ignore_ascii_case("foreign_keys") {
+            return self.parse_foreign_keys_pragma(start, name_span);
+        }
+        if name.eq_ignore_ascii_case("foreign_key_list") {
+            return self.parse_foreign_key_list_pragma(start);
+        }
         if !name.eq_ignore_ascii_case("journal_mode") {
             return self.unsupported(format!("pragma {name:?} not yet supported"));
         }
@@ -1566,6 +1572,49 @@ impl Parser {
         let (journal_mode, end) = self.pragma_journal_mode_value()?;
         Ok(Pragma::JournalMode {
             journal_mode,
+            span: join_span(start, end),
+        })
+    }
+
+    /// `foreign_keys`, bare or with `= value` / `(value)` (#1065), the
+    /// value one of `ON`/`OFF`/`TRUE`/`FALSE`/`YES`/`NO`/`1`/`0`.
+    fn parse_foreign_keys_pragma(&mut self, start: Span, name_span: Span) -> PResult<Pragma> {
+        let paren = self.eat_punct(&TokenKind::LParen);
+        if !paren && !self.eat_punct(&TokenKind::Eq) {
+            return Ok(Pragma::ForeignKeys {
+                value: None,
+                span: join_span(start, name_span),
+            });
+        }
+        let value = match self.peek().kind.clone() {
+            TokenKind::Keyword(Keyword::ON) | TokenKind::True | TokenKind::Integer(1) => true,
+            TokenKind::Keyword(Keyword::NO) | TokenKind::False | TokenKind::Integer(0) => false,
+            TokenKind::Identifier(text) if text.eq_ignore_ascii_case("yes") => true,
+            TokenKind::Identifier(text) if text.eq_ignore_ascii_case("off") => false,
+            _ => return self.unsupported("unsupported foreign_keys value"),
+        };
+        let mut end = self.advance_span();
+        if paren {
+            end = self.expect_punct(TokenKind::RParen, "')'")?;
+        }
+        Ok(Pragma::ForeignKeys {
+            value: Some(value),
+            span: join_span(start, end),
+        })
+    }
+
+    /// `foreign_key_list(table)` or `foreign_key_list = table` (#1065).
+    fn parse_foreign_key_list_pragma(&mut self, start: Span) -> PResult<Pragma> {
+        let paren = self.eat_punct(&TokenKind::LParen);
+        if !paren && !self.eat_punct(&TokenKind::Eq) {
+            return self.unsupported("PRAGMA foreign_key_list needs a table name");
+        }
+        let (table, mut end) = self.identifier()?;
+        if paren {
+            end = self.expect_punct(TokenKind::RParen, "')'")?;
+        }
+        Ok(Pragma::ForeignKeyList {
+            table,
             span: join_span(start, end),
         })
     }

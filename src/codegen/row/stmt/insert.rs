@@ -804,7 +804,7 @@ pub(crate) fn column_plans(
                 ColumnConstraint::Check { expr, name, body } => plan
                     .checks
                     .push((expr.clone(), check_label(schema, name.as_deref(), *body))),
-                // Foreign keys are declarations only until enforcement exists.
+                // Foreign keys are checked per statement by `engine::row` (#1065).
                 ColumnConstraint::Unique
                 | ColumnConstraint::Collate(_)
                 | ColumnConstraint::References(_)

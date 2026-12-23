@@ -1081,6 +1081,20 @@ impl Pager {
         self.release_tx_lock()
     }
 
+    /// The pages written since the last flush, for
+    /// [`Pager::restore_dirty`]: a statement's own undo point.
+    #[cfg(feature = "engine-row")]
+    pub(crate) fn dirty_snapshot(&self) -> HashMap<u32, Vec<u8>> {
+        self.dirty.clone()
+    }
+
+    /// Undoes every page write made since `snapshot` was taken, leaving
+    /// the enclosing transaction open.
+    #[cfg(feature = "engine-row")]
+    pub(crate) fn restore_dirty(&mut self, snapshot: HashMap<u32, Vec<u8>>) {
+        self.dirty = snapshot;
+    }
+
     /// The journal mode now in force.
     #[must_use]
     pub fn journal_mode(&self) -> JournalMode {

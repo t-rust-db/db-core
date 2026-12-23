@@ -1249,6 +1249,21 @@ pub enum Pragma {
         /// The source span covering the whole statement.
         span: Span,
     },
+    /// `PRAGMA foreign_keys [= value]` (#1065). `value = None` is the
+    /// query form.
+    ForeignKeys {
+        /// The requested setting, or `None` to query the current one.
+        value: Option<bool>,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
+    /// `PRAGMA foreign_key_list(table)` (#1065).
+    ForeignKeyList {
+        /// The table whose foreign keys are listed.
+        table: String,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
     /// `PRAGMA wal_checkpoint [(mode)]` (#896).
     WalCheckpoint {
         /// The requested mode (`PASSIVE` when omitted).
@@ -1266,6 +1281,8 @@ impl Pragma {
             | Pragma::IntegrityCheck { span, .. }
             | Pragma::Synchronous { span, .. }
             | Pragma::WalAutocheckpoint { span, .. }
+            | Pragma::ForeignKeys { span, .. }
+            | Pragma::ForeignKeyList { span, .. }
             | Pragma::WalCheckpoint { span, .. } => *span,
         }
     }
