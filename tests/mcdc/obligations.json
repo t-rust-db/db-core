@@ -20722,7 +20722,7 @@
   {
     "id": "engine_row_run_in_transaction_ad9ee399",
     "file": "src/engine/row.rs",
-    "line": 683,
+    "line": 684,
     "decision": "let Some(guard) = guard",
     "conditions": 1,
     "vectors_required": 2,
@@ -20732,7 +20732,7 @@
   {
     "id": "engine_row_run_in_transaction_eade7b5e",
     "file": "src/engine/row.rs",
-    "line": 684,
+    "line": 685,
     "decision": "Self::is_schema_changing(stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20740,10 +20740,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_run_in_transaction_b577c586",
+    "id": "engine_row_run_in_transaction_4ebc5cbc",
     "file": "src/engine/row.rs",
-    "line": 688,
-    "decision": "let Err(e) = checked.map(|broken| deferred = broken)",
+    "line": 689,
+    "decision": "let Err(e) = checked.map(|done| (action_changes, deferred) = done)",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -20752,7 +20752,7 @@
   {
     "id": "engine_row_run_in_transaction_e2cf0641_2",
     "file": "src/engine/row.rs",
-    "line": 693,
+    "line": 694,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20762,7 +20762,7 @@
   {
     "id": "engine_row_run_in_transaction_e2cf0641_3",
     "file": "src/engine/row.rs",
-    "line": 706,
+    "line": 707,
     "decision": "vm.autocommit()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20772,7 +20772,7 @@
   {
     "id": "engine_row_table_row_count_b5334247",
     "file": "src/engine/row.rs",
-    "line": 763,
+    "line": 766,
     "decision": "let Some(rows) = analyzed",
     "conditions": 1,
     "vectors_required": 2,
@@ -20782,7 +20782,7 @@
   {
     "id": "engine_row_table_row_count_446522f7",
     "file": "src/engine/row.rs",
-    "line": 768,
+    "line": 771,
     "decision": "match self\n            .run_select(&select, &sql, &catalog, None)?\n            .rows\n            .first()\n            .and_then(|r| r.first())\n        {\n            Some(Cell::Int(n)) => Ok(*n),\n            other => Err(EngineError::new(\n                ErrorKind::Execute,\n                format!(\"COUNT(*) over `{table}` returned {other:?}, not an integer\"),\n            )),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20792,7 +20792,7 @@
   {
     "id": "engine_row_compile_one_59c7b064",
     "file": "src/engine/row.rs",
-    "line": 793,
+    "line": 796,
     "decision": "Self::is_select(stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20802,7 +20802,7 @@
   {
     "id": "engine_row_run_query_21761479",
     "file": "src/engine/row.rs",
-    "line": 853,
+    "line": 856,
     "decision": "let Some(result) = self.run_attach_detach(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20812,7 +20812,7 @@
   {
     "id": "engine_row_run_query_ae3dbd11",
     "file": "src/engine/row.rs",
-    "line": 857,
+    "line": 860,
     "decision": "let Some(result) = self.run_foreign_key_pragma(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20822,7 +20822,7 @@
   {
     "id": "engine_row_run_query_73f69e09",
     "file": "src/engine/row.rs",
-    "line": 859,
+    "line": 862,
     "decision": "!result.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20832,7 +20832,7 @@
   {
     "id": "engine_row_run_query_bb8ec835",
     "file": "src/engine/row.rs",
-    "line": 865,
+    "line": 868,
     "decision": "Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20842,7 +20842,7 @@
   {
     "id": "engine_row_run_query_eb834927",
     "file": "src/engine/row.rs",
-    "line": 872,
+    "line": 875,
     "decision": "Self::is_schema_changing(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20852,7 +20852,7 @@
   {
     "id": "engine_row_run_query_73f69e09_2",
     "file": "src/engine/row.rs",
-    "line": 875,
+    "line": 878,
     "decision": "!result.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20862,7 +20862,7 @@
   {
     "id": "engine_row_explain_plan_88ef8800",
     "file": "src/engine/row.rs",
-    "line": 884,
+    "line": 887,
     "decision": "!Self::is_select(&stmt)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21592,7 +21592,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_45791839",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 626,
+    "line": 627,
     "decision": "removed && restricted",
     "conditions": 2,
     "vectors_required": 3,
@@ -21602,7 +21602,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_297225bf",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 629,
+    "line": 630,
     "decision": "orphaned(before, &after)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21612,7 +21612,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_b9843a1c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 630,
+    "line": 631,
     "decision": "autocommit || !(key.deferred || self.defer_foreign_keys)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21622,7 +21622,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 643,
+    "line": 644,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21632,7 +21632,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b233fcd5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 654,
+    "line": 655,
     "decision": "!known",
     "conditions": 1,
     "vectors_required": 2,
@@ -21642,7 +21642,7 @@
   {
     "id": "engine_row_foreign_key_check_deferred_keys_a67aa2d8",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 666,
+    "line": 667,
     "decision": "orphaned(&watched.before, &engine.key_state(&watched.key)?)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21652,7 +21652,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_ffb4e100",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 680,
+    "line": 681,
     "decision": "!matches!(\n            tokens.first().map(|t| &t.kind),\n            Some(TokenKind::Keyword(Keyword::PRAGMA))\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -21662,7 +21662,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_84f058b5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 689,
+    "line": 690,
     "decision": "match *pragma {\n            Pragma::ForeignKeys { value, .. } => {\n                let rows = match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                };\n                let columns = if rows.is_empty() {\n                    Vec::new()\n                } else {\n                    vec![\"foreign_keys\".to_string()]\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::DeferForeignKeys { value, .. } => {\n                let (columns, rows) = match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::ForeignKeyList { table, .. } => Some(self.foreign_key_list(&table)),\n            Pragma::ForeignKeyCheck { table, .. } => Some(self.foreign_key_check(table.as_deref())),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21672,7 +21672,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_c6d21102",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 691,
+    "line": 692,
     "decision": "match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21682,7 +21682,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 695,
+    "line": 696,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21692,7 +21692,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_110662f7",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 701,
+    "line": 702,
     "decision": "rows.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21702,7 +21702,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_3e601f55",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 709,
+    "line": 710,
     "decision": "match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21712,7 +21712,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_list_72dae03c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 738,
+    "line": 739,
     "decision": "match a.unwrap_or(ForeignKeyAction::NoAction) {\n                    ForeignKeyAction::NoAction => \"NO ACTION\",\n                    ForeignKeyAction::Restrict => \"RESTRICT\",\n                    ForeignKeyAction::SetNull => \"SET NULL\",\n                    ForeignKeyAction::SetDefault => \"SET DEFAULT\",\n                    ForeignKeyAction::Cascade => \"CASCADE\",\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21862,7 +21862,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_foreign_key_actions_d7ff8291",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 264,
+    "line": 267,
     "decision": "!acted",
     "conditions": 1,
     "vectors_required": 2,
@@ -21872,7 +21872,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_7d0e1bd7",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 280,
+    "line": 290,
     "decision": "gone.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21882,7 +21882,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_eee09261",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 302,
+    "line": 312,
     "decision": "match change {\n                Change::Deleted => (key.on_delete, None),\n                Change::Updated(cells) => (key.on_update, Some(cells.clone())),\n                Change::Unknown if key.parent_updated && is_action(key.on_update) => {\n                    return Err(unsupported(\n                        \"an update that moves several parent keys at once is not yet supported \\\n                         with a foreign key action\",\n                    ));\n                }\n                Change::Unknown => continue,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21892,7 +21892,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_89446123",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 305,
+    "line": 315,
     "decision": "key.parent_updated && is_action(key.on_update)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21902,7 +21902,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_dcdda620",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 313,
+    "line": 323,
     "decision": "!is_action(action)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21912,7 +21912,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_141158f8",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 320,
+    "line": 330,
     "decision": "match slot {\n                Some(program) => program,\n                None => slot.insert(action_program(\n                    child, key, action, updated, &identity, &catalog,\n                )?),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21922,7 +21922,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_e2b05fb0",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 326,
+    "line": 336,
     "decision": "match new {\n                Some(cells) if action == ForeignKeyAction::Cascade => {\n                    cells.into_iter().map(param).collect()\n                }\n                _ => Vec::new(),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21932,7 +21932,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_e4e6b474",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 327,
+    "line": 337,
     "decision": "action == ForeignKeyAction::Cascade",
     "conditions": 1,
     "vectors_required": 2,

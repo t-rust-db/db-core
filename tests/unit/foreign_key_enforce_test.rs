@@ -841,3 +841,34 @@ fn turning_defer_foreign_keys_off_keeps_what_is_broken() {
     );
     engine.run_query("DELETE FROM c; COMMIT").unwrap();
 }
+
+#[test]
+fn total_changes_counts_the_rows_actions_write() {
+    let setup = "CREATE TABLE p(id INTEGER PRIMARY KEY);
+        CREATE TABLE c(x REFERENCES p ON DELETE CASCADE ON UPDATE SET NULL);
+        CREATE TABLE g(y INTEGER PRIMARY KEY, x REFERENCES p ON DELETE SET NULL);
+        INSERT INTO p VALUES (1),(2),(3); INSERT INTO c VALUES (1),(1),(2),(3);
+        INSERT INTO g VALUES (7,1);";
+    let (ours, theirs) = (TempDb::new(), TempDb::new());
+    for db in [&ours, &theirs] {
+        let Some((ok, _, err)) = cli(&db.0, setup) else {
+            return;
+        };
+        assert!(ok, "{err}");
+    }
+    let mut engine = RowEngine::open(&ours.0).unwrap();
+    engine.run_query("PRAGMA foreign_keys = ON").unwrap();
+    let counters = "SELECT total_changes(), changes()";
+    let mut script = String::from("PRAGMA foreign_keys=ON;");
+    let mut reported = String::new();
+    for sql in [
+        "DELETE FROM p WHERE id = 1",
+        "UPDATE p SET id = 20 WHERE id = 2",
+        "DELETE FROM p WHERE id = 3",
+    ] {
+        engine.run_query(sql).unwrap();
+        reported.push_str(&listed(&mut engine, counters));
+        script.push_str(&format!("{sql}; {counters};"));
+    }
+    assert_eq!(reported, cli(&theirs.0, &script).unwrap().1);
+}

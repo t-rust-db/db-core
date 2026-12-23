@@ -244,8 +244,10 @@ impl RowEngine {
     }
 
     /// Carries out every action the statement `guard` was taken for calls
-    /// for, and those the actions themselves call for.
-    pub(super) fn apply_foreign_key_actions(&self, guard: &Guard) -> Result<(), EngineError> {
+    /// for, and those the actions themselves call for; the rows they
+    /// wrote, which `total_changes()` includes and `changes()` does not.
+    pub(super) fn apply_foreign_key_actions(&self, guard: &Guard) -> Result<i64, EngineError> {
+        let mut changed = 0i64;
         // The parent rows each key's actions have caught up with.
         let mut seen: HashMap<usize, Vec<Row>> = HashMap::new();
         for _ in 0..MAX_ROUNDS {
@@ -258,19 +260,27 @@ impl RowEngine {
                 };
                 let key = &watched.key;
                 let now = engine.action_rows(&key.parent, &key.parent_columns, &key.comparisons)?;
-                acted |= engine.apply_key(key, seen.get(&i).unwrap_or(rows), &now)?;
+                let before = seen.get(&i).unwrap_or(rows);
+                acted |= engine.apply_key(key, before, &now, &mut changed)?;
                 seen.insert(i, now);
             }
             if !acted {
-                return Ok(());
+                return Ok(changed);
             }
         }
         Err(failed("triggers nested too deep"))
     }
 
     /// Applies what changed between `before` and `now` to the children of
-    /// `key`; whether any row was written.
-    fn apply_key(&self, key: &Key, before: &[Row], now: &[Row]) -> Result<bool, EngineError> {
+    /// `key`, adding the rows written to `changed`; whether any child row
+    /// was acted on.
+    fn apply_key(
+        &self,
+        key: &Key,
+        before: &[Row],
+        now: &[Row],
+        changed: &mut i64,
+    ) -> Result<bool, EngineError> {
         let held: HashSet<&Vec<Part>> = now.iter().filter_map(|r| r.key.as_ref()).collect();
         let gone: HashMap<&Vec<Part>, &Row> = before
             .iter()
@@ -333,6 +343,8 @@ impl RowEngine {
             let mut vm = self.writable_vm();
             bind_params(&mut vm, program, Some(&params))?;
             execute(&mut vm, program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;
+            let total = vm.connection_state(false).total_changes;
+            *changed = changed.saturating_add(total.saturating_sub(self.connection.total_changes));
             wrote = true;
         }
         Ok(wrote)

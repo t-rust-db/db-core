@@ -604,13 +604,14 @@ impl RowEngine {
     /// Carries out the actions of the statement `guard` was taken for,
     /// then fails when it broke a key. `autocommit` says the statement is
     /// its own transaction, so a deferred key is due now; otherwise the
-    /// deferred keys it broke are returned.
+    /// deferred keys it broke are returned, after the number of rows the
+    /// actions wrote.
     pub(super) fn check_foreign_keys(
         &self,
         guard: Guard,
         autocommit: bool,
-    ) -> Result<Vec<Watched>, EngineError> {
-        self.apply_foreign_key_actions(&guard)?;
+    ) -> Result<(i64, Vec<Watched>), EngineError> {
+        let changed = self.apply_foreign_key_actions(&guard)?;
         let mut deferred = Vec::new();
         for watched in guard.keys {
             let (key, before) = (&watched.key, &watched.before);
@@ -633,7 +634,7 @@ impl RowEngine {
                 deferred.push(watched);
             }
         }
-        Ok(deferred)
+        Ok((changed, deferred))
     }
 
     /// Remembers the deferred keys a statement broke, until the

@@ -680,12 +680,13 @@ impl RowEngine {
             }
         };
         let mut deferred = Vec::new();
+        let mut action_changes = 0i64;
         if let Some(guard) = guard {
             if Self::is_schema_changing(stmt) {
                 *self.catalog.borrow_mut() = None;
             }
             let checked = self.check_foreign_keys(guard, vm.autocommit());
-            if let Err(e) = checked.map(|broken| deferred = broken) {
+            if let Err(e) = checked.map(|done| (action_changes, deferred) = done) {
                 for (pager, snapshot) in std::iter::once(&self.pager)
                     .chain(self.attached_pagers())
                     .zip(snapshots)
@@ -724,6 +725,8 @@ impl RowEngine {
                 && i.p5 & OPFLAG_NCHANGE != 0
         });
         self.connection = vm.connection_state(counts_changes);
+        self.connection.total_changes =
+            self.connection.total_changes.saturating_add(action_changes);
         Ok(QueryResult {
             columns: Vec::new(),
             rows: rows
