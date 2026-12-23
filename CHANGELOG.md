@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.241.2] - 2026-12-23
+
+### Fixed
+
+- A table whose `CREATE TABLE` text db-core cannot parse is now refused, instead of being misread and corrupted on `DELETE`/`DROP TABLE` (#1067)
+
 ## [0.241.1] - 2026-12-23
 
 ### Fixed
