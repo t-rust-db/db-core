@@ -1410,10 +1410,12 @@ pub db_core::parser::ast::ColumnConstraint::Check::expr: db_core::parser::ast::E
 pub db_core::parser::ast::ColumnConstraint::Check::name: core::option::Option<alloc::string::String>
 pub db_core::parser::ast::ColumnConstraint::Collate(alloc::string::String)
 pub db_core::parser::ast::ColumnConstraint::Default(db_core::parser::ast::DefaultValue)
+pub db_core::parser::ast::ColumnConstraint::Deferrable(db_core::parser::ast::Deferrability)
 pub db_core::parser::ast::ColumnConstraint::NotNull
 pub db_core::parser::ast::ColumnConstraint::PrimaryKey
 pub db_core::parser::ast::ColumnConstraint::PrimaryKey::autoincrement: bool
 pub db_core::parser::ast::ColumnConstraint::PrimaryKey::desc: core::option::Option<bool>
+pub db_core::parser::ast::ColumnConstraint::References(db_core::parser::ast::ForeignKeyClause)
 pub db_core::parser::ast::ColumnConstraint::Unique
 impl core::clone::Clone for db_core::parser::ast::ColumnConstraint
 pub fn db_core::parser::ast::ColumnConstraint::clone(&self) -> Self
@@ -1557,6 +1559,23 @@ pub fn db_core::parser::ast::ExprKind::eq(&self, &Self) -> bool
 impl core::fmt::Debug for db_core::parser::ast::ExprKind
 pub fn db_core::parser::ast::ExprKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::ExprKind
+pub enum db_core::parser::ast::ForeignKeyAction
+pub db_core::parser::ast::ForeignKeyAction::Cascade
+pub db_core::parser::ast::ForeignKeyAction::NoAction
+pub db_core::parser::ast::ForeignKeyAction::Restrict
+pub db_core::parser::ast::ForeignKeyAction::SetDefault
+pub db_core::parser::ast::ForeignKeyAction::SetNull
+impl core::clone::Clone for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::clone(&self) -> Self
+impl core::cmp::Eq for db_core::parser::ast::ForeignKeyAction
+impl core::cmp::PartialEq for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::parser::ast::ForeignKeyAction
+impl core::marker::StructuralPartialEq for db_core::parser::ast::ForeignKeyAction
 pub enum db_core::parser::ast::FunctionArgs
 pub db_core::parser::ast::FunctionArgs::List(alloc::vec::Vec<db_core::parser::ast::Expr>)
 pub db_core::parser::ast::FunctionArgs::Star
@@ -1738,6 +1757,9 @@ pub db_core::parser::ast::TableConstraint::Check
 pub db_core::parser::ast::TableConstraint::Check::body: db_core::parser::Span
 pub db_core::parser::ast::TableConstraint::Check::expr: db_core::parser::ast::Expr
 pub db_core::parser::ast::TableConstraint::Check::name: core::option::Option<alloc::string::String>
+pub db_core::parser::ast::TableConstraint::ForeignKey
+pub db_core::parser::ast::TableConstraint::ForeignKey::clause: db_core::parser::ast::ForeignKeyClause
+pub db_core::parser::ast::TableConstraint::ForeignKey::columns: alloc::vec::Vec<alloc::string::String>
 pub db_core::parser::ast::TableConstraint::PrimaryKey(alloc::vec::Vec<db_core::parser::ast::IndexedColumn>)
 pub db_core::parser::ast::TableConstraint::Unique(alloc::vec::Vec<db_core::parser::ast::IndexedColumn>)
 impl core::clone::Clone for db_core::parser::ast::TableConstraint
@@ -1951,6 +1973,20 @@ pub fn db_core::parser::ast::CreateView::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::fmt::Display for db_core::parser::ast::CreateView
 pub fn db_core::parser::ast::CreateView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::CreateView
+pub struct db_core::parser::ast::Deferrability
+pub db_core::parser::ast::Deferrability::initially_deferred: core::option::Option<bool>
+pub db_core::parser::ast::Deferrability::not: bool
+impl core::clone::Clone for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::clone(&self) -> Self
+impl core::cmp::Eq for db_core::parser::ast::Deferrability
+impl core::cmp::PartialEq for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::parser::ast::Deferrability
+impl core::marker::StructuralPartialEq for db_core::parser::ast::Deferrability
 pub struct db_core::parser::ast::Delete
 pub db_core::parser::ast::Delete::span: db_core::parser::Span
 pub db_core::parser::ast::Delete::table: alloc::string::String
@@ -2035,6 +2071,22 @@ pub fn db_core::parser::ast::Expr::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::fmt::Display for db_core::parser::ast::Expr
 pub fn db_core::parser::ast::Expr::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::Expr
+pub struct db_core::parser::ast::ForeignKeyClause
+pub db_core::parser::ast::ForeignKeyClause::columns: alloc::vec::Vec<alloc::string::String>
+pub db_core::parser::ast::ForeignKeyClause::deferrable: core::option::Option<db_core::parser::ast::Deferrability>
+pub db_core::parser::ast::ForeignKeyClause::match_name: core::option::Option<alloc::string::String>
+pub db_core::parser::ast::ForeignKeyClause::on_delete: core::option::Option<db_core::parser::ast::ForeignKeyAction>
+pub db_core::parser::ast::ForeignKeyClause::on_update: core::option::Option<db_core::parser::ast::ForeignKeyAction>
+pub db_core::parser::ast::ForeignKeyClause::table: alloc::string::String
+impl core::clone::Clone for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::parser::ast::ForeignKeyClause
 pub struct db_core::parser::ast::FromClause
 pub db_core::parser::ast::FromClause::first: db_core::parser::ast::TableRef
 pub db_core::parser::ast::FromClause::joins: alloc::vec::Vec<db_core::parser::ast::Join>

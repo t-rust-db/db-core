@@ -662,6 +662,56 @@ impl fmt::Display for ColumnConstraint {
             ColumnConstraint::Default(value) => write!(f, "DEFAULT {value}"),
             ColumnConstraint::Check { expr, .. } => write!(f, "CHECK ({expr})"),
             ColumnConstraint::Collate(name) => write!(f, "COLLATE {name}"),
+            ColumnConstraint::References(clause) => write!(f, "{clause}"),
+            ColumnConstraint::Deferrable(defer) => write!(f, "{defer}"),
+        }
+    }
+}
+
+impl fmt::Display for ForeignKeyClause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "REFERENCES {}", self.table)?;
+        if !self.columns.is_empty() {
+            write!(f, " ({})", self.columns.join(", "))?;
+        }
+        if let Some(action) = self.on_delete {
+            write!(f, " ON DELETE {action}")?;
+        }
+        if let Some(action) = self.on_update {
+            write!(f, " ON UPDATE {action}")?;
+        }
+        if let Some(name) = &self.match_name {
+            write!(f, " MATCH {name}")?;
+        }
+        if let Some(defer) = &self.deferrable {
+            write!(f, " {defer}")?;
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for ForeignKeyAction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ForeignKeyAction::NoAction => "NO ACTION",
+            ForeignKeyAction::Restrict => "RESTRICT",
+            ForeignKeyAction::SetNull => "SET NULL",
+            ForeignKeyAction::SetDefault => "SET DEFAULT",
+            ForeignKeyAction::Cascade => "CASCADE",
+        })
+    }
+}
+
+impl fmt::Display for Deferrability {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.not {
+            write!(f, "NOT ")?;
+        }
+        write!(f, "DEFERRABLE")?;
+        match self.initially_deferred {
+            Some(true) => write!(f, " INITIALLY DEFERRED"),
+            Some(false) => write!(f, " INITIALLY IMMEDIATE"),
+            None => Ok(()),
         }
     }
 }
@@ -689,6 +739,9 @@ impl fmt::Display for TableConstraint {
                 write!(f, ")")
             }
             TableConstraint::Check { expr, .. } => write!(f, "CHECK ({expr})"),
+            TableConstraint::ForeignKey { columns, clause } => {
+                write!(f, "FOREIGN KEY ({}) {clause}", columns.join(", "))
+            }
         }
     }
 }

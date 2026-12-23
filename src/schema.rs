@@ -302,7 +302,7 @@ pub(crate) fn autoindexes(create: &crate::parser::ast::CreateTable) -> Vec<AutoI
                 constraints.push((true, table_key(terms)));
             }
             TableConstraint::Unique(terms) => constraints.push((false, table_key(terms))),
-            TableConstraint::Check { .. } => {}
+            TableConstraint::Check { .. } | TableConstraint::ForeignKey { .. } => {}
         }
     }
 

@@ -30,8 +30,8 @@
 //! sqlite-rs, not represented differently in the AST.
 //! NATURAL/RIGHT/FULL joins, `USING`, comma-style joins, `ANY`/`ALL`/
 //! `SOME` quantified comparisons, and multi-column `IN` do not exist here
-//! at all, nor does FOREIGN KEY/REFERENCES. Subqueries in FROM are
-//! `TableRefKind::Subquery`.
+//! at all. FOREIGN KEY/REFERENCES are parsed as declarations only: nothing
+//! enforces them. Subqueries in FROM are `TableRefKind::Subquery`.
 //!
 //! Every node carries a [`Span`] and parenthesized expressions are
 //! preserved explicitly via `ExprKind::Paren` rather than discarded, so
@@ -891,7 +891,7 @@ pub struct CreateTable {
     pub name: String,
     /// The column definitions, in source order.
     pub columns: Vec<ColumnDef>,
-    /// Table-level constraints (`PRIMARY KEY`/`UNIQUE`/`CHECK`).
+    /// Table-level constraints (`PRIMARY KEY`/`UNIQUE`/`CHECK`/`FOREIGN KEY`).
     pub constraints: Vec<TableConstraint>,
     /// `WITHOUT ROWID`.
     pub without_rowid: bool,
@@ -942,6 +942,53 @@ pub enum ColumnConstraint {
     },
     /// `COLLATE collation`.
     Collate(String),
+    /// `REFERENCES parent[(column, ...)] ...`.
+    References(ForeignKeyClause),
+    /// A `[NOT] DEFERRABLE` clause written apart from its `REFERENCES`
+    /// clause. sqlite3 accepts it even with no foreign key before it.
+    Deferrable(Deferrability),
+}
+
+/// The `REFERENCES` part of a foreign key, shared by the column and table
+/// forms.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForeignKeyClause {
+    /// The parent table.
+    pub table: String,
+    /// The parent columns; empty means the parent's primary key.
+    pub columns: Vec<String>,
+    /// `ON DELETE action`.
+    pub on_delete: Option<ForeignKeyAction>,
+    /// `ON UPDATE action`.
+    pub on_update: Option<ForeignKeyAction>,
+    /// `MATCH name`, which sqlite3 parses and ignores.
+    pub match_name: Option<String>,
+    /// A `[NOT] DEFERRABLE` clause directly after the reference.
+    pub deferrable: Option<Deferrability>,
+}
+
+/// What a foreign key does to child rows when its parent row changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ForeignKeyAction {
+    /// `NO ACTION`.
+    NoAction,
+    /// `RESTRICT`.
+    Restrict,
+    /// `SET NULL`.
+    SetNull,
+    /// `SET DEFAULT`.
+    SetDefault,
+    /// `CASCADE`.
+    Cascade,
+}
+
+/// `[NOT] DEFERRABLE [INITIALLY DEFERRED|IMMEDIATE]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deferrability {
+    /// `NOT DEFERRABLE`.
+    pub not: bool,
+    /// `None` = no `INITIALLY`, `Some(true)` = `INITIALLY DEFERRED`.
+    pub initially_deferred: Option<bool>,
 }
 
 /// `DEFAULT` accepts either a bare literal or a parenthesized expression
@@ -971,6 +1018,13 @@ pub enum TableConstraint {
         name: Option<String>,
         /// Source span of the text between `(` and `)`.
         body: Span,
+    },
+    /// `FOREIGN KEY (column, ...) REFERENCES ...`.
+    ForeignKey {
+        /// The child columns.
+        columns: Vec<String>,
+        /// The `REFERENCES` clause.
+        clause: ForeignKeyClause,
     },
 }
 
