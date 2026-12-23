@@ -4,6 +4,13 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.241.1] - 2026-12-23
+
+### Fixed
+
+- **CI skips all jobs for docs-only pull requests and merge-queue entries** (`.openspec/**`, `README.md`, `CHANGELOG.md`)
+- README no longer describes the stream engine as unimplemented
+
 ## [0.241.0] - 2026-11-14
 
 ### Added
