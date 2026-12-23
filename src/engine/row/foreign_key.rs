@@ -29,10 +29,14 @@ use std::collections::{HashMap, HashSet};
 use crate::codegen::row::stmt::insert::cached_create_table;
 use crate::parser::ast::{
     ColumnConstraint, CreateTable, ForeignKeyAction, ForeignKeyClause, Pragma, TableConstraint,
+    UpsertAction,
 };
-use crate::parser::row::error::{parse_delete, parse_pragma, parse_update, ParseOutcome};
+use crate::parser::row::error::{
+    parse_delete, parse_insert, parse_pragma, parse_update, ParseOutcome,
+};
 use crate::parser::row::tokenizer::{Keyword, TokenKind, Tokenizer};
-use crate::schema::{autoindexes, TableSchema};
+use crate::schema::{autoindexes, without_rowid_layout, TableSchema};
+use crate::storage::row::record::decode_record;
 use crate::value::{Collation, Value};
 use crate::vm::row::{affinity_of, apply_affinity, Affinity, Opcode, Program, OPFLAG_P2ISREG, P4};
 
@@ -101,6 +105,9 @@ pub(super) struct Watched {
     /// children: `before` holds no child keys, and the children of the
     /// keys that disappear are looked up instead.
     lookup: Option<lookup::Lookup>,
+    /// The statement may write an orphan key over itself, which leaves
+    /// the state as it was and sqlite3 still refuses.
+    rewrites: bool,
 }
 
 /// A table a statement writes, or an action it leads to would.
@@ -181,6 +188,23 @@ fn assigned_columns(stmt: &str) -> Option<Vec<String>> {
             .flat_map(|a| a.columns)
             .collect(),
     )
+}
+
+/// The columns the `DO UPDATE` clauses of an upsert assign.
+fn upserted_columns(stmt: &str) -> Vec<String> {
+    let ParseOutcome::Accepted(insert) = parse_insert(stmt) else {
+        return Vec::new();
+    };
+    insert
+        .upsert
+        .into_iter()
+        .filter_map(|clause| match clause.action {
+            UpsertAction::DoUpdate { assignments, .. } => Some(assignments),
+            UpsertAction::DoNothing => None,
+        })
+        .flatten()
+        .flat_map(|a| a.columns)
+        .collect()
 }
 
 /// Whether assigning `assigned` can change the `columns` of `table`.
@@ -412,6 +436,13 @@ fn real_part(r: f64) -> Part {
     }
 }
 
+impl Guard {
+    /// Whether [`RowEngine::check_foreign_keys`] needs the written rows.
+    pub(super) fn needs_written_rows(&self) -> bool {
+        self.keys.iter().any(|w| w.rewrites)
+    }
+}
+
 impl RowEngine {
     /// The keys of `columns` in every row of `table` that has no `NULL`.
     fn keys_in(
@@ -430,6 +461,45 @@ impl RowEngine {
             .into_iter()
             .filter_map(|row| key_of(row, comparisons))
             .collect())
+    }
+
+    /// The child key of `key` in each of the `written` records.
+    fn written_keys(
+        &self,
+        key: &Key,
+        written: &[(i64, std::rc::Rc<[u8]>)],
+    ) -> Result<Vec<Vec<Part>>, EngineError> {
+        let (tables, _views) = self.catalog()?;
+        let Some(child) = tables
+            .iter()
+            .find(|t| t.name.eq_ignore_ascii_case(&key.child))
+        else {
+            return Ok(Vec::new());
+        };
+        let layout = without_rowid_layout(&child.sql);
+        let mut keys = Vec::new();
+        for (rowid, record) in written {
+            let values = decode_record(record, self.header.text_encoding)
+                .map_err(|e| failed(e.to_string()))?;
+            let cells: Option<Vec<Cell>> = key
+                .child_columns
+                .iter()
+                .map(|name| {
+                    let i = column_index(child, name)?;
+                    if child.rowid_alias == Some(i) && layout.is_none() {
+                        return Some(Cell::Int(*rowid));
+                    }
+                    let at = match &layout {
+                        Some(layout) => *layout.get(i)?,
+                        None => i,
+                    };
+                    // A column added since the row was written is absent.
+                    Some(values.get(at).cloned().map_or(Cell::Null, Cell::from))
+                })
+                .collect();
+            keys.extend(cells.and_then(|c| key_of(c, &key.comparisons)));
+        }
+        Ok(keys)
     }
 
     /// Every key the parent of `key` holds.
@@ -582,6 +652,7 @@ impl RowEngine {
         self.add_action_targets(&mut written)?;
 
         let assigned = assigned_columns(stmt);
+        let upserted = upserted_columns(stmt);
         let mut keys = Vec::new();
         let mut databases: Vec<u32> = written.iter().map(|w| w.database).collect();
         databases.sort_unstable();
@@ -709,6 +780,11 @@ impl RowEngine {
                         parent_rows,
                         replaceable,
                         lookup,
+                        rewrites: written_directly
+                            && match assigned.as_deref() {
+                                Some(a) => assigns(child, a, &declared.columns),
+                                None => replaces || assigns(child, &upserted, &declared.columns),
+                            },
                     });
                 }
             }
@@ -727,12 +803,23 @@ impl RowEngine {
         autocommit: bool,
         replaced: &[Vec<Cell>],
         moved: Vec<RowMove>,
+        written: &[(i64, std::rc::Rc<[u8]>)],
     ) -> Result<(i64, Vec<Watched>), EngineError> {
         // A replaced row is gone before anything else happens.
         let changed = self.apply_replaced(&mut guard, replaced)?;
         let changed = changed.saturating_add(self.apply_foreign_key_actions(&guard, moved)?);
         let mut deferred = Vec::new();
-        for watched in guard.keys {
+        for mut watched in guard.keys {
+            if let Some(engine) = self.database(watched.database) {
+                // A rewritten orphan counts as a new one.
+                if watched.rewrites {
+                    for key in engine.written_keys(&watched.key, written)? {
+                        if let Some(count) = watched.before.orphans.get_mut(&key) {
+                            *count = count.saturating_sub(1);
+                        }
+                    }
+                }
+            }
             let (key, before) = (&watched.key, &watched.before);
             let Some(engine) = self.database(watched.database) else {
                 continue;

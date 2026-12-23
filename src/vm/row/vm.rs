@@ -409,6 +409,8 @@ pub struct Vm {
     replaced: Vec<Vec<Value>>,
     /// The rows this program moved to a new rowid or primary key (#1065).
     moved: Vec<RowMove>,
+    /// The rowid and record of each row written, when asked for (#1065).
+    written: Option<Vec<(i64, std::rc::Rc<[u8]>)>>,
     /// What `'now'` means while this program runs (#651), set by
     /// [`execute`].
     statement_now_ns: i64,
@@ -473,6 +475,7 @@ impl Default for Vm {
             statement_changes: 0,
             replaced: Vec::new(),
             moved: Vec::new(),
+            written: None,
             statement_now_ns: 0,
             transaction_hook: None,
             cursor_factory: None,
@@ -580,6 +583,19 @@ impl Vm {
         Ok(())
     }
 
+    /// Keeps every row the program writes for [`Self::written_rows`].
+    #[cfg(feature = "engine-row")]
+    pub(crate) fn track_written(&mut self) {
+        self.written = Some(Vec::new());
+    }
+
+    /// The rowid and record of each row written since
+    /// [`Self::track_written`], in order.
+    #[cfg(feature = "engine-row")]
+    pub(crate) fn written_rows(&self) -> &[(i64, std::rc::Rc<[u8]>)] {
+        self.written.as_deref().unwrap_or_default()
+    }
+
     /// The rows moved so far, in order (see
     /// [`OPFLAG_MOVED`](super::program::OPFLAG_MOVED)).
     pub fn moved_rows(&self) -> &[RowMove] {
@@ -617,6 +633,15 @@ impl Vm {
     fn count_change(&mut self, p5: u16) {
         if p5 & super::program::OPFLAG_NCHANGE != 0 {
             self.statement_changes = self.statement_changes.saturating_add(1);
+        }
+    }
+
+    /// Keeps a written row for [`Self::track_written`].
+    fn record_written(&mut self, p5: u16, rowid: i64, record: std::rc::Rc<[u8]>) {
+        if p5 & super::program::OPFLAG_NCHANGE != 0 {
+            if let Some(written) = &mut self.written {
+                written.push((rowid, record));
+            }
         }
     }
 

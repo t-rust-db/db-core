@@ -663,6 +663,9 @@ impl RowEngine {
             Vec::new()
         };
         let mut vm = self.writable_vm();
+        if guard.as_ref().is_some_and(|g| g.needs_written_rows()) {
+            vm.track_written();
+        }
         bind_params(&mut vm, program, params)?;
         let executed = execute(&mut vm, program);
         let replaced: Vec<Vec<Cell>> = vm
@@ -694,7 +697,13 @@ impl RowEngine {
             if Self::is_schema_changing(stmt) {
                 *self.catalog.borrow_mut() = None;
             }
-            let checked = self.check_foreign_keys(guard, vm.autocommit(), &replaced, moved);
+            let checked = self.check_foreign_keys(
+                guard,
+                vm.autocommit(),
+                &replaced,
+                moved,
+                vm.written_rows(),
+            );
             if let Err(e) = checked.map(|done| (action_changes, deferred) = done) {
                 for (pager, snapshot) in std::iter::once(&self.pager)
                     .chain(self.attached_pagers())

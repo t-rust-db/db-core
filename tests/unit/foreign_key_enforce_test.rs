@@ -1096,3 +1096,44 @@ fn an_update_beside_a_broken_key_is_not_checked_against_it() {
         ],
     );
 }
+
+#[test]
+fn an_orphan_may_not_be_written_over_itself() {
+    for schema in [
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE c(k INTEGER PRIMARY KEY, x REFERENCES p, y);",
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE c(y, x REFERENCES p, k INTEGER PRIMARY KEY) WITHOUT ROWID;",
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE c(k INTEGER PRIMARY KEY REFERENCES p, x, y);",
+    ] {
+        let setup = format!(
+            "{schema} INSERT INTO p VALUES (1);
+             INSERT INTO c(k, x, y) VALUES (9, 9, 0), (1, 1, 0);"
+        );
+        for sql in [
+            "UPDATE c SET y = 2",
+            "UPDATE c SET x = x",
+            "UPDATE c SET x = 9 WHERE k = 9",
+            "UPDATE c SET k = k",
+            "UPDATE c SET x = 1 WHERE k = 9",
+            "INSERT OR REPLACE INTO c(k, x, y) VALUES (9, 9, 5)",
+            "INSERT OR REPLACE INTO c(k, x, y) VALUES (9, 1, 5)",
+            "INSERT INTO c(k, x, y) VALUES (9, 9, 5) ON CONFLICT(k) DO UPDATE SET y = 7",
+            "INSERT INTO c(k, x, y) VALUES (9, 9, 5) ON CONFLICT(k) DO UPDATE SET x = 9",
+            "DELETE FROM c WHERE k = 9",
+        ] {
+            // db-core takes no upsert on a `WITHOUT ROWID` table.
+            if !(sql.contains("ON CONFLICT") && schema.contains("WITHOUT ROWID")) {
+                differential(&setup, &["c"], &[sql]);
+            }
+        }
+    }
+    session(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY);
+         CREATE TABLE c(x REFERENCES p DEFERRABLE INITIALLY DEFERRED);
+         INSERT INTO c VALUES (9);",
+        &["c"],
+        &["BEGIN", "UPDATE c SET x = 9", "COMMIT", "ROLLBACK"],
+    );
+}

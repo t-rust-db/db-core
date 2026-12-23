@@ -51,6 +51,7 @@ pub(super) fn step_write(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                 });
             }
             vm.count_change(instr.p5);
+            vm.record_written(instr.p5, rowid, payload.clone());
             if instr.p5 & super::super::program::OPFLAG_LASTROWID != 0 {
                 vm.connection.last_insert_rowid = rowid;
             }
@@ -111,6 +112,7 @@ pub(super) fn step_write(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                 });
             }
             vm.count_change(instr.p5);
+            vm.record_written(instr.p5, rowid, payload.clone());
             Ok(Step::Next)
         }
 
