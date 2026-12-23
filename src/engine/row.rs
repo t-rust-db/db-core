@@ -662,7 +662,13 @@ impl RowEngine {
         };
         let mut vm = self.writable_vm();
         bind_params(&mut vm, program, params)?;
-        let rows = match execute(&mut vm, program) {
+        let executed = execute(&mut vm, program);
+        let replaced: Vec<Vec<Cell>> = vm
+            .replaced_rows()
+            .iter()
+            .map(|row| row.iter().cloned().map(Cell::from).collect())
+            .collect();
+        let rows = match executed {
             Ok(rows) => rows,
             Err(e) => {
                 // A failed statement outside a transaction is undone as a
@@ -685,7 +691,7 @@ impl RowEngine {
             if Self::is_schema_changing(stmt) {
                 *self.catalog.borrow_mut() = None;
             }
-            let checked = self.check_foreign_keys(guard, vm.autocommit());
+            let checked = self.check_foreign_keys(guard, vm.autocommit(), &replaced);
             if let Err(e) = checked.map(|done| (action_changes, deferred) = done) {
                 for (pager, snapshot) in std::iter::once(&self.pager)
                     .chain(self.attached_pagers())

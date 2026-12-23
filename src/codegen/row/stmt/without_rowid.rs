@@ -21,7 +21,7 @@ use crate::codegen::row::stmt::insert::cached_create_table;
 use crate::codegen::row::{CondTargets, Emitter, Label, RegAlloc, Scope, TableSchema, Target};
 use crate::parser::ast::{ConflictAction, Expr};
 use crate::value::Collation;
-use crate::vm::row::{Instruction, Opcode, OPFLAG_NCHANGE, P4};
+use crate::vm::row::{Instruction, Opcode, OPFLAG_NCHANGE, OPFLAG_REPLACED, P4};
 
 /// The declared index of each `PRIMARY KEY` column of `schema`, in key
 /// order.
@@ -206,7 +206,8 @@ pub(crate) fn emit_row_rewrite(
     match action {
         ConflictAction::Ignore => em.goto(row_skip),
         ConflictAction::Replace => {
-            em.emit(Instruction::new(Opcode::Delete, cursor, 0, 0));
+            let columns = i32::try_from(key.len()).unwrap_or(0);
+            em.emit(Instruction::new(Opcode::Delete, cursor, 0, columns).with_p5(OPFLAG_REPLACED));
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             em.emit(Instruction::with_p4(

@@ -34,6 +34,10 @@ pub const OPFLAG_NCHANGE: u16 = 0x01;
 /// `p5` flag on `Insert` (sqlite3's `OPFLAG_LASTROWID`): the row's rowid
 /// becomes `last_insert_rowid()` (#651).
 pub const OPFLAG_LASTROWID: u16 = 0x20;
+/// `p5` flag on a `Delete` that resolves a `REPLACE` conflict (#1065): the
+/// VM keeps what names the deleted row, its rowid when `P3` is 0, else its
+/// first `P3` columns (a `WITHOUT ROWID` key). See `Vm::replaced_rows`.
+pub const OPFLAG_REPLACED: u16 = 0x40;
 
 /// `PRAGMA journal_mode`'s two supported values, carried through
 /// `Opcode::SetJournalMode`'s `p1` (db-core#97).

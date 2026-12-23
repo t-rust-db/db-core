@@ -468,7 +468,7 @@ fn unsupported(engine: &mut RowEngine, sql: &str) {
 }
 
 #[test]
-fn ambiguous_actions_and_replace_are_refused() {
+fn ambiguous_actions_and_self_replace_are_refused() {
     let (_db, mut engine) = created(
         "CREATE TABLE p(id INTEGER PRIMARY KEY, n);
          CREATE TABLE c(pid REFERENCES p ON DELETE CASCADE ON UPDATE CASCADE);
@@ -476,17 +476,18 @@ fn ambiguous_actions_and_replace_are_refused() {
          PRAGMA foreign_keys = ON",
     );
     unsupported(&mut engine, "UPDATE p SET id = id + 10");
-    unsupported(&mut engine, "INSERT OR REPLACE INTO p VALUES (1,1)");
     assert_eq!(
         engine.run_query("SELECT pid FROM c").unwrap().rows,
         [vec![Cell::Int(1)], vec![Cell::Int(3)]]
     );
-    // sqlite3 applies RESTRICT to the row a REPLACE removes, even when the
-    // same key is written back.
+    // Its own rows would have to be acted on before the new row is in.
     engine
-        .run_query("CREATE TABLE r(pid REFERENCES p ON DELETE RESTRICT); INSERT INTO r VALUES (1)")
+        .run_query(
+            "CREATE TABLE s(id INTEGER PRIMARY KEY, up REFERENCES s ON DELETE CASCADE);
+             INSERT INTO s VALUES (1,NULL),(2,1)",
+        )
         .unwrap();
-    unsupported(&mut engine, "INSERT OR REPLACE INTO p VALUES (1,1)");
+    unsupported(&mut engine, "INSERT OR REPLACE INTO s VALUES (1,NULL)");
 }
 
 #[test]
@@ -871,4 +872,57 @@ fn total_changes_counts_the_rows_actions_write() {
         script.push_str(&format!("{sql}; {counters};"));
     }
     assert_eq!(reported, cli(&theirs.0, &script).unwrap().1);
+}
+
+#[test]
+fn replace_runs_the_delete_action_of_the_rows_it_removes() {
+    let statements = [
+        "INSERT OR REPLACE INTO p VALUES (1,'a',5)",
+        "INSERT OR REPLACE INTO p VALUES (1,'z',5)",
+        "INSERT OR REPLACE INTO p VALUES (9,'b',5)",
+        "INSERT OR REPLACE INTO p VALUES (1,'b',5)",
+        "INSERT OR REPLACE INTO p VALUES (7,'q',5)",
+    ];
+    for action in [
+        "",
+        "ON DELETE CASCADE",
+        "ON DELETE SET NULL",
+        "ON DELETE SET DEFAULT",
+        "ON DELETE RESTRICT",
+        "ON UPDATE CASCADE",
+        "ON UPDATE CASCADE ON DELETE SET NULL",
+    ] {
+        let setup = format!(
+            "CREATE TABLE p(id INTEGER PRIMARY KEY, k UNIQUE, n);
+             CREATE TABLE c(x DEFAULT 2 REFERENCES p {action}, k REFERENCES p(k) {action});
+             CREATE TABLE g(y INTEGER PRIMARY KEY, x REFERENCES p {action});
+             INSERT INTO p VALUES (1,'a',0),(2,'b',0);
+             INSERT INTO c VALUES (1,NULL),(NULL,'b'); INSERT INTO g VALUES (4,2);"
+        );
+        for sql in statements {
+            differential(&setup, &["p", "c", "g"], &[sql]);
+        }
+    }
+    // A cascade two deep, from a rowid and a `WITHOUT ROWID` parent.
+    for setup in [
+        "CREATE TABLE p(id INTEGER PRIMARY KEY, n);
+         CREATE TABLE c(id INTEGER PRIMARY KEY, x REFERENCES p ON DELETE CASCADE);
+         CREATE TABLE g(x REFERENCES c ON DELETE SET NULL);
+         INSERT INTO p VALUES (1,0),(2,0); INSERT INTO c VALUES (5,1),(6,2);
+         INSERT INTO g VALUES (5),(6);",
+        "CREATE TABLE p(id TEXT PRIMARY KEY, n) WITHOUT ROWID;
+         CREATE TABLE c(id INTEGER PRIMARY KEY, x REFERENCES p ON DELETE CASCADE);
+         CREATE TABLE g(x REFERENCES c ON DELETE SET NULL);
+         INSERT INTO p VALUES ('1',0),('2',0); INSERT INTO c VALUES (5,'1'),(6,'2');
+         INSERT INTO g VALUES (5),(6);",
+    ] {
+        differential(
+            setup,
+            &["p", "c", "g"],
+            &[
+                "INSERT OR REPLACE INTO p VALUES (1,9)",
+                "UPDATE OR REPLACE p SET n = 3",
+            ],
+        );
+    }
 }

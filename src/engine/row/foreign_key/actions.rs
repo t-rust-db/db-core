@@ -20,8 +20,8 @@ use crate::value::{Collation, Value};
 use crate::vm::row::{execute, Affinity, Program};
 
 use super::{
-    cached_create_table, column_index, failed, key_of, primary_key, quoted, Cell, EngineError,
-    ErrorKind, Guard, Key, Part, RowEngine,
+    cached_create_table, column_index, constraint_failed, failed, key_of, primary_key, quoted,
+    Cell, EngineError, ErrorKind, Guard, Key, Part, RowEngine,
 };
 use crate::engine::row::bind_params;
 
@@ -243,6 +243,46 @@ impl RowEngine {
             .collect())
     }
 
+    /// The `ON DELETE` side of the rows `REPLACE` removed, whether or not
+    /// their keys were written back, and takes those rows out of what
+    /// [`Self::apply_foreign_key_actions`] compares. Returns the rows
+    /// written.
+    pub(super) fn apply_replaced(
+        &self,
+        guard: &mut Guard,
+        replaced: &[Vec<Cell>],
+    ) -> Result<i64, EngineError> {
+        let mut changed = 0i64;
+        if replaced.is_empty() {
+            return Ok(changed);
+        }
+        let gone_ids: HashSet<Option<Vec<Part>>> = replaced.iter().map(|r| exact(r)).collect();
+        for watched in guard.keys.iter_mut().filter(|w| w.replaceable) {
+            let (Some(rows), Some(engine)) =
+                (&mut watched.parent_rows, self.database(watched.database))
+            else {
+                continue;
+            };
+            let (gone, kept): (Vec<Row>, Vec<Row>) = std::mem::take(rows)
+                .into_iter()
+                .partition(|r| gone_ids.contains(&exact(&r.identity)));
+            *rows = kept;
+            let key = &watched.key;
+            let referenced = gone
+                .iter()
+                .filter_map(|r| r.key.as_ref())
+                .any(|k| watched.before.referenced.contains(k));
+            if referenced && key.on_delete == ForeignKeyAction::Restrict && !self.defer_foreign_keys
+            {
+                return Err(constraint_failed());
+            }
+            if is_action(key.on_delete) {
+                engine.apply_key(key, &gone, &[], &mut changed)?;
+            }
+        }
+        Ok(changed)
+    }
+
     /// Carries out every action the statement `guard` was taken for calls
     /// for, and those the actions themselves call for; the rows they
     /// wrote, which `total_changes()` includes and `changes()` does not.
@@ -343,6 +383,12 @@ impl RowEngine {
             let mut vm = self.writable_vm();
             bind_params(&mut vm, program, Some(&params))?;
             execute(&mut vm, program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;
+            // Rows an action's own conflict clause removes are not followed.
+            if !vm.replaced_rows().is_empty() {
+                return Err(unsupported(
+                    "a foreign key action that replaces rows is not yet supported",
+                ));
+            }
             let total = vm.connection_state(false).total_changes;
             *changed = changed.saturating_add(total.saturating_sub(self.connection.total_changes));
             wrote = true;

@@ -9,7 +9,8 @@
 //! child and parent tables, so a write to either costs O(rows).
 //!
 //! Referential actions (`CASCADE`, `SET NULL`, `SET DEFAULT`) run before
-//! that check ([`actions`]). A key declared `DEFERRABLE INITIALLY
+//! that check ([`actions`]). A row that `REPLACE` removes takes its
+//! `ON DELETE` action even when the same key is written back. A key declared `DEFERRABLE INITIALLY
 //! DEFERRED` that a statement inside a transaction breaks is judged again
 //! at `COMMIT`, against the rows it held before that statement.
 //! `defer_foreign_keys` does the same for every key. Unlike sqlite3,
@@ -89,6 +90,9 @@ pub(super) struct Watched {
     /// The parent's rows before the statement, for a key with an action
     /// the statement can call for.
     parent_rows: Option<Vec<Row>>,
+    /// The parent is the table the statement writes and may delete rows
+    /// of by `REPLACE`.
+    replaceable: bool,
 }
 
 /// A table a statement writes, or an action it leads to would.
@@ -500,7 +504,14 @@ impl RowEngine {
         }
         let has = |opcode| program.instructions.iter().any(|i| i.opcode == opcode);
         let dropping = targets.iter().any(|(_, _, dropped)| *dropped);
+        // Only the statement can say so: a schema with `ON CONFLICT REPLACE`
+        // is not writable here.
         let replaces = says_replace(stmt);
+        let replaced_tables: Vec<(u32, String)> = targets
+            .iter()
+            .filter(|(_, _, dropped)| replaces && !dropped)
+            .map(|(database, name, _)| (*database, name.clone()))
+            .collect();
         // Not the opcodes: a `DELETE` may also insert, into a table of
         // the keys it is about to remove.
         let deletes = dropping || matches!(parse_delete(stmt), ParseOutcome::Accepted(_));
@@ -563,23 +574,25 @@ impl RowEngine {
                     // A `REPLACE` can delete a parent row and write the
                     // same key back, which the after-state cannot show and
                     // sqlite3 still answers with the delete action.
-                    let may_replace = replaces
-                        || tables.iter().any(|t| {
-                            t.name.eq_ignore_ascii_case(&key.parent) && says_replace(&t.sql)
-                        });
-                    if may_replace
-                        && parent.is_some()
+                    let replaceable = replaced_tables.iter().any(|(db, name)| {
+                        *db == database && name.eq_ignore_ascii_case(&key.parent)
+                    });
+                    // Its own rows would be acted on after the new row is
+                    // in, not before.
+                    if replaceable
+                        && key.child.eq_ignore_ascii_case(&key.parent)
+                        && is_action(key.on_delete)
                         && !before.referenced.is_empty()
-                        && (key.on_delete != ForeignKeyAction::NoAction || is_action(key.on_update))
                     {
                         return Err(EngineError::new(
                             ErrorKind::Unsupported,
-                            "REPLACE on a table referenced with an ON DELETE or ON UPDATE clause \
+                            "REPLACE on a table that references itself with an ON DELETE action \
                              is not yet supported while foreign_keys is on",
                         ));
                     }
                     let acts = key.parent_deleted && is_action(key.on_delete)
-                        || key.parent_updated && is_action(key.on_update);
+                        || key.parent_updated && is_action(key.on_update)
+                        || replaceable && key.on_delete == ForeignKeyAction::Restrict;
                     let parent_rows = if acts {
                         Some(engine.action_rows(
                             &key.parent,
@@ -594,6 +607,7 @@ impl RowEngine {
                         key,
                         before,
                         parent_rows,
+                        replaceable,
                     });
                 }
             }
@@ -608,10 +622,13 @@ impl RowEngine {
     /// actions wrote.
     pub(super) fn check_foreign_keys(
         &self,
-        guard: Guard,
+        mut guard: Guard,
         autocommit: bool,
+        replaced: &[Vec<Cell>],
     ) -> Result<(i64, Vec<Watched>), EngineError> {
-        let changed = self.apply_foreign_key_actions(&guard)?;
+        // A replaced row is gone before anything else happens.
+        let changed = self.apply_replaced(&mut guard, replaced)?;
+        let changed = changed.saturating_add(self.apply_foreign_key_actions(&guard)?);
         let mut deferred = Vec::new();
         for watched in guard.keys {
             let (key, before) = (&watched.key, &watched.before);

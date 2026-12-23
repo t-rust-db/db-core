@@ -10864,6 +10864,7 @@ pub const db_core::vm::row::program::JOURNAL_MODE_WAL: i32
 pub const db_core::vm::row::program::OPFLAG_LASTROWID: u16
 pub const db_core::vm::row::program::OPFLAG_NCHANGE: u16
 pub const db_core::vm::row::program::OPFLAG_P2ISREG: u16
+pub const db_core::vm::row::program::OPFLAG_REPLACED: u16
 pub const db_core::vm::row::program::SYNCHRONOUS_FULL: i32
 pub const db_core::vm::row::program::SYNCHRONOUS_NORMAL: i32
 pub const db_core::vm::row::program::SYNCHRONOUS_OFF: i32
@@ -11066,6 +11067,7 @@ pub fn db_core::vm::row::vm::Vm::emit_row(&mut self, alloc::vec::Vec<db_core::va
 pub fn db_core::vm::row::vm::Vm::new() -> Self
 pub fn db_core::vm::row::vm::Vm::open_cursor(&mut self, i32, alloc::boxed::Box<dyn db_core::vm::row::cursor::Cursor>) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
 pub fn db_core::vm::row::vm::Vm::register(&self, i32) -> core::result::Result<&db_core::value::Value, db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::replaced_rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::reserve_registers(&mut self, i32)
 pub fn db_core::vm::row::vm::Vm::rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
@@ -11926,6 +11928,7 @@ pub fn db_core::vm::row::vm::Vm::emit_row(&mut self, alloc::vec::Vec<db_core::va
 pub fn db_core::vm::row::vm::Vm::new() -> Self
 pub fn db_core::vm::row::vm::Vm::open_cursor(&mut self, i32, alloc::boxed::Box<dyn db_core::vm::row::cursor::Cursor>) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
 pub fn db_core::vm::row::vm::Vm::register(&self, i32) -> core::result::Result<&db_core::value::Value, db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::replaced_rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::reserve_registers(&mut self, i32)
 pub fn db_core::vm::row::vm::Vm::rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
@@ -11949,6 +11952,7 @@ pub const db_core::vm::row::MAX_EPHEMERAL_ROWS: usize
 pub const db_core::vm::row::OPFLAG_LASTROWID: u16
 pub const db_core::vm::row::OPFLAG_NCHANGE: u16
 pub const db_core::vm::row::OPFLAG_P2ISREG: u16
+pub const db_core::vm::row::OPFLAG_REPLACED: u16
 pub const db_core::vm::row::SYNCHRONOUS_FULL: i32
 pub const db_core::vm::row::SYNCHRONOUS_NORMAL: i32
 pub const db_core::vm::row::SYNCHRONOUS_OFF: i32

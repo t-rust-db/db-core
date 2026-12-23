@@ -394,6 +394,8 @@ pub struct Vm {
     connection: ConnectionState,
     /// Rows this program's `OPFLAG_NCHANGE` writes changed so far.
     statement_changes: i64,
+    /// The rows this program's `REPLACE` conflicts deleted (#1065).
+    replaced: Vec<Vec<Value>>,
     /// What `'now'` means while this program runs (#651), set by
     /// [`execute`].
     statement_now_ns: i64,
@@ -456,6 +458,7 @@ impl Default for Vm {
             autocommit: true,
             connection: ConnectionState::default(),
             statement_changes: 0,
+            replaced: Vec::new(),
             statement_now_ns: 0,
             transaction_hook: None,
             cursor_factory: None,
@@ -538,6 +541,29 @@ impl Vm {
                 .saturating_add(self.statement_changes),
             last_insert_rowid: self.connection.last_insert_rowid,
         }
+    }
+
+    /// What names each row a `REPLACE` conflict deleted so far (see
+    /// [`OPFLAG_REPLACED`](super::program::OPFLAG_REPLACED)).
+    pub fn replaced_rows(&self) -> &[Vec<Value>] {
+        &self.replaced
+    }
+
+    /// Keeps the row under `cursor` for [`Self::replaced_rows`].
+    fn record_replaced(&mut self, cursor: i32, key_columns: i32) -> Result<(), ExecError> {
+        let current = self.cursor(cursor)?;
+        let row = if key_columns == 0 {
+            current.rowid().map(|id| vec![Value::Integer(id)])
+        } else {
+            let columns = usize::try_from(key_columns).unwrap_or(0);
+            let mut row = Vec::with_capacity(columns);
+            for i in 0..columns {
+                row.extend(current.column(i)?);
+            }
+            Some(row)
+        };
+        self.replaced.extend(row);
+        Ok(())
     }
 
     /// Counts one write toward `changes()` when `p5` says so (#651).

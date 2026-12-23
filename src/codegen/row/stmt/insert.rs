@@ -99,7 +99,8 @@ use crate::parser::ast::{
 use crate::parser::row::error::ParseOutcome;
 use crate::parser::row::parse_create_table;
 use crate::vm::row::{
-    affinity_of, Instruction, Opcode, Program, OPFLAG_LASTROWID, OPFLAG_NCHANGE, P4,
+    affinity_of, Instruction, Opcode, Program, OPFLAG_LASTROWID, OPFLAG_NCHANGE, OPFLAG_REPLACED,
+    P4,
 };
 
 /// Process-wide cache of parsed `CREATE TABLE` DDL, keyed by the exact
@@ -1197,7 +1198,10 @@ fn emit_without_rowid_key_check(
     match action {
         ConflictAction::Ignore => em.goto(row_skip),
         ConflictAction::Replace => {
-            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+            let columns = i32::try_from(key.len()).unwrap_or(0);
+            em.emit(
+                Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, columns).with_p5(OPFLAG_REPLACED),
+            );
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             em.emit(Instruction::with_p4(
@@ -1283,7 +1287,7 @@ fn emit_pk_conflict(
                 Opcode::IdxDelete,
                 None,
             )?;
-            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0).with_p5(OPFLAG_REPLACED));
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             let message = format!(
@@ -1689,7 +1693,7 @@ fn emit_unique_check(
                 Opcode::IdxDelete,
                 None,
             )?;
-            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0).with_p5(OPFLAG_REPLACED));
             em.place(seek_ok);
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
