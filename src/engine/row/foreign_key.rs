@@ -439,7 +439,7 @@ impl RowEngine {
     }
 
     /// The engine holding database `index`.
-    fn database(&self, index: u32) -> Option<&RowEngine> {
+    pub(super) fn database(&self, index: u32) -> Option<&RowEngine> {
         if index == 0 {
             return Some(self);
         }
@@ -451,7 +451,10 @@ impl RowEngine {
     }
 
     /// Every `(database, table name)` `program` writes rows to or drops.
-    fn written_tables(&self, program: &Program) -> Result<Vec<(u32, String, bool)>, EngineError> {
+    pub(super) fn written_tables(
+        &self,
+        program: &Program,
+    ) -> Result<Vec<(u32, String, bool)>, EngineError> {
         let mut written = Vec::new();
         for instruction in &program.instructions {
             if let P4::DropTable { name, .. } = &instruction.p4 {

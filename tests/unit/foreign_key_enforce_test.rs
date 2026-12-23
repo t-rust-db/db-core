@@ -1042,3 +1042,33 @@ fn indexed_children_are_judged_as_scanned_ones() {
         }
     }
 }
+
+#[test]
+fn a_table_with_a_trigger_is_not_written() {
+    let db = TempDb::new();
+    let schema = "CREATE TABLE p(id INTEGER PRIMARY KEY);
+        CREATE TABLE c(x REFERENCES p ON DELETE CASCADE);
+        CREATE TABLE log(m);
+        CREATE TRIGGER tc AFTER DELETE ON c BEGIN INSERT INTO log VALUES (old.x); END;
+        INSERT INTO p VALUES (1); INSERT INTO c VALUES (1);";
+    if cli(&db.0, schema).is_none() {
+        return;
+    }
+    let mut engine = RowEngine::open(&db.0).expect("open");
+    for sql in [
+        "INSERT INTO c VALUES (1)",
+        "UPDATE c SET x = 1",
+        "DELETE FROM c",
+        "DROP TABLE c",
+    ] {
+        unsupported(&mut engine, sql);
+    }
+    engine.run_query("SELECT * FROM c").unwrap();
+    engine.run_query("PRAGMA foreign_keys = ON").unwrap();
+    // The cascade would write the triggered table.
+    unsupported(&mut engine, "DELETE FROM p");
+    assert_eq!(
+        cli(&db.0, "SELECT * FROM p; SELECT * FROM c").unwrap().1,
+        "1\n1\n"
+    );
+}

@@ -44,6 +44,7 @@ use super::{
 pub mod adapter;
 mod foreign_key;
 pub mod stats;
+mod triggers;
 
 use adapter::{BtreeSchemaStorage, PagerTransaction, StorageFactory};
 
@@ -650,6 +651,7 @@ impl RowEngine {
         {
             self.check_deferred_keys()?;
         }
+        self.refuse_triggered(program)?;
         let guard = self.foreign_key_guard(stmt, program)?;
         // The statement's own undo point, for a key it turns out to break.
         let snapshots: Vec<_> = if guard.is_some() {

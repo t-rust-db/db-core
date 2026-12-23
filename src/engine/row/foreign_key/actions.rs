@@ -411,6 +411,7 @@ impl RowEngine {
                 _ => Vec::new(),
             };
             params.extend(row.identity.into_iter().map(param));
+            self.refuse_triggered(program)?;
             let mut vm = self.writable_vm();
             bind_params(&mut vm, program, Some(&params))?;
             execute(&mut vm, program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;

@@ -7,8 +7,6 @@
 use crate::codegen::row::compile_statement;
 use crate::parser::row::tokenizer::{Keyword, TokenKind, Tokenizer};
 use crate::schema::TableSchema;
-use crate::storage::row::btree::TableCursor;
-use crate::storage::row::record::decode_record;
 use crate::value::Value;
 use crate::vm::row::{affinity_of, execute, Opcode, Program};
 
@@ -90,28 +88,13 @@ impl RowEngine {
     /// Whether `table` has a `CREATE INDEX ... WHERE`: the planner does not
     /// read the predicate yet (#958), so such an index would hide rows.
     fn has_partial_index(&self, table: &TableSchema) -> Result<bool, EngineError> {
-        let unreadable = |e: String| EngineError::new(ErrorKind::Execute, e);
-        let pager = self.pager.borrow();
-        let mut cursor = TableCursor::new(&*pager, &self.header, 1);
-        let mut row = cursor.first_row().map_err(|e| unreadable(e.to_string()))?;
-        while let Some(entry) = row {
-            let values = decode_record(&entry.payload, self.header.text_encoding)
-                .map_err(|e| unreadable(e.to_string()))?;
-            if let [Value::Text(kind), _, Value::Text(name), _, Value::Text(sql)] =
-                values.as_slice()
-            {
-                let partial = || {
-                    Tokenizer::tokenize(sql)
-                        .iter()
-                        .any(|t| matches!(t.kind, TokenKind::Keyword(Keyword::WHERE)))
-                };
-                if &**kind == "index" && name.eq_ignore_ascii_case(&table.name) && partial() {
-                    return Ok(true);
-                }
-            }
-            row = cursor.next_row().map_err(|e| unreadable(e.to_string()))?;
-        }
-        Ok(false)
+        Ok(self.schema_entries()?.iter().any(|entry| {
+            entry.kind == "index"
+                && entry.table.eq_ignore_ascii_case(&table.name)
+                && Tokenizer::tokenize(&entry.sql)
+                    .iter()
+                    .any(|t| matches!(t.kind, TokenKind::Keyword(Keyword::WHERE)))
+        }))
     }
 
     /// The child rows of `key` that hold one of `keys`.
