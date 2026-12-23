@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.242.1] - 2026-12-23
+
+### Fixed
+
+- Grammar file: the column dialect's `EXTRACT` rule no longer refers to a row-only rule, so the `fuzz/gen` reference test passes again (#1070)
+
 ## [0.242.0] - 2026-12-23
 
 ### Added
