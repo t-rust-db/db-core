@@ -21252,7 +21252,7 @@
   {
     "id": "engine_row_foreign_key_declared_d49bb5ad",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 147,
+    "line": 155,
     "decision": "match constraint {\n                ColumnConstraint::References(clause) => keys.push(Declared {\n                    columns: vec![column.name.clone()],\n                    clause: clause.clone(),\n                }),\n                ColumnConstraint::Deferrable(deferrability) => {\n                    if let Some(key) = keys.last_mut() {\n                        key.clause.deferrable = Some(*deferrability);\n                    }\n                }\n                _ => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21262,7 +21262,7 @@
   {
     "id": "engine_row_foreign_key_declared_f6f592a5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 153,
+    "line": 161,
     "decision": "let Some(key) = keys.last_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21272,7 +21272,7 @@
   {
     "id": "engine_row_foreign_key_declared_9147aa61",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 162,
+    "line": 170,
     "decision": "let TableConstraint::ForeignKey { columns, clause } = constraint",
     "conditions": 1,
     "vectors_required": 2,
@@ -21282,7 +21282,7 @@
   {
     "id": "engine_row_foreign_key_upserted_columns_2026a4ed",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 201,
+    "line": 209,
     "decision": "match clause.action {\n            UpsertAction::DoUpdate { assignments, .. } => Some(assignments),\n            UpsertAction::DoNothing => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21292,7 +21292,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_8384e94b",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 267,
+    "line": 275,
     "decision": "let Some(alias) = table.rowid_alias.and_then(|i| table.columns.get(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21302,7 +21302,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_95a05465",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 278,
+    "line": 286,
     "decision": "is_key",
     "conditions": 1,
     "vectors_required": 2,
@@ -21312,7 +21312,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_1140e2d6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 284,
+    "line": 292,
     "decision": "let TableConstraint::PrimaryKey(terms) = constraint",
     "conditions": 1,
     "vectors_required": 2,
@@ -21322,7 +21322,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_5968d03f",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 299,
+    "line": 307,
     "decision": "let Some(index) = autoindexes(&only_primary).into_iter().next()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21332,7 +21332,7 @@
   {
     "id": "engine_row_foreign_key_primary_key_801def62",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 300,
+    "line": 308,
     "decision": "index.columns.len() == count",
     "conditions": 1,
     "vectors_required": 2,
@@ -21342,7 +21342,7 @@
   {
     "id": "engine_row_foreign_key_is_parent_key_2304e27d",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 319,
+    "line": 327,
     "decision": "same_set(&primary_key(table))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21352,7 +21352,7 @@
   {
     "id": "engine_row_foreign_key_resolve_1965c9d3",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 349,
+    "line": 357,
     "decision": "dropping",
     "conditions": 1,
     "vectors_required": 2,
@@ -21362,7 +21362,7 @@
   {
     "id": "engine_row_foreign_key_resolve_20947b99",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 357,
+    "line": 365,
     "decision": "clause.columns.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21372,7 +21372,7 @@
   {
     "id": "engine_row_foreign_key_resolve_f3447605",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 371,
+    "line": 379,
     "decision": "parent_columns.len() != declared.columns.len()\n        || comparisons.len() != parent_columns.len()\n        || !is_parent_key(parent, &parent_columns)",
     "conditions": 3,
     "vectors_required": 4,
@@ -21382,7 +21382,7 @@
   {
     "id": "engine_row_foreign_key_resolve_1965c9d3_2",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 375,
+    "line": 383,
     "decision": "dropping",
     "conditions": 1,
     "vectors_required": 2,
@@ -21392,7 +21392,7 @@
   {
     "id": "engine_row_foreign_key_key_of_24ac9cae",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 405,
+    "line": 413,
     "decision": "match cell {\n                Cell::Null => return None,\n                Cell::Int(i) => Value::Integer(i),\n                Cell::Real(r) => Value::Real(r),\n                Cell::Text(s) => Value::Text(s.into()),\n                Cell::Blob(b) => Value::Blob(b.into()),\n                other => return Some(Part::Text(format!(\"{other:?}\"))),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21402,7 +21402,7 @@
   {
     "id": "engine_row_foreign_key_key_of_78f68974",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 414,
+    "line": 422,
     "decision": "match value {\n                Value::Null => return None,\n                Value::Integer(i) => Part::Int(i),\n                Value::Real(r) => real_part(r),\n                Value::Text(s) => Part::Text(match collation {\n                    Collation::Binary => s.to_string(),\n                    Collation::NoCase => s.to_ascii_lowercase(),\n                    Collation::RTrim => s.trim_end_matches(' ').to_string(),\n                }),\n                Value::Blob(b) => Part::Blob(b.to_vec()),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21412,7 +21412,7 @@
   {
     "id": "engine_row_foreign_key_key_of_7ca14e73",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 418,
+    "line": 426,
     "decision": "match collation {\n                    Collation::Binary => s.to_string(),\n                    Collation::NoCase => s.to_ascii_lowercase(),\n                    Collation::RTrim => s.trim_end_matches(' ').to_string(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21422,7 +21422,7 @@
   {
     "id": "engine_row_foreign_key_real_part_cc42563d",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 433,
+    "line": 441,
     "decision": "match value {\n        Value::Integer(i) => Part::Int(i),\n        _ => Part::Real(r.to_bits()),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21430,9 +21430,29 @@
     "wildcard_risk": true
   },
   {
+    "id": "engine_row_foreign_key_fresh_row_086ef622",
+    "file": "src/engine/row/foreign_key.rs",
+    "line": 484,
+    "decision": "replaced.is_empty()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "engine_row_foreign_key_fresh_row_25d90169",
+    "file": "src/engine/row/foreign_key.rs",
+    "line": 509,
+    "decision": "table.without_rowid",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_foreign_key_written_keys_0801089e",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 489,
+    "line": 550,
     "decision": "child.rowid_alias == Some(i) && layout.is_none()",
     "conditions": 2,
     "vectors_required": 3,
@@ -21442,7 +21462,7 @@
   {
     "id": "engine_row_foreign_key_written_keys_d9acf231",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 492,
+    "line": 553,
     "decision": "match &layout {\n                        Some(layout) => *layout.get(i)?,\n                        None => i,\n                    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21452,7 +21472,7 @@
   {
     "id": "engine_row_foreign_key_parent_keys_cd1e7e53",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 508,
+    "line": 569,
     "decision": "!tables\n            .iter()\n            .any(|t| t.name.eq_ignore_ascii_case(&key.parent))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21462,7 +21482,7 @@
   {
     "id": "engine_row_foreign_key_key_state_e9c67f6f",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 524,
+    "line": 585,
     "decision": "!exists(&key.child)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21472,7 +21492,7 @@
   {
     "id": "engine_row_foreign_key_key_state_7d1cd906",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 529,
+    "line": 590,
     "decision": "state.parents.contains(&child)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21482,7 +21502,7 @@
   {
     "id": "engine_row_foreign_key_database_c3207a33",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 541,
+    "line": 602,
     "decision": "index == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -21492,7 +21512,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_f5fb7f17",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 558,
+    "line": 619,
     "decision": "let P4::DropTable { name, .. } = &instruction.p4",
     "conditions": 1,
     "vectors_required": 2,
@@ -21502,7 +21522,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_ee701e31",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 561,
+    "line": 622,
     "decision": "instruction.opcode != Opcode::OpenWrite || instruction.p5 & OPFLAG_P2ISREG != 0",
     "conditions": 2,
     "vectors_required": 3,
@@ -21512,7 +21532,7 @@
   {
     "id": "engine_row_foreign_key_written_tables_ac0d0c89",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 569,
+    "line": 630,
     "decision": "let Some(table) = engine.catalog()?.0.iter().find(|t| t.root_page == root)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21522,7 +21542,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_51aa5751",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 581,
+    "line": 642,
     "decision": "let Some(parent) = written.get(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21532,7 +21552,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_cd8974a4",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 590,
+    "line": 651,
     "decision": "!declared.clause.table.eq_ignore_ascii_case(&name)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21542,7 +21562,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_3b3e3d39",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 598,
+    "line": 659,
     "decision": "deletes || updates",
     "conditions": 2,
     "vectors_required": 3,
@@ -21552,7 +21572,7 @@
   {
     "id": "engine_row_foreign_key_add_action_targets_61db9430",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 604,
+    "line": 665,
     "decision": "!changed",
     "conditions": 1,
     "vectors_required": 2,
@@ -21562,7 +21582,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_1e9e14df",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 616,
+    "line": 677,
     "decision": "!self.foreign_keys",
     "conditions": 1,
     "vectors_required": 2,
@@ -21572,7 +21592,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_32b61347",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 621,
+    "line": 682,
     "decision": "targets.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21582,7 +21602,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_53f63704",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 677,
+    "line": 738,
     "decision": "match cached_create_table(child) {\n                    Ok(create) => declared(&create),\n                    // A key this cannot read is a key it cannot enforce.\n                    Err(_) if child.sql.to_ascii_uppercase().contains(\"REFERENCES\") => {\n                        return Err(EngineError::new(\n                            ErrorKind::Unsupported,\n                            format!(\"cannot read the foreign keys of \\\"{}\\\"\", child.name),\n                        ));\n                    }\n                    Err(_) => Vec::new(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21592,7 +21612,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_2de8c378",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 680,
+    "line": 741,
     "decision": "child.sql.to_ascii_uppercase().contains(\"REFERENCES\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -21602,7 +21622,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_da945097",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 704,
+    "line": 765,
     "decision": "parent.is_none() && entry(&child.name).is_none_or(|c| c.dropped)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21612,7 +21632,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_a8a2fb88",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 712,
+    "line": 773,
     "decision": "parent.is_none() && written_directly && only_stmt && untouched",
     "conditions": 4,
     "vectors_required": 5,
@@ -21622,7 +21642,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_3d169aea",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 738,
+    "line": 799,
     "decision": "parent_side_only",
     "conditions": 1,
     "vectors_required": 2,
@@ -21632,7 +21652,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_02414720",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 743,
+    "line": 804,
     "decision": "lookup.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21640,19 +21660,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_foreign_key_foreign_key_guard_88b94069",
-    "file": "src/engine/row/foreign_key.rs",
-    "line": 753,
-    "decision": "replaceable\n                        && key.child.eq_ignore_ascii_case(&key.parent)\n                        && is_action(key.on_delete)\n                        && !before.referenced.is_empty()",
-    "conditions": 4,
-    "vectors_required": 5,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
     "id": "engine_row_foreign_key_foreign_key_guard_f3ee994b",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 767,
+    "line": 815,
     "decision": "acts",
     "conditions": 1,
     "vectors_required": 2,
@@ -21662,7 +21672,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_guard_eba55e98",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 784,
+    "line": 832,
     "decision": "match assigned.as_deref() {\n                                Some(a) => assigns(child, a, &declared.columns),\n                                None => replaces || assigns(child, &upserted, &declared.columns),\n                            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21672,7 +21682,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_72e7693c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 813,
+    "line": 863,
     "decision": "let Some(engine) = self.database(watched.database)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21682,7 +21692,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_49f35b4c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 815,
+    "line": 865,
     "decision": "watched.rewrites",
     "conditions": 1,
     "vectors_required": 2,
@@ -21692,7 +21702,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_a100f001",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 817,
+    "line": 867,
     "decision": "let Some(count) = watched.before.orphans.get_mut(&key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21702,7 +21712,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_a5a28d9a",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 827,
+    "line": 877,
     "decision": "let Some(lookup) = &watched.lookup",
     "conditions": 1,
     "vectors_required": 2,
@@ -21712,7 +21722,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_b0b39c28",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 830,
+    "line": 880,
     "decision": "!engine.child_rows(key, lookup, &removed)?.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21722,7 +21732,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_45791839",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 841,
+    "line": 891,
     "decision": "removed && restricted",
     "conditions": 2,
     "vectors_required": 3,
@@ -21732,7 +21742,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_297225bf",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 844,
+    "line": 894,
     "decision": "orphaned(before, &after)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21742,7 +21752,7 @@
   {
     "id": "engine_row_foreign_key_check_foreign_keys_b9843a1c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 845,
+    "line": 895,
     "decision": "autocommit || !(key.deferred || self.defer_foreign_keys)",
     "conditions": 2,
     "vectors_required": 3,
@@ -21752,7 +21762,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 858,
+    "line": 908,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21762,7 +21772,7 @@
   {
     "id": "engine_row_foreign_key_defer_keys_b233fcd5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 869,
+    "line": 919,
     "decision": "!known",
     "conditions": 1,
     "vectors_required": 2,
@@ -21772,7 +21782,7 @@
   {
     "id": "engine_row_foreign_key_check_deferred_keys_a67aa2d8",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 881,
+    "line": 931,
     "decision": "orphaned(&watched.before, &engine.key_state(&watched.key)?)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21782,7 +21792,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_ffb4e100",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 895,
+    "line": 945,
     "decision": "!matches!(\n            tokens.first().map(|t| &t.kind),\n            Some(TokenKind::Keyword(Keyword::PRAGMA))\n        )",
     "conditions": 1,
     "vectors_required": 2,
@@ -21792,7 +21802,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_84f058b5",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 904,
+    "line": 954,
     "decision": "match *pragma {\n            Pragma::ForeignKeys { value, .. } => {\n                let rows = match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                };\n                let columns = if rows.is_empty() {\n                    Vec::new()\n                } else {\n                    vec![\"foreign_keys\".to_string()]\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::DeferForeignKeys { value, .. } => {\n                let (columns, rows) = match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                };\n                Some(Ok(result(columns, rows)))\n            }\n            Pragma::ForeignKeyList { table, .. } => Some(self.foreign_key_list(&table)),\n            Pragma::ForeignKeyCheck { table, .. } => Some(self.foreign_key_check(table.as_deref())),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21802,7 +21812,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_c6d21102",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 906,
+    "line": 956,
     "decision": "match value {\n                    None => vec![vec![Cell::Int(i64::from(self.foreign_keys))]],\n                    Some(on) => {\n                        // sqlite3 ignores the setting inside a transaction.\n                        if self.autocommit {\n                            self.foreign_keys = on;\n                        }\n                        Vec::new()\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21812,7 +21822,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_b0c165f6",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 910,
+    "line": 960,
     "decision": "self.autocommit",
     "conditions": 1,
     "vectors_required": 2,
@@ -21822,7 +21832,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_110662f7",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 916,
+    "line": 966,
     "decision": "rows.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21832,7 +21842,7 @@
   {
     "id": "engine_row_foreign_key_run_foreign_key_pragma_3e601f55",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 924,
+    "line": 974,
     "decision": "match value {\n                    None => (\n                        vec![\"defer_foreign_keys\".to_string()],\n                        vec![vec![Cell::Int(i64::from(self.defer_foreign_keys))]],\n                    ),\n                    Some(on) => {\n                        self.defer_foreign_keys = on;\n                        (Vec::new(), Vec::new())\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21842,7 +21852,7 @@
   {
     "id": "engine_row_foreign_key_foreign_key_list_72dae03c",
     "file": "src/engine/row/foreign_key.rs",
-    "line": 953,
+    "line": 1003,
     "decision": "match a.unwrap_or(ForeignKeyAction::NoAction) {\n                    ForeignKeyAction::NoAction => \"NO ACTION\",\n                    ForeignKeyAction::Restrict => \"RESTRICT\",\n                    ForeignKeyAction::SetNull => \"SET NULL\",\n                    ForeignKeyAction::SetDefault => \"SET DEFAULT\",\n                    ForeignKeyAction::Cascade => \"CASCADE\",\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21862,7 +21872,7 @@
   {
     "id": "engine_row_foreign_key_actions_param_a58944c2",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 112,
+    "line": 119,
     "decision": "match cell {\n        Cell::Int(i) => Value::Integer(i),\n        Cell::Real(r) => Value::Real(r),\n        Cell::Text(s) => Value::Text(s.into()),\n        Cell::Blob(b) => Value::Blob(b.into()),\n        _ => Value::Null,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21872,7 +21882,7 @@
   {
     "id": "engine_row_foreign_key_actions_identity_columns_25d90169",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 123,
+    "line": 130,
     "decision": "table.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -21882,7 +21892,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_9130563c",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 153,
+    "line": 160,
     "decision": "cascade && updated",
     "conditions": 2,
     "vectors_required": 3,
@@ -21892,7 +21902,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_303a6a2e",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 170,
+    "line": 177,
     "decision": "cascade && !updated",
     "conditions": 2,
     "vectors_required": 3,
@@ -21902,7 +21912,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_8cc1b40b",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 178,
+    "line": 185,
     "decision": "cascade",
     "conditions": 1,
     "vectors_required": 2,
@@ -21912,7 +21922,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_32cea60f",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 190,
+    "line": 197,
     "decision": "action != ForeignKeyAction::SetDefault",
     "conditions": 1,
     "vectors_required": 2,
@@ -21922,7 +21932,7 @@
   {
     "id": "engine_row_foreign_key_actions_action_program_0d6fada4",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 199,
+    "line": 206,
     "decision": "let Some(default) = default_of(child, column)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21932,7 +21942,7 @@
   {
     "id": "engine_row_foreign_key_actions_default_of_a21ddefb",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 214,
+    "line": 221,
     "decision": "match c {\n        ColumnConstraint::Default(DefaultValue::Literal(e) | DefaultValue::Paren(e)) => {\n            Some(e.clone())\n        }\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21942,7 +21952,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_replaced_086ef622",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 258,
+    "line": 266,
     "decision": "replaced.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21952,7 +21962,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_replaced_2d5565aa",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 277,
+    "line": 285,
     "decision": "referenced && key.on_delete == ForeignKeyAction::Restrict && !self.defer_foreign_keys",
     "conditions": 3,
     "vectors_required": 4,
@@ -21962,7 +21972,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_replaced_6a416538",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 281,
+    "line": 289,
     "decision": "is_action(key.on_delete)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21972,7 +21982,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_foreign_key_actions_d7ff8291",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 320,
+    "line": 332,
     "decision": "!acted",
     "conditions": 1,
     "vectors_required": 2,
@@ -21982,7 +21992,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_636c0a6f",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 349,
+    "line": 362,
     "decision": "key.parent_updated",
     "conditions": 1,
     "vectors_required": 2,
@@ -21992,7 +22002,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_bf72aeb2",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 356,
+    "line": 369,
     "decision": "match after {\n                    Some(after) => after.key.as_ref() == Some(old),\n                    None => held.contains(old),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -22002,7 +22012,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_7d0e1bd7",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 364,
+    "line": 377,
     "decision": "gone.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -22012,7 +22022,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_030dcfd3",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 378,
+    "line": 391,
     "decision": "match self.child_lookup(key)? {\n            Some(lookup) => {\n                let wanted: Vec<&Vec<Part>> = gone.keys().copied().collect();\n                self.child_rows(key, &lookup, &wanted)?\n            }\n            None => self.action_rows(&key.child, &key.child_columns, &key.comparisons)?,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -22020,9 +22030,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "engine_row_foreign_key_actions_apply_key_710abaf2",
+    "file": "src/engine/row/foreign_key/actions.rs",
+    "line": 399,
+    "decision": "spared.is_some() && spared == exact(&row.identity)",
+    "conditions": 2,
+    "vectors_required": 3,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_foreign_key_actions_apply_key_51f53c24",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 389,
+    "line": 405,
     "decision": "match after {\n                Some(after) => (key.on_update, Some(after.cells.clone())),\n                None if key.parent_deleted => (key.on_delete, None),\n                None => continue,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -22032,7 +22052,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_3ac4ee82",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 391,
+    "line": 407,
     "decision": "key.parent_deleted",
     "conditions": 1,
     "vectors_required": 2,
@@ -22042,7 +22062,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_dcdda620",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 394,
+    "line": 410,
     "decision": "!is_action(action)",
     "conditions": 1,
     "vectors_required": 2,
@@ -22052,7 +22072,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_141158f8",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 401,
+    "line": 417,
     "decision": "match slot {\n                Some(program) => program,\n                None => slot.insert(action_program(\n                    child, key, action, updated, &identity, &catalog,\n                )?),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -22062,7 +22082,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_e2b05fb0",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 407,
+    "line": 423,
     "decision": "match new {\n                Some(cells) if action == ForeignKeyAction::Cascade => {\n                    cells.into_iter().map(param).collect()\n                }\n                _ => Vec::new(),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -22072,7 +22092,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_e4e6b474",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 408,
+    "line": 424,
     "decision": "action == ForeignKeyAction::Cascade",
     "conditions": 1,
     "vectors_required": 2,
@@ -22082,7 +22102,7 @@
   {
     "id": "engine_row_foreign_key_actions_apply_key_35572aad",
     "file": "src/engine/row/foreign_key/actions.rs",
-    "line": 419,
+    "line": 435,
     "decision": "!vm.replaced_rows().is_empty()",
     "conditions": 1,
     "vectors_required": 2,

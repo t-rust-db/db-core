@@ -468,16 +468,46 @@ fn unsupported(engine: &mut RowEngine, sql: &str) {
 }
 
 #[test]
-fn a_self_referential_replace_is_refused() {
+fn a_self_referential_replace_acts_on_the_rows_from_before() {
+    for action in ["CASCADE", "SET NULL", "SET DEFAULT", "RESTRICT"] {
+        for keys in ["id INTEGER PRIMARY KEY, up", "id INTEGER, up"] {
+            let without = if keys.contains("PRIMARY") {
+                ""
+            } else {
+                ", PRIMARY KEY(id)) WITHOUT ROWID; --"
+            };
+            let setup = format!(
+                "CREATE TABLE s({keys} DEFAULT 4 REFERENCES s ON DELETE {action}, v{without});
+                 INSERT INTO s VALUES (1,NULL,1),(2,1,2),(3,2,3),(4,NULL,4);"
+            );
+            for sql in [
+                "INSERT OR REPLACE INTO s VALUES (1,NULL,9)",
+                "INSERT OR REPLACE INTO s VALUES (1,1,9)",
+                "INSERT OR REPLACE INTO s VALUES (1,2,9)",
+                "INSERT OR REPLACE INTO s VALUES (2,1,9)",
+                "INSERT OR REPLACE INTO s VALUES (7,7,1)",
+                "INSERT OR REPLACE INTO s VALUES (7,7,1),(8,7,1)",
+            ] {
+                differential(&setup, &["s"], &[sql]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_self_referential_replace_of_several_rows_is_refused() {
     let (_db, mut engine) = created("PRAGMA foreign_keys = ON");
-    // Its own rows would have to be acted on before the new row is in.
+    // What the second removal reaches depends on where the first row is.
     engine
         .run_query(
             "CREATE TABLE s(id INTEGER PRIMARY KEY, up REFERENCES s ON DELETE CASCADE);
              INSERT INTO s VALUES (1,NULL),(2,1)",
         )
         .unwrap();
-    unsupported(&mut engine, "INSERT OR REPLACE INTO s VALUES (1,NULL)");
+    unsupported(
+        &mut engine,
+        "INSERT OR REPLACE INTO s VALUES (5,1),(1,NULL)",
+    );
 }
 
 #[test]

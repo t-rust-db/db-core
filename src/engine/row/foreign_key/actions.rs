@@ -20,7 +20,7 @@ use crate::vm::row::{execute, Affinity, Program, RowMove};
 
 use super::{
     cached_create_table, column_index, constraint_failed, failed, key_of, primary_key, quoted,
-    Cell, EngineError, ErrorKind, Guard, Key, Part, RowEngine,
+    Cell, EngineError, ErrorKind, Fresh, Guard, Key, Part, RowEngine,
 };
 use crate::engine::row::bind_params;
 
@@ -99,6 +99,13 @@ pub(super) fn is_action(action: ForeignKeyAction) -> bool {
 }
 
 /// The exact value of `cells`, to tell rows apart.
+/// The identity of `fresh`, when it is a child row of `key`.
+fn spared(fresh: Option<&Fresh>, database: u32, key: &Key) -> Option<Vec<Part>> {
+    fresh
+        .filter(|f| f.database == database && f.table.eq_ignore_ascii_case(&key.child))
+        .and_then(|f| exact(&f.identity))
+}
+
 fn exact(cells: &[Cell]) -> Option<Vec<Part>> {
     let exact = vec![(Affinity::Blob, Collation::Binary); cells.len()];
     key_of(cells.to_vec(), &exact)
@@ -253,6 +260,7 @@ impl RowEngine {
         &self,
         guard: &mut Guard,
         replaced: &[Vec<Cell>],
+        fresh: Option<&Fresh>,
     ) -> Result<i64, EngineError> {
         let mut changed = 0i64;
         if replaced.is_empty() {
@@ -279,7 +287,8 @@ impl RowEngine {
                 return Err(constraint_failed());
             }
             if is_action(key.on_delete) {
-                engine.apply_key(key, &gone, &[], &Trail::default(), &mut changed)?;
+                let spared = spared(fresh, watched.database, key);
+                engine.apply_key(key, &gone, &[], &Trail::default(), spared, &mut changed)?;
             }
         }
         Ok(changed)
@@ -292,6 +301,7 @@ impl RowEngine {
         &self,
         guard: &Guard,
         mut moves: Vec<RowMove>,
+        fresh: Option<&Fresh>,
     ) -> Result<i64, EngineError> {
         let mut changed = 0i64;
         // The parent rows each key's actions have caught up with, and how
@@ -312,7 +322,9 @@ impl RowEngine {
                     .map_or((rows, 0), |(rows, since)| (rows, *since));
                 let trail = Trail::new(&key.parent, moves.get(since..).unwrap_or_default());
                 let reflected = moves.len();
-                let (wrote, moved) = engine.apply_key(key, before, &now, &trail, &mut changed)?;
+                let spared = spared(fresh, watched.database, key);
+                let (wrote, moved) =
+                    engine.apply_key(key, before, &now, &trail, spared, &mut changed)?;
                 acted |= wrote;
                 moves.extend(moved);
                 seen.insert(i, (now, reflected));
@@ -333,6 +345,7 @@ impl RowEngine {
         before: &[Row],
         now: &[Row],
         trail: &Trail,
+        spared: Option<Vec<Part>>,
         changed: &mut i64,
     ) -> Result<(bool, Vec<RowMove>), EngineError> {
         let held: HashSet<&Vec<Part>> = now.iter().filter_map(|r| r.key.as_ref()).collect();
@@ -383,6 +396,9 @@ impl RowEngine {
             None => self.action_rows(&key.child, &key.child_columns, &key.comparisons)?,
         };
         for row in rows {
+            if spared.is_some() && spared == exact(&row.identity) {
+                continue;
+            }
             let Some(&after) = row.key.as_ref().and_then(|k| gone.get(k)) else {
                 continue;
             };
