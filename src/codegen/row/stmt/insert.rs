@@ -1198,10 +1198,7 @@ fn emit_without_rowid_key_check(
     match action {
         ConflictAction::Ignore => em.goto(row_skip),
         ConflictAction::Replace => {
-            let columns = i32::try_from(key.len()).unwrap_or(0);
-            em.emit(
-                Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, columns).with_p5(OPFLAG_REPLACED),
-            );
+            super::without_rowid::emit_replaced_delete(em, reg, schema, TABLE_CURSOR, key)?;
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             em.emit(Instruction::with_p4(

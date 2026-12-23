@@ -206,8 +206,7 @@ pub(crate) fn emit_row_rewrite(
     match action {
         ConflictAction::Ignore => em.goto(row_skip),
         ConflictAction::Replace => {
-            let columns = i32::try_from(key.len()).unwrap_or(0);
-            em.emit(Instruction::new(Opcode::Delete, cursor, 0, columns).with_p5(OPFLAG_REPLACED));
+            emit_replaced_delete(em, reg, schema, cursor, key)?;
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             em.emit(Instruction::with_p4(
@@ -226,6 +225,26 @@ pub(crate) fn emit_row_rewrite(
         Instruction::new(Opcode::Insert, cursor, dummy_rowid, record_reg).with_p5(OPFLAG_NCHANGE),
     );
     em.place(done);
+    Ok(())
+}
+
+/// The `Delete` of the row under `cursor` that a `REPLACE` conflict removes
+/// from a `WITHOUT ROWID` table with primary key `key`, the key loaded
+/// first so the VM can record it.
+pub(crate) fn emit_replaced_delete(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    schema: &TableSchema,
+    cursor: i32,
+    key: &[usize],
+) -> Result<(), CodegenError> {
+    let regs: Vec<i32> = key.iter().map(|_| reg.alloc()).collect();
+    for (&column, &dest) in key.iter().zip(&regs) {
+        emit_column_read(em, schema, cursor, column, dest)?;
+    }
+    let first = regs.first().copied().unwrap_or(0);
+    let count = i32::try_from(key.len()).unwrap_or(0);
+    em.emit(Instruction::new(Opcode::Delete, cursor, first, count).with_p5(OPFLAG_REPLACED));
     Ok(())
 }
 

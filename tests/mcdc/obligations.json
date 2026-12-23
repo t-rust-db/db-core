@@ -14020,10 +14020,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_stmt_insert_emit_without_rowid_key_check_843b189e",
+    "id": "codegen_row_stmt_insert_emit_without_rowid_key_check_bbee7aed",
     "file": "src/codegen/row/stmt/insert.rs",
     "line": 1198,
-    "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            let columns = i32::try_from(key.len()).unwrap_or(0);\n            em.emit(\n                Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, columns).with_p5(OPFLAG_REPLACED),\n            );\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_PRIMARYKEY,\n                0,\n                0,\n                P4::Str(key_violation_message(schema, key)),\n            ));\n        }\n    }",
+    "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            super::without_rowid::emit_replaced_delete(em, reg, schema, TABLE_CURSOR, key)?;\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_PRIMARYKEY,\n                0,\n                0,\n                P4::Str(key_violation_message(schema, key)),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -14032,7 +14032,7 @@
   {
     "id": "codegen_row_stmt_insert_table_check_constraints_8264f723",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1228,
+    "line": 1225,
     "decision": "match c {\n            TableConstraint::Check { expr, name, body } => {\n                Some((expr.clone(), check_label(schema, name.as_deref(), *body)))\n            }\n            TableConstraint::PrimaryKey(_)\n            | TableConstraint::Unique(_)\n            | TableConstraint::ForeignKey { .. } => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14042,7 +14042,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_constraint_violation_f9999294",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1246,
+    "line": 1243,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Abort\n        | ConflictAction::Fail\n        | ConflictAction::Rollback\n        | ConflictAction::Replace => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                code,\n                0,\n                0,\n                P4::Str(message),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14052,7 +14052,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_pk_conflict_2d600812",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1272,
+    "line": 1269,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            // `SeekRowid` above landed the cursor on the row this\n            // INSERT is about to displace — its secondary-index\n            // entries must be removed before it's deleted, exactly\n            // like `delete.rs`'s ordinary `DELETE` path, or they go\n            // stale (`#196` follow-up: this conflict path predates\n            // index maintenance and wasn't updated when it landed).\n            emit_index_key_ops(\n                em,\n                reg,\n                schema,\n                TABLE_CURSOR,\n                FIRST_INDEX_CURSOR,\n                Opcode::IdxDelete,\n                None,\n            )?;\n            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0).with_p5(OPFLAG_REPLACED));\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            let message = format!(\n                \"UNIQUE constraint failed: {}.{} (PRIMARY KEY)\",\n                schema.name,\n                schema.columns.get(idx).map_or(\"?\", String::as_str)\n            );\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_PRIMARYKEY,\n                0,\n                0,\n                P4::Str(message),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14062,7 +14062,7 @@
   {
     "id": "codegen_row_stmt_insert_add_index_72a4a620",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1343,
+    "line": 1340,
     "decision": "self.index(name).is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14072,7 +14072,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_1e7dbdc0",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1366,
+    "line": 1363,
     "decision": "match clause.action {\n            UpsertAction::DoNothing => Handler::Skip,\n            UpsertAction::DoUpdate { .. } => Handler::Update(position),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14082,7 +14082,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_fa68ffac",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1380,
+    "line": 1377,
     "decision": "let ExprKind::Paren(inner) | ExprKind::Collate { expr: inner, .. } = &expr.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -14092,7 +14092,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_518f73e6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1397,
+    "line": 1394,
     "decision": "let (false, false) = (is_column, is_rowid_keyword)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14102,7 +14102,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_eefe4dbe",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1402,
+    "line": 1399,
     "decision": "match (names.as_slice(), schema.rowid_alias) {\n            ([(only, is_rowid_keyword)], alias) => {\n                let named_alias = alias\n                    .and_then(|idx| schema.columns.get(idx))\n                    .is_some_and(|col| col.eq_ignore_ascii_case(only));\n                named_alias || *is_rowid_keyword\n            }\n            _ => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14112,7 +14112,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_37c0f699",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1422,
+    "line": 1419,
     "decision": "target.where_clause.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14122,7 +14122,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_23b23bf6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1425,
+    "line": 1422,
     "decision": "is_rowid_target",
     "conditions": 1,
     "vectors_required": 2,
@@ -14132,7 +14132,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_54dcd778",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1427,
+    "line": 1424,
     "decision": "let Some(index) = matching_index",
     "conditions": 1,
     "vectors_required": 2,
@@ -14142,7 +14142,7 @@
   {
     "id": "codegen_row_stmt_insert_upsert_updates_b410d928",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1468,
+    "line": 1465,
     "decision": "let Some(slot) = assigned.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14152,7 +14152,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_upsert_update_195e8ba5",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1525,
+    "line": 1522,
     "decision": "Some(idx) == schema.rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -14162,7 +14162,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_upsert_update_94649435",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1565,
+    "line": 1562,
     "decision": "let Some(where_clause) = &update.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -14172,7 +14172,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_unique_check_6cc1b30c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1670,
+    "line": 1667,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            // The conflicting row's rowid was written into\n            // `conflict_rowid_reg` by `NoConflict` itself — seek the\n            // table cursor onto it, remove its index entries, then\n            // delete it, exactly like `emit_pk_conflict`'s `Replace`\n            // branch (which instead already had the cursor positioned\n            // via `SeekRowid`).\n            let seek_ok = em.new_label();\n            let seek_addr = em.emit(Instruction::new(\n                Opcode::SeekRowid,\n                TABLE_CURSOR,\n                0,\n                conflict_rowid_reg,\n            ));\n            em.patch_p2(seek_addr, seek_ok);\n            crate::codegen::row::index_maintenance::emit_index_key_ops(\n                em,\n                reg,\n                schema,\n                TABLE_CURSOR,\n                FIRST_INDEX_CURSOR,\n                Opcode::IdxDelete,\n                None,\n            )?;\n            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0).with_p5(OPFLAG_REPLACED));\n            em.place(seek_ok);\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            let message =\n                crate::codegen::row::index_maintenance::unique_violation_message(schema, index);\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_UNIQUE,\n                0,\n                0,\n                P4::Str(message),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14182,7 +14182,7 @@
   {
     "id": "codegen_row_stmt_insert_select_reads_table_6d5ac6f7",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1720,
+    "line": 1717,
     "decision": "select.with_clause.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14192,7 +14192,7 @@
   {
     "id": "codegen_row_stmt_insert_select_reads_table_a89df20c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1729,
+    "line": 1726,
     "decision": "match c {\n                ResultColumn::Expr { expr, .. } => expr_reads_table(expr, name),\n                ResultColumn::Star | ResultColumn::TableStar { .. } => false,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14202,7 +14202,7 @@
   {
     "id": "codegen_row_stmt_insert_from_reads_table_d4dbcb54",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1764,
+    "line": 1761,
     "decision": "match &t.kind {\n            TableRefKind::Name(table) => table.eq_ignore_ascii_case(name),\n            TableRefKind::Subquery(inner) => select_reads_table(inner, name),\n            TableRefKind::Unnest { expr, .. } => expr_reads_table(expr, name),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14212,7 +14212,7 @@
   {
     "id": "codegen_row_stmt_insert_from_reads_table_cdbb0d24",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1769,
+    "line": 1766,
     "decision": "match &j.constraint {\n            Some(JoinConstraint::On(on)) => expr_reads_table(on, name),\n            Some(JoinConstraint::Using(_)) | None => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14222,7 +14222,7 @@
   {
     "id": "codegen_row_stmt_insert_expr_reads_table_74107cba",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1777,
+    "line": 1774,
     "decision": "match &expr.kind {\n        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => false,\n        ExprKind::Subquery(sub) | ExprKind::Exists { subquery: sub, .. } => {\n            select_reads_table(sub, name)\n        }\n        ExprKind::InSubquery { expr, subquery, .. } => {\n            expr_reads_table(expr, name) || select_reads_table(subquery, name)\n        }\n        ExprKind::InSubqueryMulti {\n            exprs, subquery, ..\n        } => any(exprs) || select_reads_table(subquery, name),\n        ExprKind::FunctionCall { args, tail, .. } => {\n            // FILTER/OVER: not walked, so assume it does.\n            tail.is_some() || matches!(args, FunctionArgs::List(list) if any(list))\n        }\n        ExprKind::Unary { expr, .. }\n        | ExprKind::IsNull { expr, .. }\n        | ExprKind::Cast { expr, .. }\n        | ExprKind::Collate { expr, .. }\n        | ExprKind::Paren(expr) => expr_reads_table(expr, name),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            expr_reads_table(lhs, name) || expr_reads_table(rhs, name)\n        }\n        ExprKind::Between { expr, lo, hi, .. } => {\n            expr_reads_table(expr, name) || expr_reads_table(lo, name) || expr_reads_table(hi, name)\n        }\n        ExprKind::In { expr, list, .. } => expr_reads_table(expr, name) || any(list),\n        ExprKind::Like {\n            expr,\n            pattern,\n            escape,\n            ..\n        } => {\n            expr_reads_table(expr, name)\n                || expr_reads_table(pattern, name)\n                || escape.as_deref().is_some_and(|e| expr_reads_table(e, name))\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            operand\n                .as_deref()\n                .is_some_and(|e| expr_reads_table(e, name))\n                || whens\n                    .iter()\n                    .any(|(w, t)| expr_reads_table(w, name) || expr_reads_table(t, name))\n                || else_.as_deref().is_some_and(|e| expr_reads_table(e, name))\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14232,7 +14232,7 @@
   {
     "id": "codegen_row_stmt_insert_insert_result_e7f78d1c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1896,
+    "line": 1893,
     "decision": "match parse_insert(sql) {\n            ParseOutcome::Accepted(insert) => *insert,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14242,7 +14242,7 @@
   {
     "id": "codegen_row_stmt_insert_compound_insert_f90ec377",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1965,
+    "line": 1962,
     "decision": "sql.contains(\"FROM u\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -14252,7 +14252,7 @@
   {
     "id": "codegen_row_stmt_insert_reads_ef39f0d5",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 2022,
+    "line": 2019,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => select_reads_table(&select, \"T\"),\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14600,10 +14600,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_stmt_without_rowid_emit_row_rewrite_7b07e1b5",
+    "id": "codegen_row_stmt_without_rowid_emit_row_rewrite_06f925ea",
     "file": "src/codegen/row/stmt/without_rowid.rs",
     "line": 206,
-    "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            let columns = i32::try_from(key.len()).unwrap_or(0);\n            em.emit(Instruction::new(Opcode::Delete, cursor, 0, columns).with_p5(OPFLAG_REPLACED));\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                primary_key_code,\n                0,\n                0,\n                P4::Str(key_violation_message(schema, key)),\n            ));\n        }\n    }",
+    "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            emit_replaced_delete(em, reg, schema, cursor, key)?;\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                primary_key_code,\n                0,\n                0,\n                P4::Str(key_violation_message(schema, key)),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -14612,7 +14612,7 @@
   {
     "id": "codegen_row_stmt_without_rowid_emit_two_pass_c066c2e9",
     "file": "src/codegen/row/stmt/without_rowid.rs",
-    "line": 277,
+    "line": 296,
     "decision": "let Some(where_clause) = where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -71782,7 +71782,7 @@
   {
     "id": "vm_row_program_register_operands_cd6c00b9",
     "file": "src/vm/row/program.rs",
-    "line": 848,
+    "line": 849,
     "decision": "match self {\n            // Control: jump targets, flags, modes -- no registers.\n            Opcode::Init\n            | Opcode::Goto\n            | Opcode::Once\n            | Opcode::BeginSubrtn\n            | Opcode::Halt\n            | Opcode::Transaction\n            | Opcode::AutoCommit\n            | Opcode::SetJournalMode\n            | Opcode::IntegrityCheck\n            | Opcode::Synchronous\n            | Opcode::Checkpoint\n            | Opcode::WalAutocheckpoint\n            | Opcode::AggReset\n            | Opcode::Jump => NONE,\n            Opcode::Gosub\n            | Opcode::Return\n            | Opcode::IfNot\n            | Opcode::IfNotZero\n            | Opcode::IfPos\n            | Opcode::DecrJumpZero\n            | Opcode::IsNull\n            | Opcode::NotNull\n            | Opcode::MustBeInt\n            | Opcode::RealAffinity\n            | Opcode::Cast => P1,\n            Opcode::OffsetLimit => P1_P2_P3,\n\n            // Cursors: `p1` is the slot; `p2` a root page / jump target /\n            // source slot unless noted.\n            Opcode::OpenRead\n            | Opcode::OpenWrite\n            | Opcode::OpenEphemeral\n            | Opcode::OpenDup\n            | Opcode::Rewind\n            | Opcode::Last\n            | Opcode::Next\n            | Opcode::NullRow\n            | Opcode::Delete\n            | Opcode::IdxRewind\n            | Opcode::IdxLast\n            | Opcode::IdxNext\n            | Opcode::IdxPrev\n            | Opcode::AutoIndexNext\n            | Opcode::SorterSort\n            | Opcode::SorterNext\n            | Opcode::Sort\n            | Opcode::HashAggOpen\n            | Opcode::HashAggRewind\n            | Opcode::HashAggNext\n            | Opcode::CreateTable\n            | Opcode::DropTable\n            | Opcode::CreateIndex\n            | Opcode::DropIndex\n            | Opcode::CreateView\n            | Opcode::DropView\n            | Opcode::Analyze => NONE,\n            Opcode::OpenPseudo\n            | Opcode::Rowid\n            | Opcode::Sequence\n            | Opcode::NewRowid\n            | Opcode::Count\n            | Opcode::IdxRowid\n            | Opcode::AutoIndexRowid\n            | Opcode::IdxInsert\n            | Opcode::IdxDelete\n            | Opcode::SorterInsert\n            | Opcode::SorterData\n            | Opcode::HashAggFind\n            | Opcode::HashAggData => P2,\n            // `SorterOpen`'s `p2` is the LIMIT register when `p5 != 0`;\n            // treating it as a register when `p5 == 0` (codegen emits 0\n            // there) over-reserves nothing.\n            Opcode::SorterOpen => P2,\n            Opcode::Column\n            | Opcode::SeekRowid\n            | Opcode::Found\n            | Opcode::Filter\n            | Opcode::FilterAdd\n            | Opcode::IdxLE\n            | Opcode::NoConflict\n            | Opcode::SeekIndexEq\n            | Opcode::SeekIndexGE\n            | Opcode::IdxCompareGT\n            | Opcode::IdxCompareGE\n            | Opcode::AutoIndexSeek\n            | Opcode::AggFinal => P3,\n            Opcode::Insert | Opcode::AutoIndexInsert | Opcode::Update => P2_P3,\n\n            // Compare: `r[p1] <op> r[p3]`, jump `p2`.\n            Opcode::Eq | Opcode::Ge | Opcode::Gt | Opcode::Le | Opcode::Lt => P1_P3,\n\n            // Arithmetic: two sources, one destination.\n            Opcode::Add\n            | Opcode::Subtract\n            | Opcode::Multiply\n            | Opcode::Divide\n            | Opcode::Remainder\n            | Opcode::BitAnd\n            | Opcode::BitOr\n            | Opcode::ShiftLeft\n            | Opcode::ShiftRight\n            | Opcode::Concat => P1_P2_P3,\n            Opcode::Not | Opcode::BitNot | Opcode::Copy | Opcode::Compare => P1_P2,\n\n            // Functions/aggregates: `p2` is the first argument register;\n            // `AggStep`'s `p1` is an aggregate slot, `HashAggStep`'s `p3` a\n            // cursor slot.\n            Opcode::Function => P2_P3,\n            Opcode::AggStep | Opcode::HashAggStep => P2,\n\n            // Loads: `p1` is the literal for `Integer`, unused otherwise.\n            Opcode::Integer\n            | Opcode::Int64\n            | Opcode::Real\n            | Opcode::Blob\n            | Opcode::String8\n            | Opcode::Variable => P2,\n            Opcode::Null => P2_P3,\n            // `p1..p1+p2` source range, `p3` destination / `p2` count.\n            Opcode::MakeRecord => P1_P3,\n            Opcode::ResultRow => P1,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -71792,7 +71792,7 @@
   {
     "id": "vm_row_program_max_register_80558028",
     "file": "src/vm/row/program.rs",
-    "line": 989,
+    "line": 990,
     "decision": "ops.p1",
     "conditions": 1,
     "vectors_required": 2,
@@ -71802,7 +71802,7 @@
   {
     "id": "vm_row_program_max_register_80558651",
     "file": "src/vm/row/program.rs",
-    "line": 992,
+    "line": 993,
     "decision": "ops.p2",
     "conditions": 1,
     "vectors_required": 2,
@@ -71812,7 +71812,7 @@
   {
     "id": "vm_row_program_max_register_80558286",
     "file": "src/vm/row/program.rs",
-    "line": 995,
+    "line": 996,
     "decision": "ops.p3",
     "conditions": 1,
     "vectors_required": 2,
@@ -71822,7 +71822,7 @@
   {
     "id": "vm_row_program_max_register_a5a36431",
     "file": "src/vm/row/program.rs",
-    "line": 998,
+    "line": 999,
     "decision": "matches!(self.opcode, Opcode::ResultRow | Opcode::MakeRecord)",
     "conditions": 1,
     "vectors_required": 2,
@@ -71832,7 +71832,7 @@
   {
     "id": "vm_row_program_max_register_02cd45a2",
     "file": "src/vm/row/program.rs",
-    "line": 1001,
+    "line": 1002,
     "decision": "let Some(last) = self\n                .p2\n                .checked_sub(1)\n                .filter(|n| *n >= 0)\n                .and_then(|n| self.p1.checked_add(n))",
     "conditions": 1,
     "vectors_required": 2,
@@ -72270,10 +72270,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_record_replaced_b5ba42df",
+    "id": "vm_row_vm_record_replaced_faaf46ac",
     "file": "src/vm/row/vm.rs",
     "line": 555,
-    "decision": "key_columns == 0",
+    "decision": "count == 0",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -73940,10 +73940,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_write_step_write_fb1d6e2e",
+    "id": "vm_row_vm_write_step_write_76295823",
     "file": "src/vm/row/vm/write.rs",
     "line": 11,
-    "decision": "match instr.opcode {\n        Opcode::Insert => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // A storage-backed cursor takes the record bytes as they are\n            // (byte-exact with MakeRecord); in-memory ones decode them.\n            let inserted = match cursor.insert_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    let values = decode_record(&payload, encoding).map_err(|e| {\n                        ExecError::MalformedInstruction {\n                            opcode: \"Insert\",\n                            reason: e.to_string(),\n                        }\n                    })?;\n                    cursor.insert(rowid, values)?\n                }\n            };\n            if !inserted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Insert\",\n                    reason: \"cursor slot does not support insertion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            if instr.p5 & super::super::program::OPFLAG_LASTROWID != 0 {\n                vm.connection.last_insert_rowid = rowid;\n            }\n            Ok(Step::Next)\n        }\n\n        Opcode::Update => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            let updated = match cursor.update_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    // Cursor kinds without a combined rewrite (in-memory\n                    // fixtures, ephemeral tables) fall back to the\n                    // Delete+Insert pair a storage-backed cursor avoids.\n                    if !cursor.delete()? {\n                        return Err(ExecError::MalformedInstruction {\n                            opcode: \"Update\",\n                            reason: \"cursor slot does not support deletion\".to_string(),\n                        });\n                    }\n                    match cursor.insert_payload(rowid, &payload)? {\n                        Some(ok) => ok,\n                        None => {\n                            let values = decode_record(&payload, encoding).map_err(|e| {\n                                ExecError::MalformedInstruction {\n                                    opcode: \"Update\",\n                                    reason: e.to_string(),\n                                }\n                            })?;\n                            cursor.insert(rowid, values)?\n                        }\n                    }\n                }\n            };\n            if !updated {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Update\",\n                    reason: \"cursor slot does not support update\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n\n        Opcode::Delete => {\n            if instr.p5 & super::super::program::OPFLAG_REPLACED != 0 {\n                vm.record_replaced(instr.p1, instr.p3)?;\n            }\n            let deleted = vm.cursor_mut(instr.p1)?.delete()?;\n            if !deleted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Delete\",\n                    reason: \"cursor slot does not support deletion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n        Opcode::NewRowid => {\n            let next = vm.cursor(instr.p1)?.next_rowid()?;\n            // sqlite-rs: p5 != 0 with P4::Str(table) is AUTOINCREMENT —\n            // the schema hook consults/updates sqlite_sequence so a rowid\n            // is never reused after a delete.\n            let rowid = if instr.p5 != 0 {\n                let table = match &instr.p4 {\n                P4::Str(name) => name.clone(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"NewRowid\",\n                        reason: format!(\n                            \"AUTOINCREMENT requested (P5 nonzero) but P4 is not a table-name string, got {other:?}\"\n                        ),\n                    })\n                }\n            };\n                let max_from_table = next.saturating_sub(1);\n                vm.schema_storage\n                    .as_deref_mut()\n                    .ok_or(ExecError::SchemaStorageMissing { opcode: \"NewRowid\" })?\n                    .autoincrement_rowid(&table, max_from_table)\n                    .map_err(ExecError::SchemaStorageFailed)?\n            } else {\n                next\n            };\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::IdxInsert | Opcode::IdxDelete => {\n            let opcode = if instr.opcode == Opcode::IdxInsert {\n                \"IdxInsert\"\n            } else {\n                \"IdxDelete\"\n            };\n            let (key, collations) = key_from_registers(vm, opcode, instr.p2, &instr.p4)?;\n            let ok = if instr.opcode == Opcode::IdxInsert {\n                // sqlite-rs: on an ephemeral index the stored row is the key\n                // columns plus `p5` trailing payload columns.\n                let total = key.len().checked_add(usize::from(instr.p5)).ok_or(\n                    ExecError::RegisterRangeTooLarge {\n                        opcode,\n                        count: i32::from(instr.p5),\n                    },\n                )?;\n                let stored = register_range(vm, opcode, instr.p2, total)?;\n                let cursor = vm.cursor_mut(instr.p1)?;\n                match cursor.ephemeral_idx_insert(&key, &collations, stored) {\n                    Some(ok) => ok,\n                    None => cursor.idx_insert(key.into_vec())?,\n                }\n            } else {\n                vm.cursor_mut(instr.p1)?.idx_delete(&key)?\n            };\n            if !ok {\n                return Err(ExecError::MalformedInstruction {\n                    opcode,\n                    reason:\n                        \"cursor slot does not support this index operation, or no matching entry\"\n                            .to_string(),\n                });\n            }\n            Ok(Step::Next)\n        }\n\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_write\"),\n        }),\n    }",
+    "decision": "match instr.opcode {\n        Opcode::Insert => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Insert\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // A storage-backed cursor takes the record bytes as they are\n            // (byte-exact with MakeRecord); in-memory ones decode them.\n            let inserted = match cursor.insert_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    let values = decode_record(&payload, encoding).map_err(|e| {\n                        ExecError::MalformedInstruction {\n                            opcode: \"Insert\",\n                            reason: e.to_string(),\n                        }\n                    })?;\n                    cursor.insert(rowid, values)?\n                }\n            };\n            if !inserted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Insert\",\n                    reason: \"cursor slot does not support insertion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            if instr.p5 & super::super::program::OPFLAG_LASTROWID != 0 {\n                vm.connection.last_insert_rowid = rowid;\n            }\n            Ok(Step::Next)\n        }\n\n        Opcode::Update => {\n            let rowid = match vm.register(instr.p2)? {\n                Value::Integer(i) => *i,\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let payload = match vm.register(instr.p3)? {\n                Value::Blob(bytes) => bytes.clone(),\n                other => {\n                    return Err(ExecError::TypeMismatch {\n                        opcode: \"Update\",\n                        found: value_kind(other),\n                    })\n                }\n            };\n            let encoding = vm.text_encoding;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            let updated = match cursor.update_payload(rowid, &payload)? {\n                Some(ok) => ok,\n                None => {\n                    // Cursor kinds without a combined rewrite (in-memory\n                    // fixtures, ephemeral tables) fall back to the\n                    // Delete+Insert pair a storage-backed cursor avoids.\n                    if !cursor.delete()? {\n                        return Err(ExecError::MalformedInstruction {\n                            opcode: \"Update\",\n                            reason: \"cursor slot does not support deletion\".to_string(),\n                        });\n                    }\n                    match cursor.insert_payload(rowid, &payload)? {\n                        Some(ok) => ok,\n                        None => {\n                            let values = decode_record(&payload, encoding).map_err(|e| {\n                                ExecError::MalformedInstruction {\n                                    opcode: \"Update\",\n                                    reason: e.to_string(),\n                                }\n                            })?;\n                            cursor.insert(rowid, values)?\n                        }\n                    }\n                }\n            };\n            if !updated {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Update\",\n                    reason: \"cursor slot does not support update\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n\n        Opcode::Delete => {\n            if instr.p5 & super::super::program::OPFLAG_REPLACED != 0 {\n                vm.record_replaced(instr.p1, instr.p2, instr.p3)?;\n            }\n            let deleted = vm.cursor_mut(instr.p1)?.delete()?;\n            if !deleted {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Delete\",\n                    reason: \"cursor slot does not support deletion\".to_string(),\n                });\n            }\n            vm.count_change(instr.p5);\n            Ok(Step::Next)\n        }\n        Opcode::NewRowid => {\n            let next = vm.cursor(instr.p1)?.next_rowid()?;\n            // sqlite-rs: p5 != 0 with P4::Str(table) is AUTOINCREMENT —\n            // the schema hook consults/updates sqlite_sequence so a rowid\n            // is never reused after a delete.\n            let rowid = if instr.p5 != 0 {\n                let table = match &instr.p4 {\n                P4::Str(name) => name.clone(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"NewRowid\",\n                        reason: format!(\n                            \"AUTOINCREMENT requested (P5 nonzero) but P4 is not a table-name string, got {other:?}\"\n                        ),\n                    })\n                }\n            };\n                let max_from_table = next.saturating_sub(1);\n                vm.schema_storage\n                    .as_deref_mut()\n                    .ok_or(ExecError::SchemaStorageMissing { opcode: \"NewRowid\" })?\n                    .autoincrement_rowid(&table, max_from_table)\n                    .map_err(ExecError::SchemaStorageFailed)?\n            } else {\n                next\n            };\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::IdxInsert | Opcode::IdxDelete => {\n            let opcode = if instr.opcode == Opcode::IdxInsert {\n                \"IdxInsert\"\n            } else {\n                \"IdxDelete\"\n            };\n            let (key, collations) = key_from_registers(vm, opcode, instr.p2, &instr.p4)?;\n            let ok = if instr.opcode == Opcode::IdxInsert {\n                // sqlite-rs: on an ephemeral index the stored row is the key\n                // columns plus `p5` trailing payload columns.\n                let total = key.len().checked_add(usize::from(instr.p5)).ok_or(\n                    ExecError::RegisterRangeTooLarge {\n                        opcode,\n                        count: i32::from(instr.p5),\n                    },\n                )?;\n                let stored = register_range(vm, opcode, instr.p2, total)?;\n                let cursor = vm.cursor_mut(instr.p1)?;\n                match cursor.ephemeral_idx_insert(&key, &collations, stored) {\n                    Some(ok) => ok,\n                    None => cursor.idx_insert(key.into_vec())?,\n                }\n            } else {\n                vm.cursor_mut(instr.p1)?.idx_delete(&key)?\n            };\n            if !ok {\n                return Err(ExecError::MalformedInstruction {\n                    opcode,\n                    reason:\n                        \"cursor slot does not support this index operation, or no matching entry\"\n                            .to_string(),\n                });\n            }\n            Ok(Step::Next)\n        }\n\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_write\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,

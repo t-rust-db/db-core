@@ -926,3 +926,16 @@ fn replace_runs_the_delete_action_of_the_rows_it_removes() {
         );
     }
 }
+
+#[test]
+fn replace_finds_a_without_rowid_key_that_is_not_stored_first() {
+    let setup = "CREATE TABLE p(n, a TEXT, b TEXT, PRIMARY KEY(b, a)) WITHOUT ROWID;
+         CREATE TABLE c(id INTEGER PRIMARY KEY, a, b,
+             FOREIGN KEY(a, b) REFERENCES p(a, b) ON DELETE CASCADE);
+         INSERT INTO p VALUES (0,'1','x'),(0,'2','y'); INSERT INTO c VALUES (5,'1','x'),(6,'2','y');";
+    differential(
+        setup,
+        &["p", "c"],
+        &["INSERT OR REPLACE INTO p VALUES (9,'1','x')"],
+    );
+}

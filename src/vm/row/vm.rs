@@ -549,16 +549,16 @@ impl Vm {
         &self.replaced
     }
 
-    /// Keeps the row under `cursor` for [`Self::replaced_rows`].
-    fn record_replaced(&mut self, cursor: i32, key_columns: i32) -> Result<(), ExecError> {
-        let current = self.cursor(cursor)?;
-        let row = if key_columns == 0 {
-            current.rowid().map(|id| vec![Value::Integer(id)])
+    /// Keeps what names the row under `cursor` for [`Self::replaced_rows`]:
+    /// its rowid, or the `count` key registers from `first`.
+    fn record_replaced(&mut self, cursor: i32, first: i32, count: i32) -> Result<(), ExecError> {
+        let row = if count == 0 {
+            let id = self.cursor(cursor)?.rowid();
+            id.map(|id| vec![Value::Integer(id)])
         } else {
-            let columns = usize::try_from(key_columns).unwrap_or(0);
-            let mut row = Vec::with_capacity(columns);
-            for i in 0..columns {
-                row.extend(current.column(i)?);
+            let mut row = Vec::new();
+            for r in first..first.saturating_add(count) {
+                row.push(self.register(r)?.clone());
             }
             Some(row)
         };

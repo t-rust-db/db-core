@@ -116,7 +116,7 @@ pub(super) fn step_write(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
 
         Opcode::Delete => {
             if instr.p5 & super::super::program::OPFLAG_REPLACED != 0 {
-                vm.record_replaced(instr.p1, instr.p3)?;
+                vm.record_replaced(instr.p1, instr.p2, instr.p3)?;
             }
             let deleted = vm.cursor_mut(instr.p1)?.delete()?;
             if !deleted {
