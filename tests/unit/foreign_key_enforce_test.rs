@@ -548,3 +548,103 @@ fn pragmas_answer_as_sqlite3() {
     engine.run_query("BEGIN; PRAGMA foreign_keys(1)").unwrap();
     assert_eq!(setting(&mut engine), Cell::Int(0));
 }
+
+/// What `sql` returns, printed as the CLI prints it.
+fn listed(engine: &mut RowEngine, sql: &str) -> String {
+    let rows = engine.run_query(sql).unwrap().rows;
+    rows.iter()
+        .map(|row| {
+            let cells: Vec<String> = row
+                .iter()
+                .map(|c| match c {
+                    Cell::Int(i) => i.to_string(),
+                    Cell::Text(s) => s.clone(),
+                    _ => String::new(),
+                })
+                .collect();
+            format!("{}\n", cells.join("|"))
+        })
+        .collect()
+}
+
+#[test]
+fn foreign_key_check_reports_what_sqlite3_reports() {
+    // The pragma reads the file, so it does not matter that enforcement is off.
+    let schema = "CREATE TABLE p(a INTEGER PRIMARY KEY, k TEXT COLLATE NOCASE UNIQUE);
+        CREATE TABLE c(x REFERENCES p, y REFERENCES p(k));
+        CREATE TABLE b(x REFERENCES nowhere);
+        CREATE TABLE w(k TEXT PRIMARY KEY, x REFERENCES p) WITHOUT ROWID;
+        CREATE TABLE m(a, b, FOREIGN KEY(a, b) REFERENCES n(a, b));
+        CREATE TABLE n(a, b, PRIMARY KEY(a, b));
+        INSERT INTO p VALUES(1,'one'),(2,'two');
+        INSERT INTO c VALUES(5,'six'),('1',NULL),(2,'ONE'),(7,'eight');
+        INSERT INTO b VALUES(1),(NULL);
+        INSERT INTO w VALUES('z',9),('a',1),('b',8);
+        INSERT INTO n VALUES(1,1);
+        INSERT INTO m VALUES(1,1),(1,NULL),(1,2);";
+    let db = TempDb::new();
+    let Some((ok, _, err)) = cli(&db.0, schema) else {
+        return;
+    };
+    assert!(ok, "{err}");
+    let mut engine = RowEngine::open(&db.0).unwrap();
+    for sql in [
+        "PRAGMA foreign_key_check",
+        "PRAGMA foreign_key_check(c)",
+        "PRAGMA foreign_key_check = W",
+        "PRAGMA foreign_key_check(p)",
+    ] {
+        // sqlite3 orders the tables by its hash table; only the order of
+        // each table's own rows is compared.
+        let by_table = |printed: String| {
+            let mut lines: Vec<String> = printed.lines().map(str::to_string).collect();
+            lines.sort_by_key(|l| l.split('|').next().map(str::to_string));
+            lines
+        };
+        assert_eq!(
+            by_table(listed(&mut engine, sql)),
+            by_table(cli(&db.0, sql).unwrap().1),
+            "{sql}"
+        );
+    }
+    let missing = engine
+        .run_query("PRAGMA foreign_key_check(zzz)")
+        .unwrap_err();
+    assert!(
+        missing.to_string().contains("no such table: zzz"),
+        "{missing}"
+    );
+}
+
+#[test]
+fn foreign_key_check_rejects_a_mismatched_key() {
+    let (_db, mut engine) =
+        created("CREATE TABLE p(a PRIMARY KEY, b); CREATE TABLE c(x REFERENCES p(b));");
+    let error = engine.run_query("PRAGMA foreign_key_check").unwrap_err();
+    assert!(
+        error.to_string().contains("foreign key mismatch"),
+        "{error}"
+    );
+}
+
+#[test]
+fn foreign_key_check_finds_a_table_in_an_attached_file() {
+    let other = TempDb::new();
+    RowEngine::create(&other.0, Default::default(), "")
+        .unwrap()
+        .run_query(
+            "CREATE TABLE q(a INTEGER PRIMARY KEY); CREATE TABLE d(x REFERENCES q);
+             INSERT INTO d VALUES(3)",
+        )
+        .unwrap();
+    let (_db, mut engine) = created("CREATE TABLE t(a);");
+    engine
+        .run_query(&format!("ATTACH '{}' AS aux", other.0.display()))
+        .unwrap();
+    assert_eq!(
+        listed(&mut engine, "PRAGMA foreign_key_check(d)"),
+        "d|1|q|0\n"
+    );
+    // Without a table only `main` is checked, as in sqlite3.
+    assert_eq!(listed(&mut engine, "PRAGMA foreign_key_check"), "");
+}

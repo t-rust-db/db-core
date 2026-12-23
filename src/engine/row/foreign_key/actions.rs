@@ -75,7 +75,7 @@ fn param(cell: Cell) -> Value {
 }
 
 /// The SQL naming the columns that identify a row of `table`.
-fn identity_columns(table: &TableSchema) -> Result<Vec<String>, EngineError> {
+pub(super) fn identity_columns(table: &TableSchema) -> Result<Vec<String>, EngineError> {
     if table.without_rowid {
         return Ok(primary_key(table).iter().map(|c| quoted(c)).collect());
     }

@@ -1264,6 +1264,13 @@ pub enum Pragma {
         /// The source span covering the whole statement.
         span: Span,
     },
+    /// `PRAGMA foreign_key_check [(table)]` (#1065).
+    ForeignKeyCheck {
+        /// The table to check, or `None` for every table.
+        table: Option<String>,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
     /// `PRAGMA wal_checkpoint [(mode)]` (#896).
     WalCheckpoint {
         /// The requested mode (`PASSIVE` when omitted).
@@ -1283,6 +1290,7 @@ impl Pragma {
             | Pragma::WalAutocheckpoint { span, .. }
             | Pragma::ForeignKeys { span, .. }
             | Pragma::ForeignKeyList { span, .. }
+            | Pragma::ForeignKeyCheck { span, .. }
             | Pragma::WalCheckpoint { span, .. } => *span,
         }
     }

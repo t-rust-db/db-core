@@ -1,5 +1,6 @@
 //! Foreign keys for the row engine (#1065): `PRAGMA foreign_keys`,
-//! `PRAGMA foreign_key_list`, and immediate enforcement.
+//! `PRAGMA foreign_key_list`, `PRAGMA foreign_key_check`
+//! ([`check`]), and immediate enforcement.
 //!
 //! A write statement is checked as a whole, which is how sqlite3 judges
 //! `NO ACTION`: the rows that break a key are collected before and after
@@ -12,6 +13,7 @@
 //! implemented: a statement that needs one is refused.
 
 mod actions;
+mod check;
 
 use std::collections::{HashMap, HashSet};
 
@@ -662,6 +664,7 @@ impl RowEngine {
                 Some(Ok(result(columns, rows)))
             }
             Pragma::ForeignKeyList { table, .. } => Some(self.foreign_key_list(&table)),
+            Pragma::ForeignKeyCheck { table, .. } => Some(self.foreign_key_check(table.as_deref())),
             _ => None,
         }
     }

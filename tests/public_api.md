@@ -1655,6 +1655,9 @@ impl core::fmt::Display for db_core::parser::ast::ParamKind
 pub fn db_core::parser::ast::ParamKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::ParamKind
 pub enum db_core::parser::ast::Pragma
+pub db_core::parser::ast::Pragma::ForeignKeyCheck
+pub db_core::parser::ast::Pragma::ForeignKeyCheck::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::ForeignKeyCheck::table: core::option::Option<alloc::string::String>
 pub db_core::parser::ast::Pragma::ForeignKeyList
 pub db_core::parser::ast::Pragma::ForeignKeyList::span: db_core::parser::Span
 pub db_core::parser::ast::Pragma::ForeignKeyList::table: alloc::string::String

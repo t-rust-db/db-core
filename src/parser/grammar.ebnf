@@ -812,6 +812,8 @@ pragma-stmt     ::= "PRAGMA" "journal_mode" "=" ( "WAL" | "DELETE" )
                         | ( "(" foreign-keys-value ")" ) ]          (* #1065 *)
                    | "PRAGMA" "foreign_key_list"
                         ( ( "(" table-name ")" ) | ( "=" table-name ) )   (* #1065 *)
+                   | "PRAGMA" "foreign_key_check"
+                        [ ( "(" table-name ")" ) | ( "=" table-name ) ]   (* #1065 *)
                    | "PRAGMA" ( "integrity_check" | "quick_check" )
                    | "PRAGMA" "synchronous" [ "=" ( "OFF" | "NORMAL" | "FULL"
                                                    | "0" | "1" | "2" ) ] ;
@@ -899,8 +901,8 @@ quoted-identifier ::= '"' { any character, `""` escapes a literal `"` } '"'
  *      future-block stub (EXPLAIN [QUERY PLAN] pulled forward to V4 --
  *      #243), `INTERSECT`/`EXCEPT` compound-select ops (see compound-op
  *      above)
- * V8:  FOREIGN KEY deferred checks, PRAGMA defer_foreign_keys and
- *      foreign_key_check (enforcement and actions landed, #1065),
+ * V8:  FOREIGN KEY deferred checks and PRAGMA defer_foreign_keys
+ *      (enforcement, actions and foreign_key_check landed, #1065),
  *      CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
  *      ALTER TABLE (RENAME / ADD|DROP|RENAME COLUMN)
  * V9:  UPSERT (ON CONFLICT DO ...), RETURNING, window functions (OVER/PARTITION/frames),
