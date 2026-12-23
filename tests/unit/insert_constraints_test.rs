@@ -238,12 +238,13 @@ fn default_value_fills_an_omitted_column() {
 fn or_replace_substitutes_default_for_an_explicit_null_literal() {
     let db = TempDb::new("replace-default");
     let mut e = open(&db);
-    e.run_query("CREATE TABLE rd(a INTEGER, b INTEGER DEFAULT 9)")
+    e.run_query("CREATE TABLE rd(a INTEGER, b INTEGER NOT NULL DEFAULT 9, c DEFAULT 4)")
         .unwrap();
-    e.run_query("INSERT OR REPLACE INTO rd(a, b) VALUES (1, NULL)")
+    e.run_query("INSERT OR REPLACE INTO rd(a, b, c) VALUES (1, NULL, NULL)")
         .unwrap();
-    let rows = e.run_query("SELECT b FROM rd").unwrap().rows;
-    assert_eq!(ints(&rows), vec![9]);
+    let rows = e.run_query("SELECT b, c FROM rd").unwrap().rows;
+    // Only a `NOT NULL` column takes it, as in sqlite3.
+    assert_eq!(rows, vec![vec![Cell::Int(9), Cell::Null]]);
 }
 
 #[test]

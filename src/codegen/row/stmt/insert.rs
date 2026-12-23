@@ -71,7 +71,7 @@
 //!   actual (about-to-be-assigned) rowid — the on-disk record always
 //!   stores `NULL` there (matching stock SQLite), and the pseudo-cursor
 //!   `CHECK` evaluates against is built from that same record.
-//! - A column's `DEFAULT` expression is only substituted for an
+//! - A `NOT NULL` column's `DEFAULT` expression is only substituted for an
 //!   explicit `NULL` under `OR REPLACE` when that `NULL` is a literal
 //!   in the `INSERT` statement itself; a parameter/expression that
 //!   merely evaluates to `NULL` at runtime is not distinguished from
@@ -942,6 +942,7 @@ fn compile_row(
         let use_default = provided.is_none()
             || (matches!(&provided, Some(ColumnSource::Expr(e)) if is_null_literal(e))
                 && action == ConflictAction::Replace
+                && plan.not_null
                 && plan.default.is_some());
         let chosen: Option<ColumnSource> = if use_default {
             plan.default.clone().map(ColumnSource::Expr).or(provided)
