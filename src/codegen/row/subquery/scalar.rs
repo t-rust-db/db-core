@@ -839,6 +839,7 @@ mod tests {
             is_virtual: false,
             sql: sql.to_string(),
             indexes: vec![],
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
         .with_computed_rowid_alias()

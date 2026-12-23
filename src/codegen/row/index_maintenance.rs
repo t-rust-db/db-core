@@ -50,6 +50,21 @@ pub(crate) fn valid_table_root_page(schema: &TableSchema) -> Result<i32, Codegen
         })
 }
 
+/// Refuses a write to a table with a partial index: the engine cannot
+/// evaluate its `WHERE` clause, so it could not keep the index correct
+/// (#958).
+pub(crate) fn refuse_partial_index(schema: &TableSchema) -> Result<(), CodegenError> {
+    match schema.partial_indexes.first() {
+        None => Ok(()),
+        Some(index) => Err(CodegenError::Unsupported {
+            reason: format!(
+                "writing to table {} is not yet supported: index {} is partial",
+                schema.name, index.name
+            ),
+        }),
+    }
+}
+
 /// Refuses to maintain or probe an index key column that is not
 /// `BINARY`-collated. The index b-tree orders and searches its keys
 /// byte for byte (#298), so a `NOCASE`/`RTRIM` key would be written out
@@ -478,6 +493,7 @@ mod tests {
         };
         let schema_with_index = TableSchema {
             indexes: vec![index],
+            partial_indexes: Vec::new(),
             ..schema
         };
         let mut em = Emitter::new();

@@ -541,11 +541,14 @@ pub db_core::codegen::row::TableSchema::database: u32
 pub db_core::codegen::row::TableSchema::indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::codegen::row::TableSchema::is_virtual: bool
 pub db_core::codegen::row::TableSchema::name: alloc::string::String
+pub db_core::codegen::row::TableSchema::partial_indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::codegen::row::TableSchema::root_page: u32
 pub db_core::codegen::row::TableSchema::rowid_alias: core::option::Option<usize>
 pub db_core::codegen::row::TableSchema::sql: alloc::string::String
 pub db_core::codegen::row::TableSchema::strict: bool
 pub db_core::codegen::row::TableSchema::without_rowid: bool
+impl db_core::schema::TableSchema
+pub fn db_core::schema::TableSchema::all_indexes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &db_core::schema::IndexSchema>
 impl db_core::schema::TableSchema
 pub fn db_core::schema::TableSchema::with_computed_rowid_alias(self) -> Self
 impl core::clone::Clone for db_core::schema::TableSchema
@@ -2768,11 +2771,14 @@ pub db_core::schema::TableSchema::database: u32
 pub db_core::schema::TableSchema::indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::schema::TableSchema::is_virtual: bool
 pub db_core::schema::TableSchema::name: alloc::string::String
+pub db_core::schema::TableSchema::partial_indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::schema::TableSchema::root_page: u32
 pub db_core::schema::TableSchema::rowid_alias: core::option::Option<usize>
 pub db_core::schema::TableSchema::sql: alloc::string::String
 pub db_core::schema::TableSchema::strict: bool
 pub db_core::schema::TableSchema::without_rowid: bool
+impl db_core::schema::TableSchema
+pub fn db_core::schema::TableSchema::all_indexes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &db_core::schema::IndexSchema>
 impl db_core::schema::TableSchema
 pub fn db_core::schema::TableSchema::with_computed_rowid_alias(self) -> Self
 impl core::clone::Clone for db_core::schema::TableSchema
@@ -7135,11 +7141,14 @@ pub db_core::storage::row::schema::TableSchema::database: u32
 pub db_core::storage::row::schema::TableSchema::indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::storage::row::schema::TableSchema::is_virtual: bool
 pub db_core::storage::row::schema::TableSchema::name: alloc::string::String
+pub db_core::storage::row::schema::TableSchema::partial_indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::storage::row::schema::TableSchema::root_page: u32
 pub db_core::storage::row::schema::TableSchema::rowid_alias: core::option::Option<usize>
 pub db_core::storage::row::schema::TableSchema::sql: alloc::string::String
 pub db_core::storage::row::schema::TableSchema::strict: bool
 pub db_core::storage::row::schema::TableSchema::without_rowid: bool
+impl db_core::schema::TableSchema
+pub fn db_core::schema::TableSchema::all_indexes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &db_core::schema::IndexSchema>
 impl db_core::schema::TableSchema
 pub fn db_core::schema::TableSchema::with_computed_rowid_alias(self) -> Self
 impl core::clone::Clone for db_core::schema::TableSchema

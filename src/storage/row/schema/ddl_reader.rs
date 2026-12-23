@@ -96,7 +96,8 @@ pub fn read_schema_and_views<P: PageSource>(
     // Table name → position in `schemas`, so index attachment below is
     // a hash lookup instead of an O(indexes × tables) linear scan (#589).
     let mut table_pos: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut pending_indexes: Vec<(String, IndexSchema)> = Vec::new();
+    // `(table, index, is partial)` of each `CREATE INDEX`.
+    let mut pending_indexes: Vec<(String, IndexSchema, bool)> = Vec::new();
     // `(table, index name, root page)` of each implicit PRIMARY KEY /
     // UNIQUE index (a `NULL` `sql`), resolved against its table's DDL
     // once every table is known (#694).
@@ -151,12 +152,16 @@ pub fn read_schema_and_views<P: PageSource>(
             });
         }
     }
-    for (table_name, index) in pending_indexes {
+    for (table_name, index, partial) in pending_indexes {
         if let Some(schema) = table_pos
             .get(&table_name)
             .and_then(|&pos| schemas.get_mut(pos))
         {
-            schema.indexes.push(index);
+            if partial {
+                schema.partial_indexes.push(index);
+            } else {
+                schema.indexes.push(index);
+            }
         }
     }
     Ok((schemas, views))
@@ -236,6 +241,7 @@ fn table_schema(values: &[Value]) -> TableSchema {
             is_virtual: true,
             sql: sql.to_string(),
             indexes: Vec::new(),
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         };
     }
@@ -253,6 +259,7 @@ fn table_schema(values: &[Value]) -> TableSchema {
         is_virtual: false,
         sql: sql.to_string(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     }
     .with_computed_rowid_alias()
@@ -280,7 +287,7 @@ fn autoindex_row(values: &[Value]) -> Option<(String, String, u32)> {
 /// auto-indexes (`sql` is `NULL` in `sqlite_master`; [`autoindex_row`]
 /// picks those up) — treated identically to unparseable table DDL:
 /// graceful, never an error.
-fn index_schema(values: &[Value]) -> Option<(String, IndexSchema)> {
+fn index_schema(values: &[Value]) -> Option<(String, IndexSchema, bool)> {
     let name = text(values.get(1)).to_string();
     let table_name = text(values.get(2)).to_string();
     let root_page = match values.get(3) {
@@ -306,7 +313,19 @@ fn index_schema(values: &[Value]) -> Option<(String, IndexSchema)> {
             columns,
             root_page,
         },
+        has_where_clause(sql.get(end..).unwrap_or_default()),
     ))
+}
+
+/// Whether the text after a `CREATE INDEX` column list is a `WHERE`
+/// clause, which makes the index partial.
+fn has_where_clause(tail: &str) -> bool {
+    mask_quotes_and_comments(tail)
+        .iter()
+        .skip_while(|&&b| !b.is_ascii_alphabetic())
+        .take(5)
+        .map(u8::to_ascii_uppercase)
+        .eq(*b"WHERE")
 }
 
 /// Whether `s` starts with `prefix`, ASCII-case-insensitively, without
@@ -954,7 +973,7 @@ mod tests {
     #[test]
     fn unique_index_with_multiple_columns_and_desc() {
         let sql = "CREATE UNIQUE INDEX idx_ab ON t(a DESC, b)";
-        let (table_name, index) = index_schema(&[
+        let (table_name, index, partial) = index_schema(&[
             Value::Null,
             Value::Text("idx_ab".to_string().into()),
             Value::Text("t".to_string().into()),
@@ -963,12 +982,26 @@ mod tests {
         ])
         .expect("index_schema should parse a simple CREATE UNIQUE INDEX");
         assert_eq!(table_name, "t");
+        assert!(!partial);
         assert!(index.unique);
         assert_eq!(index.columns.len(), 2);
         assert_eq!(index.columns[0].name, "a");
         assert!(index.columns[0].desc);
         assert_eq!(index.columns[1].name, "b");
         assert!(!index.columns[1].desc);
+    }
+
+    #[test]
+    fn a_where_clause_after_the_column_list_marks_a_partial_index() {
+        for (tail, partial) in [
+            ("", false),
+            (" ;", false),
+            (" -- where", false),
+            (" WHERE b > 0", true),
+            (" /* c */\nwhere(b)", true),
+        ] {
+            assert_eq!(has_where_clause(tail), partial, "{tail:?}");
+        }
     }
 
     #[test]

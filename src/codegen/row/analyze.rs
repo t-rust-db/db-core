@@ -82,6 +82,7 @@ mod tests {
             is_virtual: false,
             sql: format!("CREATE TABLE {name}(a)"),
             indexes,
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
         .with_computed_rowid_alias()

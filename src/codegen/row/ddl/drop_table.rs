@@ -17,8 +17,7 @@ use crate::vm::row::{Instruction, Opcode, Program, P4};
 /// `sqlite_master` row(s) at exec time.
 pub fn compile_drop_table(drop: &DropTable, schema: &TableSchema) -> Result<Program, CodegenError> {
     let indexes = schema
-        .indexes
-        .iter()
+        .all_indexes()
         .map(|idx| (idx.name.clone(), idx.root_page))
         .collect();
 
@@ -69,6 +68,7 @@ mod tests {
                 root_page: 3,
             }],
             rowid_alias: None,
+            partial_indexes: Vec::new(),
         }
         .with_computed_rowid_alias()
     }

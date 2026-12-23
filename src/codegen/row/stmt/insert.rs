@@ -83,7 +83,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::codegen::row::expr::{column_index, compile_cond, compile_value};
 use crate::codegen::row::first_reg;
 use crate::codegen::row::index_maintenance::{
-    emit_index_key_ops, emit_index_key_ops_from_regs, open_index_cursors, valid_table_root_page,
+    emit_index_key_ops, emit_index_key_ops_from_regs, open_index_cursors, refuse_partial_index,
+    valid_table_root_page,
 };
 use crate::codegen::row::select::{
     compile_select_compound_scan, compile_select_joined_scan, compile_select_scan,
@@ -321,6 +322,7 @@ pub(crate) fn compile_insert_with_catalog(
     // rowid-keyed upsert, and a source scan must not read the b-tree it is
     // inserting into (a split under a live scan would move rows it has yet
     // to reach).
+    refuse_partial_index(schema)?;
     let without_rowid_key = if schema.without_rowid {
         if !insert.upsert.is_empty() {
             return Err(CodegenError::Unsupported {
@@ -1552,6 +1554,7 @@ fn emit_upsert_update(
     let excluded_schema = TableSchema {
         name: "excluded".to_string(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         ..schema.clone()
     };
     let scope = crate::codegen::row::Scope::single(schema, TABLE_CURSOR).with_outer(

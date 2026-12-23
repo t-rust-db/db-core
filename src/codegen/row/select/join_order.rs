@@ -293,6 +293,7 @@ mod tests {
             is_virtual: false,
             sql: String::new(),
             indexes,
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
     }

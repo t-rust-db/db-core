@@ -295,6 +295,7 @@ mod tests {
             is_virtual: false,
             sql: "CREATE TABLE t(a INTEGER, b TEXT)".to_string(),
             indexes: vec![],
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
         .with_computed_rowid_alias()
