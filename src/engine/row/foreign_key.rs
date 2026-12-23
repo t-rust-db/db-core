@@ -9,8 +9,9 @@
 //! child and parent tables, so a write to either costs O(rows).
 //!
 //! Referential actions (`CASCADE`, `SET NULL`, `SET DEFAULT`) run before
-//! that check ([`actions`]). Checks deferred past the statement are not
-//! implemented: a statement that needs one is refused.
+//! that check ([`actions`]). A key declared `DEFERRABLE INITIALLY
+//! DEFERRED` that a statement inside a transaction breaks is judged again
+//! at `COMMIT`, against the rows it held before that statement.
 
 mod actions;
 mod check;
@@ -78,7 +79,7 @@ pub(super) struct Guard {
     keys: Vec<Watched>,
 }
 
-struct Watched {
+pub(super) struct Watched {
     database: u32,
     key: Key,
     before: State,
@@ -98,6 +99,14 @@ struct Written {
 
 fn failed(message: impl Into<String>) -> EngineError {
     EngineError::new(ErrorKind::Execute, message.into())
+}
+
+/// Whether `after` holds a row with no parent that `before` did not.
+fn orphaned(before: &State, after: &State) -> bool {
+    after
+        .orphans
+        .iter()
+        .any(|(k, n)| before.orphans.get(k).is_none_or(|was| n > was))
 }
 
 fn constraint_failed() -> EngineError {
@@ -591,37 +600,65 @@ impl RowEngine {
 
     /// Carries out the actions of the statement `guard` was taken for,
     /// then fails when it broke a key. `autocommit` says the statement is
-    /// its own transaction, so a deferred key is due now.
+    /// its own transaction, so a deferred key is due now; otherwise the
+    /// deferred keys it broke are returned.
     pub(super) fn check_foreign_keys(
         &self,
-        guard: &Guard,
+        guard: Guard,
         autocommit: bool,
-    ) -> Result<(), EngineError> {
-        self.apply_foreign_key_actions(guard)?;
-        for watched in &guard.keys {
+    ) -> Result<Vec<Watched>, EngineError> {
+        self.apply_foreign_key_actions(&guard)?;
+        let mut deferred = Vec::new();
+        for watched in guard.keys {
             let (key, before) = (&watched.key, &watched.before);
             let Some(engine) = self.database(watched.database) else {
                 continue;
             };
             let after = engine.key_state(key)?;
             let removed = before.referenced.iter().any(|k| !after.parents.contains(k));
-            let orphaned = after
-                .orphans
-                .iter()
-                .any(|(k, n)| before.orphans.get(k).is_none_or(|was| n > was));
             let restricted = key.parent_deleted && key.on_delete == ForeignKeyAction::Restrict
                 || key.parent_updated && key.on_update == ForeignKeyAction::Restrict;
             if removed && restricted {
                 return Err(constraint_failed());
             }
-            if orphaned {
-                if key.deferred && !autocommit {
-                    return Err(EngineError::new(
-                        ErrorKind::Unsupported,
-                        "deferred foreign key violations inside a transaction are not yet \
-                         supported",
-                    ));
+            if orphaned(before, &after) {
+                if !key.deferred || autocommit {
+                    return Err(constraint_failed());
                 }
+                deferred.push(watched);
+            }
+        }
+        Ok(deferred)
+    }
+
+    /// Remembers the deferred keys a statement broke, until the
+    /// transaction ends. The first statement to break a key sets what it
+    /// is compared with.
+    pub(super) fn defer_keys(&mut self, broken: Vec<Watched>) {
+        if self.autocommit {
+            self.deferred_keys.clear();
+            return;
+        }
+        for watched in broken {
+            let known = self.deferred_keys.iter().any(|w| {
+                w.database == watched.database
+                    && w.key.child == watched.key.child
+                    && w.key.child_columns == watched.key.child_columns
+                    && w.key.parent == watched.key.parent
+            });
+            if !known {
+                self.deferred_keys.push(watched);
+            }
+        }
+    }
+
+    /// Fails while a deferred key the transaction broke is still broken.
+    pub(super) fn check_deferred_keys(&self) -> Result<(), EngineError> {
+        for watched in &self.deferred_keys {
+            let Some(engine) = self.database(watched.database) else {
+                continue;
+            };
+            if orphaned(&watched.before, &engine.key_state(&watched.key)?) {
                 return Err(constraint_failed());
             }
         }

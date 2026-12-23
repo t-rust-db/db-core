@@ -98,6 +98,9 @@ pub struct RowEngine {
     attached: Vec<(String, RowEngine)>,
     /// `PRAGMA foreign_keys` (#1065): off by default, as in sqlite3.
     foreign_keys: bool,
+    /// The deferred keys the open transaction has broken, each with what
+    /// it held before. `COMMIT` fails while one of them still is.
+    deferred_keys: Vec<foreign_key::Watched>,
 }
 
 /// sqlite3's `SQLITE_MAX_ATTACHED` default.
@@ -622,6 +625,15 @@ impl RowEngine {
         program: &Program,
         params: Option<&[Value]>,
     ) -> Result<QueryResult, EngineError> {
+        // A `COMMIT` that would leave a key broken does not run: the
+        // transaction stays open.
+        if program
+            .instructions
+            .iter()
+            .any(|i| i.opcode == Opcode::AutoCommit && i.p2 != 0)
+        {
+            self.check_deferred_keys()?;
+        }
         let guard = self.foreign_key_guard(stmt, program)?;
         // The statement's own undo point, for a key it turns out to break.
         let snapshots: Vec<_> = if guard.is_some() {
@@ -651,11 +663,13 @@ impl RowEngine {
                 return Err(EngineError::new(ErrorKind::Execute, e));
             }
         };
+        let mut deferred = Vec::new();
         if let Some(guard) = guard {
             if Self::is_schema_changing(stmt) {
                 *self.catalog.borrow_mut() = None;
             }
-            if let Err(e) = self.check_foreign_keys(&guard, vm.autocommit()) {
+            let checked = self.check_foreign_keys(guard, vm.autocommit());
+            if let Err(e) = checked.map(|broken| deferred = broken) {
                 for (pager, snapshot) in std::iter::once(&self.pager)
                     .chain(self.attached_pagers())
                     .zip(snapshots)
@@ -686,6 +700,7 @@ impl RowEngine {
             }
         }
         self.autocommit = vm.autocommit();
+        self.defer_keys(deferred);
         // An INSERT/UPDATE/DELETE is a program with a counted write in it,
         // even one that changed no rows (#651).
         let counts_changes = program.instructions.iter().any(|i| {
@@ -807,6 +822,7 @@ impl Engine for RowEngine {
             connection: ConnectionState::default(),
             attached: Vec::new(),
             foreign_keys: false,
+            deferred_keys: Vec::new(),
         })
     }
 

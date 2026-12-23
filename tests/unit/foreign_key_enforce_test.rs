@@ -11,8 +11,9 @@
     reason = "test code fails fast (db-core#230)"
 )]
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use db_core::engine::row::RowEngine;
@@ -467,11 +468,10 @@ fn unsupported(engine: &mut RowEngine, sql: &str) {
 }
 
 #[test]
-fn ambiguous_actions_and_deferred_violations_are_refused() {
+fn ambiguous_actions_and_replace_are_refused() {
     let (_db, mut engine) = created(
         "CREATE TABLE p(id INTEGER PRIMARY KEY, n);
          CREATE TABLE c(pid REFERENCES p ON DELETE CASCADE ON UPDATE CASCADE);
-         CREATE TABLE d(pid REFERENCES p DEFERRABLE INITIALLY DEFERRED);
          INSERT INTO p VALUES (1,0),(3,0); INSERT INTO c VALUES (1),(3);
          PRAGMA foreign_keys = ON",
     );
@@ -481,9 +481,6 @@ fn ambiguous_actions_and_deferred_violations_are_refused() {
         engine.run_query("SELECT pid FROM c").unwrap().rows,
         [vec![Cell::Int(1)], vec![Cell::Int(3)]]
     );
-    engine.run_query("BEGIN").unwrap();
-    unsupported(&mut engine, "INSERT INTO d VALUES (9)");
-    engine.run_query("ROLLBACK").unwrap();
     // sqlite3 applies RESTRICT to the row a REPLACE removes, even when the
     // same key is written back.
     engine
@@ -647,4 +644,128 @@ fn foreign_key_check_finds_a_table_in_an_attached_file() {
     );
     // Without a table only `main` is checked, as in sqlite3.
     assert_eq!(listed(&mut engine, "PRAGMA foreign_key_check"), "");
+}
+
+/// Runs `script`, one statement a line, on one connection in each engine,
+/// carrying on after a failure: the same statements must fail and the
+/// tables must end up the same.
+fn session(setup: &str, tables: &[&str], script: &[&str]) {
+    let (ours, theirs) = (TempDb::new(), TempDb::new());
+    for db in [&ours, &theirs] {
+        let Some((ok, _, err)) = cli(&db.0, setup) else {
+            return;
+        };
+        assert!(ok, "{setup}: {err}");
+    }
+    let mut engine = RowEngine::open(&ours.0).expect("open");
+    engine.run_query("PRAGMA foreign_keys = ON").unwrap();
+    let failed: Vec<usize> = script
+        .iter()
+        .enumerate()
+        .filter(|(_, sql)| engine.run_query(sql).is_err())
+        .map(|(i, _)| i)
+        .collect();
+    drop(engine);
+
+    let mut child = Command::new("sqlite3")
+        .arg(&theirs.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = String::from("PRAGMA foreign_keys=ON;\n");
+    for sql in script {
+        input.push_str(sql);
+        input.push_str(";\n");
+    }
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let err = String::from_utf8_lossy(&child.wait_with_output().unwrap().stderr).into_owned();
+    // "Runtime error near line N: ..."; line 1 is the pragma.
+    let theirs_failed: Vec<usize> = err
+        .lines()
+        .filter_map(|l| {
+            l.split_once("near line ")?
+                .1
+                .split(':')
+                .next()?
+                .parse()
+                .ok()
+        })
+        .map(|line: usize| line.saturating_sub(2))
+        .collect();
+    assert_eq!(failed, theirs_failed, "{script:?}: {err}");
+    for table in tables {
+        let query = format!("SELECT * FROM {table} ORDER BY 1");
+        assert_eq!(
+            cli(&ours.0, &query).unwrap().1,
+            cli(&theirs.0, &query).unwrap().1,
+            "{table} after {script:?}"
+        );
+    }
+    assert_eq!(cli(&ours.0, "PRAGMA integrity_check").unwrap().1, "ok\n");
+}
+
+const DEFERRED: &str = "CREATE TABLE p(id INTEGER PRIMARY KEY);
+    CREATE TABLE d(k INTEGER PRIMARY KEY, pid REFERENCES p DEFERRABLE INITIALLY DEFERRED);
+    INSERT INTO p VALUES (1),(2); INSERT INTO d VALUES (1,1),(2,99);";
+
+#[test]
+fn deferred_keys_are_checked_at_commit() {
+    // Repaired before the commit.
+    session(
+        DEFERRED,
+        &["p", "d"],
+        &[
+            "BEGIN",
+            "INSERT INTO d VALUES (3,7)",
+            "INSERT INTO p VALUES (7)",
+            "COMMIT",
+            // Outside a transaction it is due at once.
+            "INSERT INTO d VALUES (4,8)",
+        ],
+    );
+    // A failed commit leaves the transaction open.
+    session(
+        DEFERRED,
+        &["p", "d"],
+        &[
+            "BEGIN",
+            "DELETE FROM p WHERE id = 1",
+            "COMMIT",
+            "END",
+            "DELETE FROM d WHERE k = 1",
+            "COMMIT",
+        ],
+    );
+    // Rolled back, and nothing is owed by the next transaction.
+    session(
+        DEFERRED,
+        &["p", "d"],
+        &[
+            "BEGIN",
+            "UPDATE d SET pid = 50 WHERE k = 1",
+            "ROLLBACK",
+            "BEGIN",
+            "INSERT INTO d VALUES (3,2)",
+            "COMMIT",
+        ],
+    );
+    // A row that was already orphaned does not block the commit, and a
+    // dropped parent does.
+    session(
+        DEFERRED,
+        &["p", "d"],
+        &["BEGIN", "UPDATE d SET k = 9 WHERE k = 2", "COMMIT"],
+    );
+    session(
+        DEFERRED,
+        &["d"],
+        &["BEGIN", "DROP TABLE p", "COMMIT", "DELETE FROM d", "COMMIT"],
+    );
 }

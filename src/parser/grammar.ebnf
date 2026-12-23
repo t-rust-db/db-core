@@ -901,8 +901,8 @@ quoted-identifier ::= '"' { any character, `""` escapes a literal `"` } '"'
  *      future-block stub (EXPLAIN [QUERY PLAN] pulled forward to V4 --
  *      #243), `INTERSECT`/`EXCEPT` compound-select ops (see compound-op
  *      above)
- * V8:  FOREIGN KEY deferred checks and PRAGMA defer_foreign_keys
- *      (enforcement, actions and foreign_key_check landed, #1065),
+ * V8:  PRAGMA defer_foreign_keys (foreign key enforcement, actions,
+ *      deferred checks and foreign_key_check landed, #1065),
  *      CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
  *      ALTER TABLE (RENAME / ADD|DROP|RENAME COLUMN)
  * V9:  UPSERT (ON CONFLICT DO ...), RETURNING, window functions (OVER/PARTITION/frames),
