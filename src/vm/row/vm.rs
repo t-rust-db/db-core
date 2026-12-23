@@ -2045,12 +2045,9 @@ mod tests {
         // integer serial type 1 (i8), body byte 42 -- proving affinity
         // coerced the text register before encoding, not after.
         assert_eq!(&payload[..], &[2, 1, 42]);
-        // The source register is untouched -- affinity applies to a
-        // copy, not the live register.
-        assert_eq!(
-            *vm.register(0).unwrap(),
-            Value::Text("42".to_string().into())
-        );
+        // As in sqlite3, the source register holds the converted value
+        // too, for the index keys built from it.
+        assert_eq!(*vm.register(0).unwrap(), Value::Integer(42));
     }
 
     #[test]

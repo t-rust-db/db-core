@@ -417,3 +417,30 @@ fn a_desc_index_column_is_created_and_enforces_unique() {
     e.run_query("INSERT INTO di VALUES (1), (2)").unwrap();
     assert!(e.run_query("INSERT INTO di VALUES (2)").is_err());
 }
+
+#[test]
+fn index_keys_checks_and_unique_probes_see_the_stored_value() {
+    let db = TempDb::new("affinity-index");
+    let mut e = open(&db);
+    e.run_query(
+        "CREATE TABLE c(x TEXT UNIQUE, y INTEGER CHECK(typeof(y) = 'integer'), z TEXT); \
+         CREATE INDEX cz ON c(z); \
+         INSERT INTO c VALUES (1, '2', 3); INSERT INTO c VALUES (4, 5, 6); \
+         UPDATE c SET z = 7, y = '8' WHERE x = '4'",
+    )
+    .unwrap();
+    for duplicate in [
+        "INSERT INTO c VALUES (1, 0, 0)",
+        "UPDATE c SET x = 1 WHERE x = '4'",
+    ] {
+        let err = e.run_query(duplicate).unwrap_err();
+        assert!(err.message.contains("UNIQUE"), "{}", err.message);
+    }
+    drop(e);
+    let check = std::process::Command::new("sqlite3")
+        .arg(db.path())
+        .arg("PRAGMA integrity_check")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&check.stdout).trim(), "ok");
+}
