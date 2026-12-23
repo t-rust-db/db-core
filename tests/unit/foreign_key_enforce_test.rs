@@ -982,3 +982,63 @@ fn actions_follow_each_row_an_update_moves() {
         differential(setup, &["p", "c"], &[sql]);
     }
 }
+
+/// Children an index finds, and ones whose index would miss rows.
+#[test]
+fn indexed_children_are_judged_as_scanned_ones() {
+    let statements = [
+        "DELETE FROM p WHERE id = 1",
+        "DELETE FROM p WHERE id = 3",
+        "DELETE FROM p",
+        "UPDATE p SET id = id + 10",
+        "UPDATE p SET k = 'z' WHERE id = 2",
+        "UPDATE p SET k = 'A' WHERE id = 1",
+        "DROP TABLE p",
+    ];
+    for action in [
+        "",
+        "ON DELETE RESTRICT ON UPDATE RESTRICT",
+        "ON DELETE CASCADE ON UPDATE CASCADE",
+        "ON DELETE SET NULL ON UPDATE SET NULL",
+    ] {
+        for (x, k, index) in [
+            (
+                "INTEGER",
+                "TEXT",
+                "CREATE INDEX ic ON c(x); CREATE INDEX id_ ON d(k);",
+            ),
+            // Neither child compares as the parent does.
+            (
+                "TEXT",
+                "BLOB",
+                "CREATE INDEX ic ON c(x); CREATE INDEX id_ ON d(k);",
+            ),
+        ] {
+            let setup = format!(
+                "CREATE TABLE p(id INTEGER PRIMARY KEY, k TEXT UNIQUE);
+                 CREATE TABLE c(x {x} REFERENCES p {action});
+                 CREATE TABLE d(k {k} REFERENCES p(k) {action});
+                 {index}
+                 INSERT INTO p VALUES (1,'a'),(2,'b'),(3,'c');
+                 INSERT INTO c VALUES (1),(2),(NULL); INSERT INTO d VALUES ('a'),('b');"
+            );
+            for sql in statements {
+                differential(&setup, &["p", "c", "d"], &[sql]);
+            }
+        }
+    }
+    // A partial index does not hold every child row. The actions here
+    // write no child, which this engine could not do to such an index.
+    for action in ["", "ON DELETE RESTRICT ON UPDATE RESTRICT"] {
+        let setup = format!(
+            "CREATE TABLE p(id INTEGER PRIMARY KEY, k TEXT UNIQUE);
+             CREATE TABLE c(x INTEGER REFERENCES p {action});
+             CREATE INDEX ic ON c(x) WHERE x > 1;
+             INSERT INTO p VALUES (1,'a'),(2,'b'),(3,'c');
+             INSERT INTO c VALUES (1),(2),(NULL);"
+        );
+        for sql in statements {
+            differential(&setup, &["p", "c"], &[sql]);
+        }
+    }
+}

@@ -6,7 +6,9 @@
 //! `NO ACTION`: the rows that break a key are collected before and after
 //! it runs, and the statement is undone when it added one. Rows that were
 //! already orphaned do not block unrelated writes. Both passes scan the
-//! child and parent tables, so a write to either costs O(rows).
+//! child and parent tables, so a write to either costs O(rows). Where only
+//! the parent is written and the child has a fitting index ([`lookup`]),
+//! just the children of the keys that changed are read, through it.
 //!
 //! Referential actions (`CASCADE`, `SET NULL`, `SET DEFAULT`) run before
 //! that check ([`actions`]). A row that `REPLACE` removes takes its
@@ -19,6 +21,7 @@
 
 mod actions;
 mod check;
+mod lookup;
 
 use crate::vm::row::RowMove;
 use std::collections::{HashMap, HashSet};
@@ -94,6 +97,10 @@ pub(super) struct Watched {
     /// The parent is the table the statement writes and may delete rows
     /// of by `REPLACE`.
     replaceable: bool,
+    /// The statement only writes the parent side and an index finds the
+    /// children: `before` holds no child keys, and the children of the
+    /// keys that disappear are looked up instead.
+    lookup: Option<lookup::Lookup>,
 }
 
 /// A table a statement writes, or an action it leads to would.
@@ -397,6 +404,21 @@ impl RowEngine {
             .collect())
     }
 
+    /// Every key the parent of `key` holds.
+    fn parent_keys(&self, key: &Key) -> Result<HashSet<Vec<Part>>, EngineError> {
+        let (tables, _views) = self.catalog()?;
+        if !tables
+            .iter()
+            .any(|t| t.name.eq_ignore_ascii_case(&key.parent))
+        {
+            return Ok(HashSet::new());
+        }
+        Ok(self
+            .keys_in(&key.parent, &key.parent_columns, &key.comparisons)?
+            .into_iter()
+            .collect())
+    }
+
     fn key_state(&self, key: &Key) -> Result<State, EngineError> {
         let (tables, _views) = self.catalog()?;
         let exists = |name: &str| tables.iter().any(|t| t.name.eq_ignore_ascii_case(name));
@@ -404,12 +426,7 @@ impl RowEngine {
         if !exists(&key.child) {
             return Ok(state);
         }
-        if exists(&key.parent) {
-            state.parents = self
-                .keys_in(&key.parent, &key.parent_columns, &key.comparisons)?
-                .into_iter()
-                .collect();
-        }
+        state.parents = self.parent_keys(key)?;
         for child in self.keys_in(&key.child, &key.child_columns, &key.comparisons)? {
             if state.parents.contains(&child) {
                 state.referenced.insert(child);
@@ -508,6 +525,10 @@ impl RowEngine {
         // Only the statement can say so: a schema with `ON CONFLICT REPLACE`
         // is not writable here.
         let replaces = says_replace(stmt);
+        let direct: Vec<(u32, String)> = targets
+            .iter()
+            .map(|(database, name, _)| (*database, name.clone()))
+            .collect();
         let replaced_tables: Vec<(u32, String)> = targets
             .iter()
             .filter(|(_, _, dropped)| replaces && !dropped)
@@ -561,6 +582,16 @@ impl RowEngine {
                     }
                     Err(_) => Vec::new(),
                 };
+                let acting = declared_keys
+                    .iter()
+                    .filter(|d| {
+                        d.clause.on_delete.is_some_and(is_action)
+                            || d.clause.on_update.is_some_and(is_action)
+                    })
+                    .count();
+                let written_directly = direct
+                    .iter()
+                    .any(|(db, name)| *db == database && name.eq_ignore_ascii_case(&child.name));
                 for declared in declared_keys {
                     let parent = entry(&declared.clause.table);
                     if parent.is_none() && entry(&child.name).is_none_or(|c| c.dropped) {
@@ -571,13 +602,37 @@ impl RowEngine {
                     };
                     key.parent_deleted = parent.is_some_and(|p| p.deleted);
                     key.parent_updated = parent.is_some_and(|p| p.updated);
-                    let before = engine.key_state(&key)?;
                     // A `REPLACE` can delete a parent row and write the
                     // same key back, which the after-state cannot show and
                     // sqlite3 still answers with the delete action.
                     let replaceable = replaced_tables.iter().any(|(db, name)| {
                         *db == database && name.eq_ignore_ascii_case(&key.parent)
                     });
+                    // With the child written by nothing but this key's own
+                    // actions, only a parent key that disappears can break
+                    // it. `SET DEFAULT` writes a key of its own, and a
+                    // deferred key needs the whole state to compare with.
+                    let own_actions =
+                        usize::from(is_action(key.on_delete) || is_action(key.on_update));
+                    let parent_side_only = !written_directly
+                        && !replaceable
+                        && acting <= own_actions
+                        && !(key.deferred || self.defer_foreign_keys)
+                        && key.on_delete != ForeignKeyAction::SetDefault
+                        && key.on_update != ForeignKeyAction::SetDefault;
+                    let lookup = if parent_side_only {
+                        engine.child_lookup(&key)?
+                    } else {
+                        None
+                    };
+                    let before = if lookup.is_some() {
+                        State {
+                            parents: engine.parent_keys(&key)?,
+                            ..State::default()
+                        }
+                    } else {
+                        engine.key_state(&key)?
+                    };
                     // Its own rows would be acted on after the new row is
                     // in, not before.
                     if replaceable
@@ -609,6 +664,7 @@ impl RowEngine {
                         before,
                         parent_rows,
                         replaceable,
+                        lookup,
                     });
                 }
             }
@@ -637,6 +693,14 @@ impl RowEngine {
             let Some(engine) = self.database(watched.database) else {
                 continue;
             };
+            if let Some(lookup) = &watched.lookup {
+                let after = engine.parent_keys(key)?;
+                let removed: Vec<&Vec<Part>> = before.parents.difference(&after).collect();
+                if !engine.child_rows(key, lookup, &removed)?.is_empty() {
+                    return Err(constraint_failed());
+                }
+                continue;
+            }
             let after = engine.key_state(key)?;
             let removed = before.referenced.iter().any(|k| !after.parents.contains(k));
             // `defer_foreign_keys` puts `RESTRICT` off too.

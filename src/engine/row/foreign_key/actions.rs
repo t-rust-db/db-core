@@ -37,6 +37,20 @@ pub(super) struct Row {
     key: Option<Vec<Part>>,
 }
 
+/// `cells` as a [`Row`], the first `identity` of them naming it.
+pub(super) fn row_of(
+    mut cells: Vec<Cell>,
+    identity: usize,
+    comparisons: &[(Affinity, Collation)],
+) -> Row {
+    let values = cells.split_off(identity.min(cells.len()));
+    Row {
+        identity: cells,
+        key: key_of(values.clone(), comparisons),
+        cells: values,
+    }
+}
+
 /// Where each row of one table went.
 #[derive(Default)]
 struct Trail {
@@ -227,14 +241,7 @@ impl RowEngine {
             .run_select(&select, &sql, &catalog, None)?
             .rows
             .into_iter()
-            .map(|mut identity_cells| {
-                let cells = identity_cells.split_off(identity.len().min(identity_cells.len()));
-                Row {
-                    identity: identity_cells,
-                    key: key_of(cells.clone(), comparisons),
-                    cells,
-                }
-            })
+            .map(|cells| row_of(cells, identity.len(), comparisons))
             .collect())
     }
 
@@ -368,7 +375,14 @@ impl RowEngine {
         let identity = identity_columns(child)?;
         let mut programs: [Option<Program>; 2] = [None, None];
         let mut wrote = false;
-        for row in self.action_rows(&key.child, &key.child_columns, &key.comparisons)? {
+        let rows = match self.child_lookup(key)? {
+            Some(lookup) => {
+                let wanted: Vec<&Vec<Part>> = gone.keys().copied().collect();
+                self.child_rows(key, &lookup, &wanted)?
+            }
+            None => self.action_rows(&key.child, &key.child_columns, &key.comparisons)?,
+        };
+        for row in rows {
             let Some(&after) = row.key.as_ref().and_then(|k| gone.get(k)) else {
                 continue;
             };
