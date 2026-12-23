@@ -113,6 +113,11 @@ path = "tests/unit/ipk_affinity_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
+name = "unit_foreign_key_enforce"
+path = "tests/unit/foreign_key_enforce_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
 name = "unit_foreign_key_parse"
 path = "tests/unit/foreign_key_parse_test.rs"
 required-features = ["engine-row"]

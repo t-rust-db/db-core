@@ -9,7 +9,7 @@ use crate::codegen::row::Emitter;
 use crate::parser::ast::{Pragma, PragmaCheckpointMode, PragmaJournalMode, PragmaSynchronous};
 use crate::vm::row::{
     Instruction, Opcode, Program, CHECKPOINT_FULL, CHECKPOINT_PASSIVE, CHECKPOINT_RESTART,
-    CHECKPOINT_TRUNCATE, JOURNAL_MODE_DELETE, JOURNAL_MODE_WAL, SYNCHRONOUS_FULL,
+    CHECKPOINT_TRUNCATE, JOURNAL_MODE_DELETE, JOURNAL_MODE_WAL, P4, SYNCHRONOUS_FULL,
     SYNCHRONOUS_NORMAL, SYNCHRONOUS_OFF, SYNCHRONOUS_QUERY,
 };
 
@@ -60,6 +60,18 @@ pub fn compile_pragma(pragma: &Pragma) -> Program {
             };
             em.emit(Instruction::new(Opcode::WalAutocheckpoint, p1, p2, 0));
         }
+        // Connection settings `engine::row` handles itself (#1065): a
+        // bare program has nowhere to keep them, and must not look as if
+        // enforcement were now on.
+        Pragma::ForeignKeys { .. } | Pragma::ForeignKeyList { .. } => {
+            em.emit(Instruction::with_p4(
+                Opcode::Halt,
+                1,
+                0,
+                0,
+                P4::Str("this PRAGMA is only available through the row engine".to_string()),
+            ));
+        }
         Pragma::WalCheckpoint { mode, .. } => {
             let p1 = match mode {
                 PragmaCheckpointMode::Passive => CHECKPOINT_PASSIVE,
@@ -83,12 +95,16 @@ mod tests {
         program.instructions.iter().map(|i| i.opcode).collect()
     }
 
+    fn parsed(sql: &str) -> Pragma {
+        match parse_pragma(sql) {
+            ParseOutcome::Accepted(p) => *p,
+            other => panic!("expected Accepted, got {other:?}"),
+        }
+    }
+
     #[test]
     fn journal_mode_wal_compiles_to_init_set_journal_mode_halt() {
-        let pragma = match parse_pragma("PRAGMA journal_mode = WAL") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA journal_mode = WAL");
         let program = compile_pragma(&pragma);
         assert_eq!(
             opcodes(&program),
@@ -99,10 +115,7 @@ mod tests {
 
     #[test]
     fn journal_mode_delete_compiles_p1_to_delete() {
-        let pragma = match parse_pragma("PRAGMA journal_mode = DELETE") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA journal_mode = DELETE");
         let program = compile_pragma(&pragma);
         assert_eq!(
             opcodes(&program),
@@ -113,10 +126,7 @@ mod tests {
 
     #[test]
     fn integrity_check_compiles_p1_zero() {
-        let pragma = match parse_pragma("PRAGMA integrity_check") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA integrity_check");
         let program = compile_pragma(&pragma);
         assert_eq!(
             opcodes(&program),
@@ -127,10 +137,7 @@ mod tests {
 
     #[test]
     fn quick_check_compiles_p1_one() {
-        let pragma = match parse_pragma("PRAGMA quick_check") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA quick_check");
         let program = compile_pragma(&pragma);
         assert_eq!(
             opcodes(&program),
@@ -141,10 +148,7 @@ mod tests {
 
     #[test]
     fn synchronous_query_compiles_p1_sentinel() {
-        let pragma = match parse_pragma("PRAGMA synchronous") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA synchronous");
         let program = compile_pragma(&pragma);
         assert_eq!(
             opcodes(&program),
@@ -155,31 +159,32 @@ mod tests {
 
     #[test]
     fn synchronous_off_compiles_p1_zero() {
-        let pragma = match parse_pragma("PRAGMA synchronous = OFF") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA synchronous = OFF");
         let program = compile_pragma(&pragma);
         assert_eq!(program.instructions[1].p1, SYNCHRONOUS_OFF);
     }
 
     #[test]
     fn synchronous_normal_compiles_p1_one() {
-        let pragma = match parse_pragma("PRAGMA synchronous = NORMAL") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA synchronous = NORMAL");
         let program = compile_pragma(&pragma);
         assert_eq!(program.instructions[1].p1, SYNCHRONOUS_NORMAL);
     }
 
     #[test]
     fn synchronous_full_via_integer_compiles_p1_two() {
-        let pragma = match parse_pragma("PRAGMA synchronous = 2") {
-            ParseOutcome::Accepted(p) => p,
-            other => panic!("expected Accepted, got {other:?}"),
-        };
+        let pragma = parsed("PRAGMA synchronous = 2");
         let program = compile_pragma(&pragma);
         assert_eq!(program.instructions[1].p1, SYNCHRONOUS_FULL);
+    }
+
+    #[test]
+    fn foreign_key_pragmas_compile_to_a_failing_halt() {
+        for sql in ["PRAGMA foreign_keys = ON", "PRAGMA foreign_key_list(t)"] {
+            let pragma = parsed(sql);
+            let program = compile_pragma(&pragma);
+            assert_eq!(program.instructions[1].opcode, Opcode::Halt);
+            assert_eq!(program.instructions[1].p1, 1);
+        }
     }
 }

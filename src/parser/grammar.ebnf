@@ -808,12 +808,18 @@ view-name       ::= identifier ;                                         (* V6 *
  *)
 
 pragma-stmt     ::= "PRAGMA" "journal_mode" "=" ( "WAL" | "DELETE" )
+                   | "PRAGMA" "foreign_keys" [ ( "=" foreign-keys-value )
+                        | ( "(" foreign-keys-value ")" ) ]          (* #1065 *)
+                   | "PRAGMA" "foreign_key_list"
+                        ( ( "(" table-name ")" ) | ( "=" table-name ) )   (* #1065 *)
                    | "PRAGMA" ( "integrity_check" | "quick_check" )
                    | "PRAGMA" "synchronous" [ "=" ( "OFF" | "NORMAL" | "FULL"
                                                    | "0" | "1" | "2" ) ] ;
                      (* V6 [parse.y:1715 cmd] -- #388 *)
                      (* V7 [parse.y:1717 cmd] -- #540, #541 *)
                      (* V7 [parse.y:1715,1717 cmd] -- #645 *)
+
+foreign-keys-value ::= "ON" | "OFF" | "TRUE" | "FALSE" | "YES" | "NO" | "1" | "0" ;
 
 (* ----- ANALYZE (V7 carve-out) -----
  * [parse.y:1875 cmd ::= ANALYZE, :1876 cmd ::= ANALYZE nm dbnm] --
@@ -893,7 +899,8 @@ quoted-identifier ::= '"' { any character, `""` escapes a literal `"` } '"'
  *      future-block stub (EXPLAIN [QUERY PLAN] pulled forward to V4 --
  *      #243), `INTERSECT`/`EXCEPT` compound-select ops (see compound-op
  *      above)
- * V8:  FOREIGN KEY enforcement + actions, CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
+ * V8:  FOREIGN KEY actions and deferred checks (immediate enforcement
+ *      landed, #1065), CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
  *      ALTER TABLE (RENAME / ADD|DROP|RENAME COLUMN)
  * V9:  UPSERT (ON CONFLICT DO ...), RETURNING, window functions (OVER/PARTITION/frames),
  *      FILTER, CURRENT_* semantics
