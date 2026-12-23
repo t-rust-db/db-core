@@ -6,15 +6,16 @@ engines share types/expr/parser/join/vm/codegen/emit without duplicating them,
 each gated behind Cargo features so a consumer builds only what it uses.
 
 Physical storage is the `storage` module (`src/storage/`: `row`/`column`,
-`stream` planned — [ADR 0006](.openspec/adr/0006-storage-consolidation-into-db-storage.md),
+`stream` — [ADR 0006](.openspec/adr/0006-storage-lives-in-db-storage.md),
 [ADR 0016](.openspec/adr/0016-absorb-db-storage-as-workspace-member.md)),
-behind the `storage-row`/`storage-column` features. The language/execution
+behind the `storage-row`/`storage-column`/`storage-stream` features. The language/execution
 layer (`parser`/`vm`/`codegen`) stays storage-agnostic: it never imports
 `storage`; `storage` imports only `value` and `schema`.
 
 The `engine` module ([ADR 0017](.openspec/adr/0017-engine-seam.md)) is
 the client-facing seam over the modes: open a file, run SQL, get `Cell`s --
-`engine::row` (SQLite files) and `engine::column` (Parquet files) today, stream to follow.
+`engine::row` (SQLite files), `engine::column` (Parquet files) and `engine::stream`
+(live log files).
 
 **Charter.** db-core exists to be a safe SQLite in Rust that can be audited
 ([ADR 0000](.openspec/adr/0000-charter.md)). The *SQLite profile* --
@@ -50,19 +51,20 @@ crate boundaries.
   actual EBNF both sections implement.
 - **`vm`** — three execution engines over a compiled query: `vm-batch`
   (vectorized/columnar, default on — this is column-rs's VM), `vm-row`
-  (cursor-driven, sqlite-rs-style, default on), `vm-stream` (push-driven,
-  live/unbounded sources — not yet implemented). Each has its own opcode
-  set; they are not expected to converge into one. `vm::batch::AggFunc`
+  (cursor-driven, sqlite-rs-style, default on), `vm-stream` (live log
+  files, default on; adds segment pruning, windows and standing queries
+  around a `vm-batch` program, [ADR 0018](.openspec/adr/0018-stream-engine.md)). `vm::batch::AggFunc`
   is shared by both the batch and row planners.
 - **`codegen`** — the planner, AST → executable `vm` `Program` (sqlite-rs's
-  meaning of "codegen", [ADR 0007](.openspec/adr/0007-program-instruction-mirror-sqlite-rs.md)):
+  meaning of "codegen", [ADR 0007](.openspec/adr/0007-batch-program-instruction-shape.md)):
   `codegen-batch` (default on, needs `vm-batch` and `parser-column`;
   moved here from column-rs's `query.rs`), `codegen-row` (default on,
-  the sqlite-rs-style planner), `codegen-stream` (not yet implemented).
-- **`emit`** — ahead-of-time Rust-source emitter: a planned `Program` →
-  `const PROGRAM` source text for rustc (batch-only, no sqlite-rs
-  equivalent). `emit-batch` (default on, needs `codegen-batch`),
-  `emit-row`/`emit-stream` (not yet implemented).
+  the sqlite-rs-style planner), `codegen-stream` (default on; prunes
+  segments and delegates the rest of the query to `codegen-batch`).
+- **`codegen::batch::emit`** — ahead-of-time Rust-source emitter: a planned
+  `Program` → `const PROGRAM` source text for rustc (batch-only, no
+  sqlite-rs equivalent). Feature `emit-batch` (default on, needs
+  `codegen-batch`).
 
 ## Feature flags
 
@@ -71,8 +73,8 @@ crate boundaries.
 db-core = { git = "...", default-features = false, features = ["parser-column", "vm-batch", "codegen-batch", "emit-batch"] }
 ```
 
-`default = ["parser-column", "vm-batch", "codegen-batch", "emit-batch"]` so a plain
-`cargo test` exercises real content. A consumer that only needs one
+The default features cover every execution mode (`storage-s3` is opt-in; the
+list is in `Cargo.toml`), so a plain `cargo test` exercises them. A consumer that only needs one
 execution mode sets `default-features = false` and lists exactly the
 features it uses — the others' modules and any dependencies they alone need
 then never compile.
