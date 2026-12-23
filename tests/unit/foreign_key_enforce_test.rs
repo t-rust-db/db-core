@@ -1072,3 +1072,27 @@ fn a_table_with_a_trigger_is_not_written() {
         "1\n1\n"
     );
 }
+
+#[test]
+fn an_update_beside_a_broken_key_is_not_checked_against_it() {
+    let setup = "CREATE TABLE p(id INTEGER PRIMARY KEY, x);
+        CREATE TABLE d(v REFERENCES nowhere, y);
+        CREATE TABLE e(v REFERENCES p(x), y);
+        CREATE TABLE r(id INTEGER PRIMARY KEY REFERENCES nowhere, y);
+        INSERT INTO d VALUES (NULL,0);
+        INSERT INTO e VALUES (NULL,0);";
+    differential(
+        setup,
+        &["d", "e", "r"],
+        &[
+            "UPDATE d SET y = 2",
+            "UPDATE e SET y = 2",
+            "UPDATE r SET y = 2",
+            "UPDATE d SET v = 1",
+            "UPDATE e SET v = v",
+            "UPDATE r SET rowid = 5",
+            "DELETE FROM d",
+            "DELETE FROM e",
+        ],
+    );
+}

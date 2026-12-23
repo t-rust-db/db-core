@@ -30,7 +30,7 @@ use crate::codegen::row::stmt::insert::cached_create_table;
 use crate::parser::ast::{
     ColumnConstraint, CreateTable, ForeignKeyAction, ForeignKeyClause, Pragma, TableConstraint,
 };
-use crate::parser::row::error::{parse_delete, parse_pragma, ParseOutcome};
+use crate::parser::row::error::{parse_delete, parse_pragma, parse_update, ParseOutcome};
 use crate::parser::row::tokenizer::{Keyword, TokenKind, Tokenizer};
 use crate::schema::{autoindexes, TableSchema};
 use crate::value::{Collation, Value};
@@ -167,6 +167,34 @@ fn says_replace(sql: &str) -> bool {
     Tokenizer::tokenize(sql)
         .iter()
         .any(|t| matches!(t.kind, TokenKind::Keyword(Keyword::REPLACE)))
+}
+
+/// The columns `stmt` assigns, when it is an `UPDATE`.
+fn assigned_columns(stmt: &str) -> Option<Vec<String>> {
+    let ParseOutcome::Accepted(update) = parse_update(stmt) else {
+        return None;
+    };
+    Some(
+        update
+            .assignments
+            .into_iter()
+            .flat_map(|a| a.columns)
+            .collect(),
+    )
+}
+
+/// Whether assigning `assigned` can change the `columns` of `table`.
+fn assigns(table: &TableSchema, assigned: &[String], columns: &[String]) -> bool {
+    assigned.iter().any(|name| {
+        let rowid = ["rowid", "_rowid_", "oid"]
+            .iter()
+            .any(|r| name.eq_ignore_ascii_case(r))
+            && column_index(table, name).is_none();
+        columns.iter().any(|c| {
+            c.eq_ignore_ascii_case(name)
+                || rowid && column_index(table, c).is_some_and(|i| table.rowid_alias == Some(i))
+        })
+    })
 }
 
 /// Records that `table` has rows deleted or updated; whether that is new.
@@ -553,6 +581,7 @@ impl RowEngine {
             .collect();
         self.add_action_targets(&mut written)?;
 
+        let assigned = assigned_columns(stmt);
         let mut keys = Vec::new();
         let mut databases: Vec<u32> = written.iter().map(|w| w.database).collect();
         databases.sort_unstable();
@@ -595,9 +624,21 @@ impl RowEngine {
                 let written_directly = direct
                     .iter()
                     .any(|(db, name)| *db == database && name.eq_ignore_ascii_case(&child.name));
+                // No action of the statement's writes to this child.
+                let only_stmt = declared_keys
+                    .iter()
+                    .all(|d| entry(&d.clause.table).is_none());
                 for declared in declared_keys {
                     let parent = entry(&declared.clause.table);
                     if parent.is_none() && entry(&child.name).is_none_or(|c| c.dropped) {
+                        continue;
+                    }
+                    // sqlite3 does not look at a key whose columns an
+                    // `UPDATE` leaves alone, even one it cannot resolve.
+                    let untouched = assigned
+                        .as_deref()
+                        .is_some_and(|a| !assigns(child, a, &declared.columns));
+                    if parent.is_none() && written_directly && only_stmt && untouched {
                         continue;
                     }
                     let Some(mut key) = resolve(child, &declared, &tables, name, dropping)? else {
