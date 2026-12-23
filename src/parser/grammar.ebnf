@@ -327,7 +327,7 @@ primary         ::= column-ref
                    | FLOAT
                    | STRING
                    | "(" expr ")"
-                   | "EXTRACT" "(" identifier "FROM" expr ")" ;
+                   | "EXTRACT" "(" IDENT "FROM" expr ")" ;
                      (* #1046: column-dialect only -- the tokenizer emits
                         an EXTRACT token only in subscript mode, so in
                         sqlite-rs's dialect `extract` stays an identifier
