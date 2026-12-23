@@ -190,6 +190,7 @@ lint: ## Run clippy (deny warnings), check formatting, and the panic-allow polic
 	cargo clippy --all-targets --all-features -- -D warnings
 	cargo fmt --all -- --check
 	$(MAKE) check-panic-allows
+	tools/ci_docs_only_test.sh
 
 # The panic lints in Cargo.toml are a *production* rule (ADR 0015):
 # production returns typed errors, tests fail fast. clippy.toml's
