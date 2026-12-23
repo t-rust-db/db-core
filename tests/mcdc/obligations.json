@@ -60720,6 +60720,16 @@
     "wildcard_risk": false
   },
   {
+    "id": "test_rng_cases_13153f5f",
+    "file": "src/test_rng.rs",
+    "line": 11,
+    "decision": "std::env::var_os(\"DB_CORE_FULL_TESTS\").is_some()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "types_from_14b8f658",
     "file": "src/types.rs",
     "line": 36,
