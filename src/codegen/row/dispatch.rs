@@ -18,7 +18,7 @@ use crate::parser::row::error::{
     parse_create_view, parse_delete, parse_drop_index, parse_drop_table, parse_drop_view,
     parse_explain, parse_insert, parse_pragma, parse_rollback, parse_select, parse_update,
 };
-use crate::vm::row::{Instruction, Opcode, Program, P4};
+use crate::vm::row::{Instruction, Opcode, Program, OPFLAG_P2ISREG, P4};
 
 use super::stmt::insert::compile_insert_with_catalog;
 use super::{
@@ -546,6 +546,53 @@ fn no_op_program() -> Program {
     em.finish()
 }
 
+/// Refuses a `program` that touches a table whose stored `CREATE TABLE`
+/// text the parser cannot read (#1067). The rowid alias, implicit indexes
+/// and `WITHOUT ROWID` layout all come from that text, so running anyway
+/// returns wrong rows and leaves index entries behind.
+fn reject_unreadable_tables(
+    program: Program,
+    schemas: &[TableSchema],
+) -> Result<Program, DispatchError> {
+    for schema in schemas {
+        if !program.instructions.iter().any(|i| touches(i, schema)) {
+            continue;
+        }
+        if let Some(reason) = schema.unreadable_definition() {
+            return Err(CodegenError::Unsupported { reason }.into());
+        }
+    }
+    Ok(program)
+}
+
+/// Whether `instruction` reads or writes `schema`'s table or an index on it.
+fn touches(instruction: &Instruction, schema: &TableSchema) -> bool {
+    let root_of = |page: i32, database: i32| {
+        database == schema.database_p3()
+            && u32::try_from(page).is_ok_and(|page| {
+                page == schema.root_page || schema.indexes.iter().any(|i| i.root_page == page)
+            })
+    };
+    match instruction.opcode {
+        Opcode::OpenRead | Opcode::OpenWrite if instruction.p5 & OPFLAG_P2ISREG == 0 => {
+            root_of(instruction.p2, instruction.p3)
+        }
+        Opcode::Count => root_of(instruction.p1, instruction.p3),
+        _ => match &instruction.p4 {
+            P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),
+            P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),
+            P4::DropIndex { name, .. } => schema
+                .indexes
+                .iter()
+                .any(|i| i.name.eq_ignore_ascii_case(name)),
+            P4::Analyze { targets } => targets
+                .iter()
+                .any(|t| t.table_name.eq_ignore_ascii_case(&schema.name)),
+            _ => false,
+        },
+    }
+}
+
 /// Parses `sql`, picks the compiler for its leading keyword(s), and
 /// compiles it against `schemas` — the `exec <file> "<SQL>"` CLI
 /// subcommand's core (#215's write-path CLI surface), shared by any
@@ -553,6 +600,15 @@ fn no_op_program() -> Program {
 /// TABLE/CREATE INDEX/DROP TABLE/DROP INDEX statement against a known
 /// catalog.
 pub fn compile_statement(
+    sql: &str,
+    schemas: &[TableSchema],
+    views: &[ViewSchema],
+) -> Result<Program, DispatchError> {
+    let program = dispatch_statement(sql, schemas, views)?;
+    reject_unreadable_tables(program, schemas)
+}
+
+fn dispatch_statement(
     sql: &str,
     schemas: &[TableSchema],
     views: &[ViewSchema],
@@ -743,6 +799,16 @@ fn readable_catalog(schemas: &[TableSchema]) -> std::borrow::Cow<'_, [TableSchem
 /// name (empty when the caller has none -- every cost decision then
 /// falls back to its no-stats default).
 pub fn compile_select_statement(
+    select: &Select,
+    schemas: &[TableSchema],
+    views: &[ViewSchema],
+    stats_by_table: &HashMap<String, Stats>,
+) -> Result<Program, DispatchError> {
+    let program = select_program(select, schemas, views, stats_by_table)?;
+    reject_unreadable_tables(program, schemas)
+}
+
+fn select_program(
     select: &Select,
     schemas: &[TableSchema],
     views: &[ViewSchema],
