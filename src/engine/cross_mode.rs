@@ -50,6 +50,9 @@ pub fn scan_table_as_batch(
     columns: &[String],
 ) -> Result<Batch, EngineError> {
     let schema = engine.table_schema(table)?;
+    if let Some(reason) = schema.unreadable_definition() {
+        return Err(EngineError::new(ErrorKind::Execute, reason));
+    }
     engine
         .with_storage(|pager, header| materialize_table(pager, header, &schema, columns))
         .map_err(|e| EngineError::new(ErrorKind::Execute, e.to_string()))

@@ -75,6 +75,29 @@ impl TableSchema {
         self
     }
 
+    /// Why this table must not be read or written (#1067): the message
+    /// for a stored `CREATE TABLE` text the parser cannot read. The rowid
+    /// alias, implicit indexes and `WITHOUT ROWID` layout all come from
+    /// that text. `None` for a readable table, a virtual table, or a
+    /// hand-built schema that carries no text.
+    #[cfg(any(feature = "codegen-row", feature = "engine-row"))]
+    pub(crate) fn unreadable_definition(&self) -> Option<String> {
+        use crate::parser::row::error::ParseOutcome;
+        if self.is_virtual || self.sql.is_empty() {
+            return None;
+        }
+        let why = match crate::parser::row::parse_create_table(&self.sql) {
+            ParseOutcome::Accepted(_) => return None,
+            ParseOutcome::Unsupported { message, .. } | ParseOutcome::Invalid { message, .. } => {
+                message
+            }
+        };
+        Some(format!(
+            "cannot use table {}: unsupported syntax in its definition: {why}",
+            self.name
+        ))
+    }
+
     /// [`TableSchema::database`] as the P3 operand of a cursor open on
     /// this table or one of its indexes. An index past `i32::MAX` names
     /// no database, so it saturates (and the VM rejects it) rather than
