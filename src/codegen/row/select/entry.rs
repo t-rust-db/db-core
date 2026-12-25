@@ -285,6 +285,7 @@ where
         is_virtual: false,
         sql: String::new(),
         indexes: vec![],
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     });
     let (first, count) = compile_row_values(em, reg, &no_table, &cols, -1, false, catalog)?;
@@ -816,6 +817,7 @@ where
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     };
     // A compound's ORDER BY names its own output columns (#939).

@@ -576,6 +576,7 @@ where
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     });
 

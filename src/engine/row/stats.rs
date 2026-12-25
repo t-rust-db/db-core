@@ -189,6 +189,7 @@ mod tests {
             is_virtual: false,
             sql: "CREATE TABLE sqlite_stat1(tbl,idx,stat)".to_string(),
             indexes: vec![],
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
         .with_computed_rowid_alias()];

@@ -3582,7 +3582,7 @@
   {
     "id": "codegen_row_analyze_compiles_to_init_analyze_halt_66f334c1",
     "file": "src/codegen/row/analyze.rs",
-    "line": 97,
+    "line": 98,
     "decision": "match &program.instructions[1].p4 {\n            P4::Analyze { targets } => {\n                assert_eq!(targets.len(), 1);\n                assert_eq!(targets[0].table_name, \"t\");\n                assert_eq!(targets[0].table_root_page, 2);\n            }\n            other => panic!(\"expected P4::Analyze, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3592,7 +3592,7 @@
   {
     "id": "codegen_row_analyze_bakes_every_index_on_the_target_table_6b142c68",
     "file": "src/codegen/row/analyze.rs",
-    "line": 118,
+    "line": 119,
     "decision": "match &program.instructions[1].p4 {\n            P4::Analyze { targets } => {\n                assert_eq!(targets[0].indexes.len(), 1);\n                assert_eq!(targets[0].indexes[0].index_name, \"idx_a\");\n                assert_eq!(targets[0].indexes[0].root_page, 3);\n            }\n            other => panic!(\"expected P4::Analyze, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3752,7 +3752,7 @@
   {
     "id": "codegen_row_ddl_create_index_resolves_column_and_carries_verbatim_sql_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 306,
+    "line": 307,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3762,7 +3762,7 @@
   {
     "id": "codegen_row_ddl_create_index_resolves_column_and_carries_verbatim_sql_b80062f7",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 312,
+    "line": 313,
     "decision": "match &program.instructions[1].p4 {\n            P4::CreateIndex {\n                name,\n                column_indices,\n                sql: got_sql,\n                ..\n            } => {\n                assert_eq!(name, \"idx_t_b\");\n                assert_eq!(column_indices, &vec![1]);\n                assert_eq!(got_sql, sql);\n            }\n            other => panic!(\"expected P4::CreateIndex, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3772,7 +3772,7 @@
   {
     "id": "codegen_row_ddl_create_index_desc_columns_travel_as_flags_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 330,
+    "line": 331,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3782,7 +3782,7 @@
   {
     "id": "codegen_row_ddl_create_index_desc_columns_travel_as_flags_9ac24778",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 335,
+    "line": 336,
     "decision": "match &program.instructions[1].p4 {\n            P4::CreateIndex { desc, .. } => assert_eq!(desc, &vec![false, true]),\n            other => panic!(\"expected P4::CreateIndex, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3792,7 +3792,7 @@
   {
     "id": "codegen_row_ddl_create_index_expression_columns_are_populated_by_a_row_loop_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 346,
+    "line": 347,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3802,7 +3802,7 @@
   {
     "id": "codegen_row_ddl_create_index_expression_columns_are_populated_by_a_row_loop_6db07d40",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 356,
+    "line": 357,
     "decision": "match &program.instructions[1].p4 {\n            P4::CreateIndex { root_reg, .. } => assert!(root_reg.is_some()),\n            other => panic!(\"expected P4::CreateIndex, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3812,7 +3812,7 @@
   {
     "id": "codegen_row_ddl_create_index_a_partial_index_is_refused_rather_than_built_over_every_row_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 371,
+    "line": 372,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3822,7 +3822,7 @@
   {
     "id": "codegen_row_ddl_create_index_populates_by_program_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 383,
+    "line": 384,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3832,7 +3832,7 @@
   {
     "id": "codegen_row_ddl_create_index_rejects_unresolvable_column_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 419,
+    "line": 420,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3842,7 +3842,7 @@
   {
     "id": "codegen_row_ddl_create_index_rejects_unresolvable_column_256cb70f",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 424,
+    "line": 425,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"can't resolve\"), \"{reason}\");\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3852,7 +3852,7 @@
   {
     "id": "codegen_row_ddl_create_index_rejects_out_of_bounds_span_fbf18c27",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 435,
+    "line": 436,
     "decision": "match parse_create_index(sql) {\n            ParseOutcome::Accepted(c) => c,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -3862,7 +3862,7 @@
   {
     "id": "codegen_row_ddl_create_index_rejects_out_of_bounds_span_a9ccfc41",
     "file": "src/codegen/row/ddl/create_index.rs",
-    "line": 442,
+    "line": 443,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"out of bounds\"), \"{reason}\");\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4280,10 +4280,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_name_taken_5ce78ec3",
+    "id": "codegen_row_dispatch_name_taken_202bbf30",
     "file": "src/codegen/row/dispatch.rs",
     "line": 196,
-    "decision": "schemas\n        .iter()\n        .flat_map(|s| &s.indexes)\n        .any(|idx| idx.name.eq_ignore_ascii_case(name))",
+    "decision": "schemas\n        .iter()\n        .flat_map(TableSchema::all_indexes)\n        .any(|idx| idx.name.eq_ignore_ascii_case(name))",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -4460,10 +4460,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_dispatch_create_index_121270d9",
+    "id": "codegen_row_dispatch_dispatch_create_index_910343cd",
     "file": "src/codegen/row/dispatch.rs",
     "line": 422,
-    "decision": "match parse_create_index(sql) {\n        ParseOutcome::Accepted(ci) => {\n            let schema = schemas\n                .iter()\n                .find(|s| s.name.eq_ignore_ascii_case(&ci.table))\n                .ok_or_else(|| DispatchError::NoSuchTable(ci.table.clone()))?;\n            // A table or view of that name is a clash across kinds: an\n            // error even with `IF NOT EXISTS` (#562). Checked after the\n            // target table, as sqlite3 does.\n            if schemas\n                .iter()\n                .any(|s| s.name.eq_ignore_ascii_case(&ci.name))\n                || views.iter().any(|v| v.name.eq_ignore_ascii_case(&ci.name))\n            {\n                return Err(DispatchError::NameTakenByOtherKind {\n                    name: ci.name,\n                    index: false,\n                });\n            }\n            let exists = schemas\n                .iter()\n                .flat_map(|s| &s.indexes)\n                .any(|idx| idx.name.eq_ignore_ascii_case(&ci.name));\n            if exists {\n                if ci.if_not_exists {\n                    return Ok(no_op_program());\n                }\n                return Err(DispatchError::IndexAlreadyExists(ci.name));\n            }\n            Ok(compile_create_index(&ci, schema, sql)?)\n        }\n        other => Err(parse_error(other)),\n    }",
+    "decision": "match parse_create_index(sql) {\n        ParseOutcome::Accepted(ci) => {\n            let schema = schemas\n                .iter()\n                .find(|s| s.name.eq_ignore_ascii_case(&ci.table))\n                .ok_or_else(|| DispatchError::NoSuchTable(ci.table.clone()))?;\n            // A table or view of that name is a clash across kinds: an\n            // error even with `IF NOT EXISTS` (#562). Checked after the\n            // target table, as sqlite3 does.\n            if schemas\n                .iter()\n                .any(|s| s.name.eq_ignore_ascii_case(&ci.name))\n                || views.iter().any(|v| v.name.eq_ignore_ascii_case(&ci.name))\n            {\n                return Err(DispatchError::NameTakenByOtherKind {\n                    name: ci.name,\n                    index: false,\n                });\n            }\n            let exists = schemas\n                .iter()\n                .flat_map(TableSchema::all_indexes)\n                .any(|idx| idx.name.eq_ignore_ascii_case(&ci.name));\n            if exists {\n                if ci.if_not_exists {\n                    return Ok(no_op_program());\n                }\n                return Err(DispatchError::IndexAlreadyExists(ci.name));\n            }\n            Ok(compile_create_index(&ci, schema, sql)?)\n        }\n        other => Err(parse_error(other)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -4580,10 +4580,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_dispatch_drop_index_31b9f9cf",
+    "id": "codegen_row_dispatch_dispatch_drop_index_cce0ca21",
     "file": "src/codegen/row/dispatch.rs",
     "line": 517,
-    "decision": "match parse_drop_index(sql) {\n        ParseOutcome::Accepted(di) => {\n            let root_page = schemas\n                .iter()\n                .flat_map(|s| &s.indexes)\n                .find(|idx| idx.name.eq_ignore_ascii_case(&di.name))\n                .map(|idx| idx.root_page);\n            match root_page {\n                Some(root_page) => Ok(compile_drop_index(&di, root_page)?),\n                // sqlite3: `DROP INDEX IF EXISTS` on an unknown name is a\n                // no-op, not `no such index` (found by make fuzz-sql).\n                None if di.if_exists => Ok(no_op_program()),\n                None => Err(DispatchError::NoSuchIndex(di.name)),\n            }\n        }\n        other => Err(parse_error(other)),\n    }",
+    "decision": "match parse_drop_index(sql) {\n        ParseOutcome::Accepted(di) => {\n            let root_page = schemas\n                .iter()\n                .flat_map(TableSchema::all_indexes)\n                .find(|idx| idx.name.eq_ignore_ascii_case(&di.name))\n                .map(|idx| idx.root_page);\n            match root_page {\n                Some(root_page) => Ok(compile_drop_index(&di, root_page)?),\n                // sqlite3: `DROP INDEX IF EXISTS` on an unknown name is a\n                // no-op, not `no such index` (found by make fuzz-sql).\n                None if di.if_exists => Ok(no_op_program()),\n                None => Err(DispatchError::NoSuchIndex(di.name)),\n            }\n        }\n        other => Err(parse_error(other)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -4630,10 +4630,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_touches_c25b2a87",
+    "id": "codegen_row_dispatch_touches_5a1afd3d",
     "file": "src/codegen/row/dispatch.rs",
     "line": 576,
-    "decision": "match instruction.opcode {\n        Opcode::OpenRead | Opcode::OpenWrite if instruction.p5 & OPFLAG_P2ISREG == 0 => {\n            root_of(instruction.p2, instruction.p3)\n        }\n        Opcode::Count => root_of(instruction.p1, instruction.p3),\n        _ => match &instruction.p4 {\n            P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),\n            P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),\n            P4::DropIndex { name, .. } => schema\n                .indexes\n                .iter()\n                .any(|i| i.name.eq_ignore_ascii_case(name)),\n            P4::Analyze { targets } => targets\n                .iter()\n                .any(|t| t.table_name.eq_ignore_ascii_case(&schema.name)),\n            _ => false,\n        },\n    }",
+    "decision": "match instruction.opcode {\n        Opcode::OpenRead | Opcode::OpenWrite if instruction.p5 & OPFLAG_P2ISREG == 0 => {\n            root_of(instruction.p2, instruction.p3)\n        }\n        Opcode::Count => root_of(instruction.p1, instruction.p3),\n        _ => match &instruction.p4 {\n            P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),\n            P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),\n            P4::DropIndex { name, .. } => schema\n                .all_indexes()\n                .any(|i| i.name.eq_ignore_ascii_case(name)),\n            P4::Analyze { targets } => targets\n                .iter()\n                .any(|t| t.table_name.eq_ignore_ascii_case(&schema.name)),\n            _ => false,\n        },\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -4650,20 +4650,20 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_touches_661c6eb5",
+    "id": "codegen_row_dispatch_touches_a1cb0979",
     "file": "src/codegen/row/dispatch.rs",
     "line": 581,
-    "decision": "match &instruction.p4 {\n            P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),\n            P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),\n            P4::DropIndex { name, .. } => schema\n                .indexes\n                .iter()\n                .any(|i| i.name.eq_ignore_ascii_case(name)),\n            P4::Analyze { targets } => targets\n                .iter()\n                .any(|t| t.table_name.eq_ignore_ascii_case(&schema.name)),\n            _ => false,\n        }",
+    "decision": "match &instruction.p4 {\n            P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),\n            P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),\n            P4::DropIndex { name, .. } => schema\n                .all_indexes()\n                .any(|i| i.name.eq_ignore_ascii_case(name)),\n            P4::Analyze { targets } => targets\n                .iter()\n                .any(|t| t.table_name.eq_ignore_ascii_case(&schema.name)),\n            _ => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": true
   },
   {
-    "id": "codegen_row_dispatch_dispatch_statement_16460691",
+    "id": "codegen_row_dispatch_dispatch_statement_52b68d3e",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 625,
-    "decision": "match head {\n        \"BEGIN\" => match parse_begin(sql) {\n            ParseOutcome::Accepted(begin) => Ok(compile_begin(&begin)),\n            other => Err(parse_error(other)),\n        },\n        \"COMMIT\" | \"END\" => match parse_commit(sql) {\n            ParseOutcome::Accepted(commit) => Ok(compile_commit(&commit)),\n            other => Err(parse_error(other)),\n        },\n        \"ROLLBACK\" => match parse_rollback(sql) {\n            ParseOutcome::Accepted(rollback) => Ok(compile_rollback(&rollback)),\n            other => Err(parse_error(other)),\n        },\n        \"PRAGMA\" => match parse_pragma(sql) {\n            ParseOutcome::Accepted(pragma) => Ok(compile_pragma(&pragma)),\n            other => Err(parse_error(other)),\n        },\n        \"ANALYZE\" => match parse_analyze(sql) {\n            ParseOutcome::Accepted(analyze) => {\n                let targets: Vec<&TableSchema> = match &analyze.target {\n                    None => schemas.iter().collect(),\n                    Some(name) => {\n                        if let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))\n                        {\n                            vec![schema]\n                        } else if views.iter().any(|v| v.name.eq_ignore_ascii_case(name)) {\n                            // sqlite3 accepts `ANALYZE <view>` and does\n                            // nothing (a view has no rows to count; #945).\n                            Vec::new()\n                        } else if schemas\n                            .iter()\n                            .flat_map(|s| &s.indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))\n                        {\n                            // Real SQLite also accepts `ANALYZE index-name`\n                            // (analyzing just that index's owning table) —\n                            // syntactically valid, but out of this MVP's\n                            // scope (spec 011/Req 1), so `Unsupported`\n                            // rather than the `NoSuchTable` a genuinely\n                            // unknown name gets below.\n                            return Err(CodegenError::Unsupported {\n                                reason: format!(\n                                    \"ANALYZE of a single index ({name:?}) is not yet supported\"\n                                ),\n                            }\n                            .into());\n                        } else {\n                            return Err(DispatchError::NoSuchTable(name.clone()));\n                        }\n                    }\n                };\n                Ok(compile_analyze(&targets)?)\n            }\n            other => Err(parse_error(other)),\n        },\n        // db-core addition (#219): sqlite-rs dispatches SELECT from its\n        // CLI binary (`src/bin/sqlite-rs/query.rs::compile_select_program`),\n        // which db-core has no counterpart for -- so that function's pure\n        // half lives here as [`compile_select_statement`] /\n        // [`explain_select_statement`], and `compile_statement` covers the\n        // whole statement vocabulary as a library entry point. `WITH` is a\n        // `SELECT`'s CTE prefix (only `Select` carries a `with_clause`).\n        \"SELECT\" | \"WITH\" => match parse_select(sql) {\n            ParseOutcome::Accepted(select) => {\n                compile_select_statement(&select, schemas, views, &HashMap::new())\n            }\n            // #939: `WITH … INSERT`; anything else keeps the SELECT error.\n            other if head == \"WITH\" => dispatch_with_led(sql, schemas, views, other),\n            other => Err(parse_error(other)),\n        },\n        \"EXPLAIN\" => match parse_explain(sql) {\n            ParseOutcome::Accepted(explain) => {\n                if !explain.query_plan {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"bare EXPLAIN (opcode listing) is not yet supported\".to_string(),\n                    }\n                    .into());\n                }\n                // #524: `EXPLAIN QUERY PLAN` renders the join planner's\n                // EQP output, which only exists for a `SELECT` — parsing\n                // now accepts `EXPLAIN UPDATE`/`EXPLAIN DELETE` (bare\n                // `EXPLAIN`'s opcode dump), but there's no equivalent\n                // \"query plan\" summary for a write statement to render.\n                let select = match &explain.body {\n                    crate::parser::ast::ExplainBody::Select(select) => select,\n                    crate::parser::ast::ExplainBody::Update(_)\n                    | crate::parser::ast::ExplainBody::Delete(_) => {\n                        return Err(CodegenError::Unsupported {\n                            reason: \"EXPLAIN QUERY PLAN over UPDATE/DELETE is not supported\"\n                                .to_string(),\n                        }\n                        .into());\n                    }\n                };\n                let rows = explain_select_statement(select, schemas, views, &HashMap::new())?;\n                Ok(compile_eqp_program(&rows))\n            }\n            other => Err(parse_error(other)),\n        },\n        \"INSERT\" => match parse_insert(sql) {\n            ParseOutcome::Accepted(insert) => dispatch_insert(*insert, schemas, views),\n            other => Err(parse_error(other)),\n        },\n        \"UPDATE\" => match parse_update(sql) {\n            ParseOutcome::Accepted(update) => dispatch_update(*update, schemas, views),\n            other => Err(parse_error(other)),\n        },\n        \"DELETE\" => match parse_delete(sql) {\n            ParseOutcome::Accepted(delete) => dispatch_delete(*delete, schemas, views),\n            other => Err(parse_error(other)),\n        },\n        \"CREATE\" if second == \"TABLE\" => dispatch_create_table(sql, schemas, views),\n        \"CREATE\" if second == \"VIEW\" => dispatch_create_view(sql, schemas, views),\n        \"CREATE\" if is_create_index => dispatch_create_index(sql, schemas, views),\n        \"DROP\" if second == \"TABLE\" => dispatch_drop_table(sql, schemas, views),\n        \"DROP\" if second == \"INDEX\" => dispatch_drop_index(sql, schemas),\n        \"DROP\" if second == \"VIEW\" => dispatch_drop_view(sql, schemas, views),\n        // Reports the statement's actual leading word (uppercased, as\n        // before), not `canonical`'s `\"\"` sentinel — this is a cold\n        // path, so the one allocation is free.\n        _ => Err(DispatchError::Unrecognized(first_word.to_ascii_uppercase())),\n    }",
+    "line": 624,
+    "decision": "match head {\n        \"BEGIN\" => match parse_begin(sql) {\n            ParseOutcome::Accepted(begin) => Ok(compile_begin(&begin)),\n            other => Err(parse_error(other)),\n        },\n        \"COMMIT\" | \"END\" => match parse_commit(sql) {\n            ParseOutcome::Accepted(commit) => Ok(compile_commit(&commit)),\n            other => Err(parse_error(other)),\n        },\n        \"ROLLBACK\" => match parse_rollback(sql) {\n            ParseOutcome::Accepted(rollback) => Ok(compile_rollback(&rollback)),\n            other => Err(parse_error(other)),\n        },\n        \"PRAGMA\" => match parse_pragma(sql) {\n            ParseOutcome::Accepted(pragma) => Ok(compile_pragma(&pragma)),\n            other => Err(parse_error(other)),\n        },\n        \"ANALYZE\" => match parse_analyze(sql) {\n            ParseOutcome::Accepted(analyze) => {\n                let targets: Vec<&TableSchema> = match &analyze.target {\n                    None => schemas.iter().collect(),\n                    Some(name) => {\n                        if let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))\n                        {\n                            vec![schema]\n                        } else if views.iter().any(|v| v.name.eq_ignore_ascii_case(name)) {\n                            // sqlite3 accepts `ANALYZE <view>` and does\n                            // nothing (a view has no rows to count; #945).\n                            Vec::new()\n                        } else if schemas\n                            .iter()\n                            .flat_map(TableSchema::all_indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))\n                        {\n                            // Real SQLite also accepts `ANALYZE index-name`\n                            // (analyzing just that index's owning table) —\n                            // syntactically valid, but out of this MVP's\n                            // scope (spec 011/Req 1), so `Unsupported`\n                            // rather than the `NoSuchTable` a genuinely\n                            // unknown name gets below.\n                            return Err(CodegenError::Unsupported {\n                                reason: format!(\n                                    \"ANALYZE of a single index ({name:?}) is not yet supported\"\n                                ),\n                            }\n                            .into());\n                        } else {\n                            return Err(DispatchError::NoSuchTable(name.clone()));\n                        }\n                    }\n                };\n                Ok(compile_analyze(&targets)?)\n            }\n            other => Err(parse_error(other)),\n        },\n        // db-core addition (#219): sqlite-rs dispatches SELECT from its\n        // CLI binary (`src/bin/sqlite-rs/query.rs::compile_select_program`),\n        // which db-core has no counterpart for -- so that function's pure\n        // half lives here as [`compile_select_statement`] /\n        // [`explain_select_statement`], and `compile_statement` covers the\n        // whole statement vocabulary as a library entry point. `WITH` is a\n        // `SELECT`'s CTE prefix (only `Select` carries a `with_clause`).\n        \"SELECT\" | \"WITH\" => match parse_select(sql) {\n            ParseOutcome::Accepted(select) => {\n                compile_select_statement(&select, schemas, views, &HashMap::new())\n            }\n            // #939: `WITH … INSERT`; anything else keeps the SELECT error.\n            other if head == \"WITH\" => dispatch_with_led(sql, schemas, views, other),\n            other => Err(parse_error(other)),\n        },\n        \"EXPLAIN\" => match parse_explain(sql) {\n            ParseOutcome::Accepted(explain) => {\n                if !explain.query_plan {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"bare EXPLAIN (opcode listing) is not yet supported\".to_string(),\n                    }\n                    .into());\n                }\n                // #524: `EXPLAIN QUERY PLAN` renders the join planner's\n                // EQP output, which only exists for a `SELECT` — parsing\n                // now accepts `EXPLAIN UPDATE`/`EXPLAIN DELETE` (bare\n                // `EXPLAIN`'s opcode dump), but there's no equivalent\n                // \"query plan\" summary for a write statement to render.\n                let select = match &explain.body {\n                    crate::parser::ast::ExplainBody::Select(select) => select,\n                    crate::parser::ast::ExplainBody::Update(_)\n                    | crate::parser::ast::ExplainBody::Delete(_) => {\n                        return Err(CodegenError::Unsupported {\n                            reason: \"EXPLAIN QUERY PLAN over UPDATE/DELETE is not supported\"\n                                .to_string(),\n                        }\n                        .into());\n                    }\n                };\n                let rows = explain_select_statement(select, schemas, views, &HashMap::new())?;\n                Ok(compile_eqp_program(&rows))\n            }\n            other => Err(parse_error(other)),\n        },\n        \"INSERT\" => match parse_insert(sql) {\n            ParseOutcome::Accepted(insert) => dispatch_insert(*insert, schemas, views),\n            other => Err(parse_error(other)),\n        },\n        \"UPDATE\" => match parse_update(sql) {\n            ParseOutcome::Accepted(update) => dispatch_update(*update, schemas, views),\n            other => Err(parse_error(other)),\n        },\n        \"DELETE\" => match parse_delete(sql) {\n            ParseOutcome::Accepted(delete) => dispatch_delete(*delete, schemas, views),\n            other => Err(parse_error(other)),\n        },\n        \"CREATE\" if second == \"TABLE\" => dispatch_create_table(sql, schemas, views),\n        \"CREATE\" if second == \"VIEW\" => dispatch_create_view(sql, schemas, views),\n        \"CREATE\" if is_create_index => dispatch_create_index(sql, schemas, views),\n        \"DROP\" if second == \"TABLE\" => dispatch_drop_table(sql, schemas, views),\n        \"DROP\" if second == \"INDEX\" => dispatch_drop_index(sql, schemas),\n        \"DROP\" if second == \"VIEW\" => dispatch_drop_view(sql, schemas, views),\n        // Reports the statement's actual leading word (uppercased, as\n        // before), not `canonical`'s `\"\"` sentinel — this is a cold\n        // path, so the one allocation is free.\n        _ => Err(DispatchError::Unrecognized(first_word.to_ascii_uppercase())),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -4672,7 +4672,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_4ca02b2c",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 737,
+    "line": 736,
     "decision": "second == \"TABLE\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -4682,7 +4682,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_fc01ca5d",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 738,
+    "line": 737,
     "decision": "second == \"VIEW\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -4692,7 +4692,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_cbbea3d0",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 739,
+    "line": 738,
     "decision": "is_create_index",
     "conditions": 1,
     "vectors_required": 2,
@@ -4702,7 +4702,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_4ca02b2c_2",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 740,
+    "line": 739,
     "decision": "second == \"TABLE\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -4712,7 +4712,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_65522442",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 741,
+    "line": 740,
     "decision": "second == \"INDEX\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -4722,7 +4722,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_fc01ca5d_2",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 742,
+    "line": 741,
     "decision": "second == \"VIEW\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -4732,7 +4732,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_fccee1e4",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 626,
+    "line": 625,
     "decision": "match parse_begin(sql) {\n            ParseOutcome::Accepted(begin) => Ok(compile_begin(&begin)),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4742,7 +4742,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_9440c3d0",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 630,
+    "line": 629,
     "decision": "match parse_commit(sql) {\n            ParseOutcome::Accepted(commit) => Ok(compile_commit(&commit)),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4752,7 +4752,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_48535814",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 634,
+    "line": 633,
     "decision": "match parse_rollback(sql) {\n            ParseOutcome::Accepted(rollback) => Ok(compile_rollback(&rollback)),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4762,7 +4762,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_519398bc",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 638,
+    "line": 637,
     "decision": "match parse_pragma(sql) {\n            ParseOutcome::Accepted(pragma) => Ok(compile_pragma(&pragma)),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4770,20 +4770,20 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_dispatch_statement_ab91f9e7",
+    "id": "codegen_row_dispatch_dispatch_statement_1fd222b1",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 642,
-    "decision": "match parse_analyze(sql) {\n            ParseOutcome::Accepted(analyze) => {\n                let targets: Vec<&TableSchema> = match &analyze.target {\n                    None => schemas.iter().collect(),\n                    Some(name) => {\n                        if let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))\n                        {\n                            vec![schema]\n                        } else if views.iter().any(|v| v.name.eq_ignore_ascii_case(name)) {\n                            // sqlite3 accepts `ANALYZE <view>` and does\n                            // nothing (a view has no rows to count; #945).\n                            Vec::new()\n                        } else if schemas\n                            .iter()\n                            .flat_map(|s| &s.indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))\n                        {\n                            // Real SQLite also accepts `ANALYZE index-name`\n                            // (analyzing just that index's owning table) —\n                            // syntactically valid, but out of this MVP's\n                            // scope (spec 011/Req 1), so `Unsupported`\n                            // rather than the `NoSuchTable` a genuinely\n                            // unknown name gets below.\n                            return Err(CodegenError::Unsupported {\n                                reason: format!(\n                                    \"ANALYZE of a single index ({name:?}) is not yet supported\"\n                                ),\n                            }\n                            .into());\n                        } else {\n                            return Err(DispatchError::NoSuchTable(name.clone()));\n                        }\n                    }\n                };\n                Ok(compile_analyze(&targets)?)\n            }\n            other => Err(parse_error(other)),\n        }",
+    "line": 641,
+    "decision": "match parse_analyze(sql) {\n            ParseOutcome::Accepted(analyze) => {\n                let targets: Vec<&TableSchema> = match &analyze.target {\n                    None => schemas.iter().collect(),\n                    Some(name) => {\n                        if let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))\n                        {\n                            vec![schema]\n                        } else if views.iter().any(|v| v.name.eq_ignore_ascii_case(name)) {\n                            // sqlite3 accepts `ANALYZE <view>` and does\n                            // nothing (a view has no rows to count; #945).\n                            Vec::new()\n                        } else if schemas\n                            .iter()\n                            .flat_map(TableSchema::all_indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))\n                        {\n                            // Real SQLite also accepts `ANALYZE index-name`\n                            // (analyzing just that index's owning table) —\n                            // syntactically valid, but out of this MVP's\n                            // scope (spec 011/Req 1), so `Unsupported`\n                            // rather than the `NoSuchTable` a genuinely\n                            // unknown name gets below.\n                            return Err(CodegenError::Unsupported {\n                                reason: format!(\n                                    \"ANALYZE of a single index ({name:?}) is not yet supported\"\n                                ),\n                            }\n                            .into());\n                        } else {\n                            return Err(DispatchError::NoSuchTable(name.clone()));\n                        }\n                    }\n                };\n                Ok(compile_analyze(&targets)?)\n            }\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_dispatch_statement_69dea8c6",
+    "id": "codegen_row_dispatch_dispatch_statement_bb20a5dd",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 644,
-    "decision": "match &analyze.target {\n                    None => schemas.iter().collect(),\n                    Some(name) => {\n                        if let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))\n                        {\n                            vec![schema]\n                        } else if views.iter().any(|v| v.name.eq_ignore_ascii_case(name)) {\n                            // sqlite3 accepts `ANALYZE <view>` and does\n                            // nothing (a view has no rows to count; #945).\n                            Vec::new()\n                        } else if schemas\n                            .iter()\n                            .flat_map(|s| &s.indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))\n                        {\n                            // Real SQLite also accepts `ANALYZE index-name`\n                            // (analyzing just that index's owning table) —\n                            // syntactically valid, but out of this MVP's\n                            // scope (spec 011/Req 1), so `Unsupported`\n                            // rather than the `NoSuchTable` a genuinely\n                            // unknown name gets below.\n                            return Err(CodegenError::Unsupported {\n                                reason: format!(\n                                    \"ANALYZE of a single index ({name:?}) is not yet supported\"\n                                ),\n                            }\n                            .into());\n                        } else {\n                            return Err(DispatchError::NoSuchTable(name.clone()));\n                        }\n                    }\n                }",
+    "line": 643,
+    "decision": "match &analyze.target {\n                    None => schemas.iter().collect(),\n                    Some(name) => {\n                        if let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))\n                        {\n                            vec![schema]\n                        } else if views.iter().any(|v| v.name.eq_ignore_ascii_case(name)) {\n                            // sqlite3 accepts `ANALYZE <view>` and does\n                            // nothing (a view has no rows to count; #945).\n                            Vec::new()\n                        } else if schemas\n                            .iter()\n                            .flat_map(TableSchema::all_indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))\n                        {\n                            // Real SQLite also accepts `ANALYZE index-name`\n                            // (analyzing just that index's owning table) —\n                            // syntactically valid, but out of this MVP's\n                            // scope (spec 011/Req 1), so `Unsupported`\n                            // rather than the `NoSuchTable` a genuinely\n                            // unknown name gets below.\n                            return Err(CodegenError::Unsupported {\n                                reason: format!(\n                                    \"ANALYZE of a single index ({name:?}) is not yet supported\"\n                                ),\n                            }\n                            .into());\n                        } else {\n                            return Err(DispatchError::NoSuchTable(name.clone()));\n                        }\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -4792,7 +4792,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_b3563fad",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 647,
+    "line": 646,
     "decision": "let Some(schema) =\n                            schemas.iter().find(|s| s.name.eq_ignore_ascii_case(name))",
     "conditions": 1,
     "vectors_required": 2,
@@ -4802,7 +4802,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_15eed7de",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 651,
+    "line": 650,
     "decision": "views.iter().any(|v| v.name.eq_ignore_ascii_case(name))",
     "conditions": 1,
     "vectors_required": 2,
@@ -4810,10 +4810,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_dispatch_dispatch_statement_5ce78ec3",
+    "id": "codegen_row_dispatch_dispatch_statement_202bbf30",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 655,
-    "decision": "schemas\n                            .iter()\n                            .flat_map(|s| &s.indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))",
+    "line": 654,
+    "decision": "schemas\n                            .iter()\n                            .flat_map(TableSchema::all_indexes)\n                            .any(|idx| idx.name.eq_ignore_ascii_case(name))",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -4822,7 +4822,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_d6b1bb90",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 688,
+    "line": 687,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => {\n                compile_select_statement(&select, schemas, views, &HashMap::new())\n            }\n            // #939: `WITH … INSERT`; anything else keeps the SELECT error.\n            other if head == \"WITH\" => dispatch_with_led(sql, schemas, views, other),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4832,7 +4832,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_9722bd24",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 693,
+    "line": 692,
     "decision": "head == \"WITH\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -4842,7 +4842,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_ad467fea",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 696,
+    "line": 695,
     "decision": "match parse_explain(sql) {\n            ParseOutcome::Accepted(explain) => {\n                if !explain.query_plan {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"bare EXPLAIN (opcode listing) is not yet supported\".to_string(),\n                    }\n                    .into());\n                }\n                // #524: `EXPLAIN QUERY PLAN` renders the join planner's\n                // EQP output, which only exists for a `SELECT` — parsing\n                // now accepts `EXPLAIN UPDATE`/`EXPLAIN DELETE` (bare\n                // `EXPLAIN`'s opcode dump), but there's no equivalent\n                // \"query plan\" summary for a write statement to render.\n                let select = match &explain.body {\n                    crate::parser::ast::ExplainBody::Select(select) => select,\n                    crate::parser::ast::ExplainBody::Update(_)\n                    | crate::parser::ast::ExplainBody::Delete(_) => {\n                        return Err(CodegenError::Unsupported {\n                            reason: \"EXPLAIN QUERY PLAN over UPDATE/DELETE is not supported\"\n                                .to_string(),\n                        }\n                        .into());\n                    }\n                };\n                let rows = explain_select_statement(select, schemas, views, &HashMap::new())?;\n                Ok(compile_eqp_program(&rows))\n            }\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4852,7 +4852,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_1f2f1191",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 698,
+    "line": 697,
     "decision": "!explain.query_plan",
     "conditions": 1,
     "vectors_required": 2,
@@ -4862,7 +4862,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_94701bcb",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 709,
+    "line": 708,
     "decision": "match &explain.body {\n                    crate::parser::ast::ExplainBody::Select(select) => select,\n                    crate::parser::ast::ExplainBody::Update(_)\n                    | crate::parser::ast::ExplainBody::Delete(_) => {\n                        return Err(CodegenError::Unsupported {\n                            reason: \"EXPLAIN QUERY PLAN over UPDATE/DELETE is not supported\"\n                                .to_string(),\n                        }\n                        .into());\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4872,7 +4872,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_71283d82",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 725,
+    "line": 724,
     "decision": "match parse_insert(sql) {\n            ParseOutcome::Accepted(insert) => dispatch_insert(*insert, schemas, views),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4882,7 +4882,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_dec9e74a",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 729,
+    "line": 728,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => dispatch_update(*update, schemas, views),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4892,7 +4892,7 @@
   {
     "id": "codegen_row_dispatch_dispatch_statement_603a50d4",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 733,
+    "line": 732,
     "decision": "match parse_delete(sql) {\n            ParseOutcome::Accepted(delete) => dispatch_delete(*delete, schemas, views),\n            other => Err(parse_error(other)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -4902,7 +4902,7 @@
   {
     "id": "codegen_row_dispatch_readable_catalog_7aa9946e",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 775,
+    "line": 774,
     "decision": "!schemas\n        .iter()\n        .any(|s| s.without_rowid && !s.indexes.is_empty())",
     "conditions": 1,
     "vectors_required": 2,
@@ -4912,7 +4912,7 @@
   {
     "id": "codegen_row_dispatch_readable_catalog_92d76ebb",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 785,
+    "line": 784,
     "decision": "s.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -4922,7 +4922,7 @@
   {
     "id": "codegen_row_dispatch_select_program_13fa7590",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 831,
+    "line": 830,
     "decision": "!select.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -4932,7 +4932,7 @@
   {
     "id": "codegen_row_dispatch_select_program_8a16b420",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 840,
+    "line": 839,
     "decision": "from.joins.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -4942,7 +4942,7 @@
   {
     "id": "codegen_row_dispatch_explain_select_statement_8a16b420",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 871,
+    "line": 870,
     "decision": "from.joins.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -4952,7 +4952,7 @@
   {
     "id": "codegen_row_dispatch_explain_87918f89",
     "file": "src/codegen/row/dispatch.rs",
-    "line": 1404,
+    "line": 1403,
     "decision": "match crate::parser::row::error::parse_select(sql) {\n            crate::parser::row::error::ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -6090,9 +6090,19 @@
     "wildcard_risk": true
   },
   {
+    "id": "codegen_row_index_maintenance_refuse_partial_index_45fe4048",
+    "file": "src/codegen/row/index_maintenance.rs",
+    "line": 57,
+    "decision": "match schema.partial_indexes.first() {\n        None => Ok(()),\n        Some(index) => Err(CodegenError::Unsupported {\n            reason: format!(\n                \"writing to table {} is not yet supported: index {} is partial\",\n                schema.name, index.name\n            ),\n        }),\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_index_maintenance_reject_non_binary_key_2a521271",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 63,
+    "line": 78,
     "decision": "col.collation == crate::value::Collation::Binary",
     "conditions": 1,
     "vectors_required": 2,
@@ -6102,7 +6112,7 @@
   {
     "id": "codegen_row_index_maintenance_open_index_cursors_b79bd01c",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 134,
+    "line": 149,
     "decision": "let Some(key) = index_sort_key(index)",
     "conditions": 1,
     "vectors_required": 2,
@@ -6112,7 +6122,7 @@
   {
     "id": "codegen_row_index_maintenance_key_column_expr_ff3428d9",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 166,
+    "line": 181,
     "decision": "column_index(schema, &col.name).is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -6122,7 +6132,7 @@
   {
     "id": "codegen_row_index_maintenance_key_column_expr_63259888",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 175,
+    "line": 190,
     "decision": "match crate::parser::row::parse_select(&format!(\"SELECT {}\", col.name)) {\n        ParseOutcome::Accepted(select) if select.columns.len() == 1 => {\n            match select.columns.into_iter().next() {\n                Some(crate::parser::ast::ResultColumn::Expr { expr, .. }) => Ok(Some(expr)),\n                _ => Err(unresolved()),\n            }\n        }\n        _ => Err(unresolved()),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -6132,7 +6142,7 @@
   {
     "id": "codegen_row_index_maintenance_key_column_expr_b33a7d8d",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 176,
+    "line": 191,
     "decision": "select.columns.len() == 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -6142,7 +6152,7 @@
   {
     "id": "codegen_row_index_maintenance_key_column_expr_a3bbd039",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 177,
+    "line": 192,
     "decision": "match select.columns.into_iter().next() {\n                Some(crate::parser::ast::ResultColumn::Expr { expr, .. }) => Ok(Some(expr)),\n                _ => Err(unresolved()),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -6152,7 +6162,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_b4bda41a",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 216,
+    "line": 231,
     "decision": "exprs.iter().any(Option::is_some)",
     "conditions": 1,
     "vectors_required": 2,
@@ -6162,7 +6172,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_35446e3c",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 217,
+    "line": 232,
     "decision": "match source {\n            KeySource::Cursor {\n                schema,\n                cursor,\n                record,\n            } => {\n                let scope = Scope::single(schema, *cursor);\n                if *record {\n                    scope.with_record_cursors()\n                } else {\n                    scope\n                }\n            }\n            KeySource::Regs {\n                col_regs,\n                rowid_reg,\n            } => {\n                // The staged row as a record a pseudo cursor re-reads; the\n                // rowid-alias column carries the rowid there.\n                let block: Vec<i32> = (0..col_regs.len()).map(|_| reg.alloc()).collect();\n                for (i, (&src, &dest)) in col_regs.iter().zip(&block).enumerate() {\n                    let src = if Some(i) == schema.rowid_alias {\n                        *rowid_reg\n                    } else {\n                        src\n                    };\n                    em.emit(Instruction::new(Opcode::Copy, src, dest, 0));\n                }\n                let record_reg = reg.alloc();\n                // A cursor number no other cursor of the statement uses\n                // (#945): the allocator's own, above every fixed constant.\n                let pseudo_cursor = reg.alloc_cursor();\n                em.emit(Instruction::new(\n                    Opcode::MakeRecord,\n                    block.first().copied().unwrap_or(0),\n                    i32::try_from(block.len()).unwrap_or(0),\n                    record_reg,\n                ));\n                em.emit(Instruction::new(\n                    Opcode::OpenPseudo,\n                    pseudo_cursor,\n                    record_reg,\n                    0,\n                ));\n                Scope::single(schema, pseudo_cursor).with_record_cursors()\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -6172,7 +6182,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_190f44c8",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 224,
+    "line": 239,
     "decision": "*record",
     "conditions": 1,
     "vectors_required": 2,
@@ -6182,7 +6192,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_bd38017c",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 238,
+    "line": 253,
     "decision": "Some(i) == schema.rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -6192,7 +6202,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_dd9b0183",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 270,
+    "line": 285,
     "decision": "let (Some(expr), Some(scope)) = (expr, &expr_scope)",
     "conditions": 1,
     "vectors_required": 2,
@@ -6202,7 +6212,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_efa0f6a6",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 278,
+    "line": 293,
     "decision": "match source {\n            KeySource::Cursor { schema, cursor, .. } => {\n                emit_column_read(em, schema, *cursor, col_idx, dest)?\n            }\n            KeySource::Regs {\n                col_regs,\n                rowid_reg,\n            } => {\n                let src = if Some(col_idx) == schema.rowid_alias {\n                    *rowid_reg\n                } else {\n                    col_regs\n                        .get(col_idx)\n                        .copied()\n                        .ok_or_else(|| CodegenError::Unsupported {\n                            reason: format!(\n                                \"index {} references column {} outside the row's register run\",\n                                index.name, col.name\n                            ),\n                        })?\n                };\n                em.emit(Instruction::new(Opcode::Copy, src, dest, 0));\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -6212,7 +6222,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_columns_6c346ace",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 286,
+    "line": 301,
     "decision": "Some(col_idx) == schema.rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -6222,7 +6232,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_ops_284cba5b",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 333,
+    "line": 348,
     "decision": "touched.is_some_and(|flags| flags.get(i) == Some(&false))",
     "conditions": 1,
     "vectors_required": 2,
@@ -6232,7 +6242,7 @@
   {
     "id": "codegen_row_index_maintenance_emit_index_key_ops_from_regs_284cba5b",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 386,
+    "line": 401,
     "decision": "touched.is_some_and(|flags| flags.get(i) == Some(&false))",
     "conditions": 1,
     "vectors_required": 2,
@@ -6242,7 +6252,7 @@
   {
     "id": "codegen_row_index_maintenance_a_desc_index_column_is_maintained_and_its_cursor_carries_the_direction_7a04ca1a",
     "file": "src/codegen/row/index_maintenance.rs",
-    "line": 499,
+    "line": 515,
     "decision": "match &open.p4 {\n            P4::SortKey(key) => {\n                assert_eq!(\n                    key.iter().map(|k| k.descending).collect::<Vec<_>>(),\n                    [true, false]\n                );\n            }\n            other => panic!(\"expected a SortKey, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7222,7 +7232,7 @@
   {
     "id": "codegen_row_select_aggregate_walk_expr_for_column_refs_4d912e62",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 979,
+    "line": 980,
     "decision": "*bail",
     "conditions": 1,
     "vectors_required": 2,
@@ -7232,7 +7242,7 @@
   {
     "id": "codegen_row_select_aggregate_walk_expr_for_column_refs_cc6478e3",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 982,
+    "line": 983,
     "decision": "match &expr.kind {\n        ExprKind::Column { name, .. } => {\n            names.insert(name.to_ascii_lowercase());\n        }\n        ExprKind::Literal(_) | ExprKind::Param(_) => {}\n        ExprKind::FunctionCall { args, .. } => {\n            if let FunctionArgs::List(list) = args {\n                for a in list {\n                    walk_expr_for_column_refs(a, names, bail);\n                }\n            }\n        }\n        ExprKind::Unary { expr: e, .. }\n        | ExprKind::IsNull { expr: e, .. }\n        | ExprKind::Cast { expr: e, .. }\n        | ExprKind::Collate { expr: e, .. }\n        | ExprKind::Paren(e) => walk_expr_for_column_refs(e, names, bail),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            walk_expr_for_column_refs(lhs, names, bail);\n            walk_expr_for_column_refs(rhs, names, bail);\n        }\n        ExprKind::Between {\n            expr: e, lo, hi, ..\n        } => {\n            walk_expr_for_column_refs(e, names, bail);\n            walk_expr_for_column_refs(lo, names, bail);\n            walk_expr_for_column_refs(hi, names, bail);\n        }\n        ExprKind::In { expr: e, list, .. } => {\n            walk_expr_for_column_refs(e, names, bail);\n            for item in list {\n                walk_expr_for_column_refs(item, names, bail);\n            }\n        }\n        ExprKind::Like {\n            expr: e,\n            pattern,\n            escape,\n            ..\n        } => {\n            walk_expr_for_column_refs(e, names, bail);\n            walk_expr_for_column_refs(pattern, names, bail);\n            if let Some(esc) = escape {\n                walk_expr_for_column_refs(esc, names, bail);\n            }\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            if let Some(o) = operand {\n                walk_expr_for_column_refs(o, names, bail);\n            }\n            for (w, t) in whens {\n                walk_expr_for_column_refs(w, names, bail);\n                walk_expr_for_column_refs(t, names, bail);\n            }\n            if let Some(e) = else_ {\n                walk_expr_for_column_refs(e, names, bail);\n            }\n        }\n        ExprKind::Subquery(_)\n        | ExprKind::Exists { .. }\n        | ExprKind::InSubquery { .. }\n        | ExprKind::InSubqueryMulti { .. } => {\n            *bail = true;\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7242,7 +7252,7 @@
   {
     "id": "codegen_row_select_aggregate_walk_expr_for_column_refs_a77e706f",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 988,
+    "line": 989,
     "decision": "let FunctionArgs::List(list) = args",
     "conditions": 1,
     "vectors_required": 2,
@@ -7252,7 +7262,7 @@
   {
     "id": "codegen_row_select_aggregate_walk_expr_for_column_refs_e05c35b7",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1024,
+    "line": 1025,
     "decision": "let Some(esc) = escape",
     "conditions": 1,
     "vectors_required": 2,
@@ -7262,7 +7272,7 @@
   {
     "id": "codegen_row_select_aggregate_walk_expr_for_column_refs_1bf37598",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1033,
+    "line": 1034,
     "decision": "let Some(o) = operand",
     "conditions": 1,
     "vectors_required": 2,
@@ -7272,7 +7282,7 @@
   {
     "id": "codegen_row_select_aggregate_walk_expr_for_column_refs_56705ec3",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1040,
+    "line": 1041,
     "decision": "let Some(e) = else_",
     "conditions": 1,
     "vectors_required": 2,
@@ -7282,7 +7292,7 @@
   {
     "id": "codegen_row_select_aggregate_emit_reset_subroutine_6ed41c5c",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1178,
+    "line": 1179,
     "decision": "let Some(eph_cursor) = agg.eph_cursor",
     "conditions": 1,
     "vectors_required": 2,
@@ -7292,7 +7302,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_ac0766bf",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1204,
+    "line": 1205,
     "decision": "let Some(outer) = outer_scope",
     "conditions": 1,
     "vectors_required": 2,
@@ -7302,7 +7312,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_fba90692",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1216,
+    "line": 1217,
     "decision": "match &select.where_clause {\n        Some(where_expr) => crate::codegen::row::subquery::hoist_uncorrelated_where_subqueries(\n            em,\n            reg,\n            &table_scope,\n            where_expr,\n        )?,\n        None => std::collections::HashMap::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7312,7 +7322,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_ac0766bf_2",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1247,
+    "line": 1248,
     "decision": "let Some(outer) = outer_scope",
     "conditions": 1,
     "vectors_required": 2,
@@ -7322,7 +7332,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_9a23357d",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1280,
+    "line": 1281,
     "decision": "match target {\n                // Always resolves: `needed_columns` includes every column\n                // `select.group_by` references (`columns_needed_for_projection`),\n                // so `idx` always has a compacted position.\n                OrderByTarget::Column(idx) => {\n                    compact_of.get(*idx).copied().flatten().ok_or_else(|| {\n                        CodegenError::Internal {\n                            reason: format!(\"GROUP BY column {idx} has no compacted position\"),\n                        }\n                    })?\n                }\n                OrderByTarget::Expr(e) => {\n                    let r = compile_value(em, reg, &table_scope, e)?;\n                    key_index(r, first)?\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7332,7 +7342,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_32915b9c",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1333,
+    "line": 1334,
     "decision": "match &select.where_clause {\n        Some(where_expr) => try_compile_range_row_seek(\n            em,\n            reg,\n            where_expr,\n            schema,\n            &table_scope,\n            range_index_cursor,\n            sort_step,\n            stats,\n            false,\n            &mut |em, reg, index_cursor, row_skip| {\n                let rowid_reg = reg.alloc();\n                em.emit(Instruction::new(\n                    Opcode::IdxRowid,\n                    index_cursor,\n                    rowid_reg,\n                    0,\n                ));\n                let seek_addr = em.emit(Instruction::new(\n                    Opcode::SeekRowid,\n                    cursors.table,\n                    0,\n                    rowid_reg,\n                ));\n                em.patch_p2(seek_addr, row_skip);\n                emit_pass1_row(em, reg)\n            },\n        )?,\n        None => false,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7342,7 +7352,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_1128723f",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1365,
+    "line": 1366,
     "decision": "!used_range_seek",
     "conditions": 1,
     "vectors_required": 2,
@@ -7352,7 +7362,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_0d86c16d",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1372,
+    "line": 1373,
     "decision": "let Some(where_expr) = &select.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -7362,7 +7372,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_3342071b",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1399,
+    "line": 1400,
     "decision": "implicit_group",
     "conditions": 1,
     "vectors_required": 2,
@@ -7372,7 +7382,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_519a9db9",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1480,
+    "line": 1481,
     "decision": "match target {\n            OrderByTarget::Column(idx) => {\n                let r = reg.alloc();\n                // Always resolves — see the identical comment on\n                // pass 1's `sort_keys` loop above.\n                let compact_idx = compact_of.get(*idx).copied().flatten().ok_or_else(|| {\n                    CodegenError::Internal {\n                        reason: format!(\"GROUP BY column {idx} has no compacted position\"),\n                    }\n                })?;\n                read_pseudo_column(em, &pseudo_schema, cursors.pseudo, compact_idx, r)?;\n                Ok(r)\n            }\n            OrderByTarget::Expr(_) => compile_value(em, reg, &pseudo_scope, expr),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7382,7 +7392,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_60f9d020",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1563,
+    "line": 1564,
     "decision": "let Some(compact_idx) = compact_of.get(orig_idx).copied().flatten()",
     "conditions": 1,
     "vectors_required": 2,
@@ -7392,7 +7402,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_3342071b_2",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1588,
+    "line": 1589,
     "decision": "implicit_group",
     "conditions": 1,
     "vectors_required": 2,
@@ -7402,7 +7412,7 @@
   {
     "id": "codegen_row_select_aggregate_compile_grouped_scan_0b9ce1f2",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1592,
+    "line": 1593,
     "decision": "!implicit_group",
     "conditions": 1,
     "vectors_required": 2,
@@ -7412,7 +7422,7 @@
   {
     "id": "codegen_row_select_aggregate_group_by_index_ordering_d63afa68",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1651,
+    "line": 1652,
     "decision": "implicit_group || select.group_by.is_empty()",
     "conditions": 2,
     "vectors_required": 3,
@@ -7422,7 +7432,7 @@
   {
     "id": "codegen_row_select_aggregate_group_by_index_ordering_ae83a762",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1657,
+    "line": 1658,
     "decision": "select.where_clause.is_some() || schema.without_rowid",
     "conditions": 2,
     "vectors_required": 3,
@@ -7432,7 +7442,7 @@
   {
     "id": "codegen_row_select_aggregate_group_by_index_ordering_ca556ce9",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1674,
+    "line": 1675,
     "decision": "match t {\n            OrderByTarget::Column(idx) => Some(*idx),\n            OrderByTarget::Expr(_) => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7442,7 +7452,7 @@
   {
     "id": "codegen_row_select_aggregate_group_by_index_ordering_b90d0567",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1693,
+    "line": 1694,
     "decision": "match target {\n                OrderByTarget::Column(idx) => schema\n                    .column_collations\n                    .get(*idx)\n                    .copied()\n                    .unwrap_or(Collation::Binary),\n                OrderByTarget::Expr(_) => Collation::Binary,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7452,7 +7462,7 @@
   {
     "id": "codegen_row_select_aggregate_try_compile_index_ordered_group_by_ca556ce9",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1736,
+    "line": 1737,
     "decision": "match t {\n            OrderByTarget::Column(idx) => Some(*idx),\n            OrderByTarget::Expr(_) => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7462,7 +7472,7 @@
   {
     "id": "codegen_row_select_aggregate_try_compile_index_ordered_group_by_0d4adb54",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1799,
+    "line": 1800,
     "decision": "forward",
     "conditions": 1,
     "vectors_required": 2,
@@ -7472,7 +7482,7 @@
   {
     "id": "codegen_row_select_aggregate_ok_e61d3dd7",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1972,
+    "line": 1973,
     "decision": "match compile(sql, schemas) {\n            Ok(p) => p,\n            Err(e) => panic!(\"{sql}: expected Ok, got {e:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7482,7 +7492,7 @@
   {
     "id": "codegen_row_select_aggregate_parsed_05d473fe",
     "file": "src/codegen/row/select/aggregate.rs",
-    "line": 1979,
+    "line": 1980,
     "decision": "match crate::parser::row::parse_select(sql) {\n            crate::parser::row::ParseOutcome::Accepted(s) => *s,\n            _ => panic!(\"{sql}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7742,7 +7752,7 @@
   {
     "id": "codegen_row_select_aggregate_accum_flush_group_75087af1",
     "file": "src/codegen/row/select/aggregate/accum.rs",
-    "line": 627,
+    "line": 628,
     "decision": "let Some(having) = &select.having",
     "conditions": 1,
     "vectors_required": 2,
@@ -7752,7 +7762,7 @@
   {
     "id": "codegen_row_select_aggregate_accum_flush_group_de1ce4a5",
     "file": "src/codegen/row/select/aggregate/accum.rs",
-    "line": 637,
+    "line": 638,
     "decision": "let Some(limit) = limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -7762,7 +7772,7 @@
   {
     "id": "codegen_row_select_aggregate_accum_flush_group_de1ce4a5_2",
     "file": "src/codegen/row/select/aggregate/accum.rs",
-    "line": 640,
+    "line": 641,
     "decision": "let Some(limit) = limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -7772,7 +7782,7 @@
   {
     "id": "codegen_row_select_aggregate_accum_flush_group_f0a1d079",
     "file": "src/codegen/row/select/aggregate/accum.rs",
-    "line": 648,
+    "line": 649,
     "decision": "match col {\n                ResultColumn::Expr { expr, alias } => ResultColumn::Expr {\n                    expr: substitute_aggregates(expr, agg_slots, &synthetic_names)?,\n                    alias: alias.clone(),\n                },\n                other => other.clone(),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -7782,7 +7792,7 @@
   {
     "id": "codegen_row_select_aggregate_accum_has_aggregate_51a05a83",
     "file": "src/codegen/row/select/aggregate/accum.rs",
-    "line": 693,
+    "line": 694,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => columns_have_aggregate(&select.columns),\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8222,7 +8232,7 @@
   {
     "id": "codegen_row_select_entry_scan_dispatch_a57a2585",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 317,
+    "line": 318,
     "decision": "!select.group_by.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8232,7 +8242,7 @@
   {
     "id": "codegen_row_select_entry_scan_dispatch_f8746217",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 319,
+    "line": 320,
     "decision": "select_has_aggregate(select)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8242,7 +8252,7 @@
   {
     "id": "codegen_row_select_entry_scan_dispatch_a7c98f27",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 321,
+    "line": 322,
     "decision": "select.order_by.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8252,7 +8262,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_a972d8ef",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 356,
+    "line": 357,
     "decision": "match select\n        .from\n        .as_ref()\n        .map(|f| (&f.first.kind, &f.first.alias))\n    {\n        Some((TableRefKind::Name(_), Some(alias))) if !alias.eq_ignore_ascii_case(&schema.name) => {\n            aliased = Rc::new(TableSchema {\n                name: alias.clone(),\n                ..(**schema).clone()\n            });\n            &aliased\n        }\n        _ => schema,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8262,7 +8272,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_68be126b",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 361,
+    "line": 362,
     "decision": "!alias.eq_ignore_ascii_case(&schema.name)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8272,7 +8282,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_827ff87d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 373,
+    "line": 374,
     "decision": "match resolve_single_table_group_terms(select, schema)? {\n        Some(select) => {\n            resolved = select;\n            &resolved\n        }\n        None => select,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8282,7 +8292,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_4273c6d2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 382,
+    "line": 383,
     "decision": "super::post_group::needs_post_group(select, schema)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8292,7 +8302,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_a57a2585",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 411,
+    "line": 412,
     "decision": "!select.group_by.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8302,7 +8312,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_04396f46",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 412,
+    "line": 413,
     "decision": "try_compile_index_ordered_group_by(\n            em, reg, select, schema, cursors, end_label, catalog, false, sink,\n        )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8312,7 +8322,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_f8746217",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 435,
+    "line": 436,
     "decision": "select_has_aggregate(select)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8322,7 +8332,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_3c22ca8f",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 436,
+    "line": 437,
     "decision": "super::aggregate::try_compile_index_only_count(\n            em, reg, select, schema, cursors, catalog, sink,\n        )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8332,7 +8342,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_a9fa286a",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 441,
+    "line": 442,
     "decision": "super::aggregate::try_compile_index_only_sum(em, reg, select, schema, cursors, sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8342,7 +8352,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_0b496d30",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 444,
+    "line": 445,
     "decision": "super::aggregate::try_compile_direct_agg_scan(\n            em, reg, select, schema, cursors, end_label, catalog, stats, sink,\n        )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8352,7 +8362,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_5f78b46d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 453,
+    "line": 454,
     "decision": "select.having.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8362,7 +8372,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_0a51686a",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 460,
+    "line": 461,
     "decision": "order_by_plans.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8372,7 +8382,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_e6060a43",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 465,
+    "line": 466,
     "decision": "try_compile_index_ordered_scan(\n        em,\n        reg,\n        select,\n        schema,\n        &order_by_plans,\n        cursors,\n        end_label,\n        catalog,\n        sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8382,7 +8392,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_scan_body_8d36ce4d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 478,
+    "line": 479,
     "decision": "try_compile_partial_sorted_index_scan(\n        em,\n        reg,\n        select,\n        schema,\n        &order_by_plans,\n        cursors,\n        end_label,\n        catalog,\n        sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8392,7 +8402,7 @@
   {
     "id": "codegen_row_select_entry_select_result_column_count_joined_de8c9192",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 533,
+    "line": 534,
     "decision": "match col {\n            ResultColumn::Star => {\n                count = count.saturating_add(schemas.iter().map(|s| s.columns.len()).sum());\n            }\n            ResultColumn::TableStar { table } => {\n                let idx = table_refs\n                    .iter()\n                    .position(|t| {\n                        t.alias\n                            .as_deref()\n                            .or(t.name())\n                            .unwrap_or(\"\")\n                            .eq_ignore_ascii_case(table)\n                    })\n                    .ok_or_else(|| CodegenError::UnknownColumn {\n                        name: format!(\"{table}.*\"),\n                    })?;\n                // `idx` was just found in `table_refs`, which `schemas`\n                // mirrors one-to-one; a miss here is a planner bug (#232).\n                let n = schemas.get(idx).map(|s| s.columns.len()).ok_or_else(|| {\n                    CodegenError::Internal {\n                        reason: format!(\"no schema for FROM item {idx} ({table}.*)\"),\n                    }\n                })?;\n                count = count.saturating_add(n);\n            }\n            ResultColumn::Expr { .. } => count = count.saturating_add(1),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8402,7 +8412,7 @@
   {
     "id": "codegen_row_select_entry_with_one_row_sources_1c7260db",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 674,
+    "line": 675,
     "decision": "!first_needs && !select.compound.iter().any(arm_needs)",
     "conditions": 2,
     "vectors_required": 3,
@@ -8412,7 +8422,7 @@
   {
     "id": "codegen_row_select_entry_with_one_row_sources_b6ef0e1c",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 678,
+    "line": 679,
     "decision": "first_needs",
     "conditions": 1,
     "vectors_required": 2,
@@ -8422,7 +8432,7 @@
   {
     "id": "codegen_row_select_entry_with_one_row_sources_b9f94113",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 682,
+    "line": 683,
     "decision": "arm_needs(arm)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8432,7 +8442,7 @@
   {
     "id": "codegen_row_select_entry_arm_column_count_a85b9c65",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 757,
+    "line": 758,
     "decision": "match (joined, select.from.as_ref()) {\n        (Some(tables), Some(from)) => {\n            select_result_column_count_joined(select, tables, &arm_table_refs(from))\n        }\n        _ => Ok(select_result_column_count(select, schema)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8442,7 +8452,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_4cace95b",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 784,
+    "line": 785,
     "decision": "first.compound.len() != arm_schemas.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8452,7 +8462,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_019ff538",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 804,
+    "line": 805,
     "decision": "match (&first_joined, first.from.as_ref()) {\n            (Some(tables), Some(from)) => crate::codegen::row::subquery::subquery_output_columns(\n                first,\n                &arm_table_refs(from),\n                tables,\n            ),\n            _ => output_column_names(first, first_schema),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8462,7 +8472,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_5960c2d2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 829,
+    "line": 831,
     "decision": "found != expected",
     "conditions": 1,
     "vectors_required": 2,
@@ -8472,7 +8482,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_d2aa294d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 847,
+    "line": 849,
     "decision": "has_union",
     "conditions": 1,
     "vectors_required": 2,
@@ -8482,7 +8492,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_b4e9f863",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 851,
+    "line": 853,
     "decision": "match &first.limit {\n        Some(_) => compile_limit_setup(\n            em,\n            reg,\n            &Scope::single(&output_schema, pseudo_cursor),\n            first,\n        )?,\n        None => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8492,7 +8502,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_eab8fb93",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 866,
+    "line": 868,
     "decision": "needs_sort",
     "conditions": 1,
     "vectors_required": 2,
@@ -8502,7 +8512,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_eab8fb93_2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 876,
+    "line": 878,
     "decision": "needs_sort",
     "conditions": 1,
     "vectors_required": 2,
@@ -8512,7 +8522,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_e48311df",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 882,
+    "line": 884,
     "decision": "let (false, Some(addr)) = (sort_keys_patched, sorter_open_addr)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8522,7 +8532,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_8a231f40",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 889,
+    "line": 891,
     "decision": "match &plan.target {\n                                OrderByTarget::Column(index) => *index,\n                                OrderByTarget::Expr(_) => 0,\n                            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8532,7 +8542,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_197bdeb6",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 917,
+    "line": 919,
     "decision": "let Some(limit) = &limit_state",
     "conditions": 1,
     "vectors_required": 2,
@@ -8542,7 +8552,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_d2aa294d_2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 929,
+    "line": 931,
     "decision": "has_union",
     "conditions": 1,
     "vectors_required": 2,
@@ -8552,7 +8562,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_3e84740d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 955,
+    "line": 957,
     "decision": "let Some(tables) = joined",
     "conditions": 1,
     "vectors_required": 2,
@@ -8562,7 +8572,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_f4ba9651",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 982,
+    "line": 984,
     "decision": "match select.from.as_ref().map(|from| &from.first.kind) {\n            Some(TableRefKind::Subquery(subquery)) => {\n                crate::codegen::row::subquery::materialize_from_subquery(\n                    em,\n                    reg,\n                    subquery,\n                    catalog,\n                    cursors.table,\n                )?;\n            }\n            _ => {\n                let root_page = valid_table_root_page(schema)?;\n                em.emit(Instruction::new(\n                    Opcode::OpenRead,\n                    cursors.table,\n                    root_page,\n                    schema.database_p3(),\n                ));\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8572,7 +8582,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_eab8fb93_3",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 1047,
+    "line": 1049,
     "decision": "needs_sort",
     "conditions": 1,
     "vectors_required": 2,
@@ -8582,7 +8592,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_197bdeb6_2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 1068,
+    "line": 1070,
     "decision": "let Some(limit) = &limit_state",
     "conditions": 1,
     "vectors_required": 2,
@@ -8592,7 +8602,7 @@
   {
     "id": "codegen_row_select_entry_parsed_dff52814",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 1109,
+    "line": 1111,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(s) => *s,\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9812,7 +9822,7 @@
   {
     "id": "codegen_row_select_join_access_resolve_join_order_by_target_578cfae6",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 1291,
+    "line": 1292,
     "decision": "match named_result_column(expr, select, scope)? {\n            Some(NamedColumn::Offset(abs, _)) => Ok(JoinOrderTarget::Offset(abs)),\n            Some(NamedColumn::Expr(named)) => column_or_expr_target(strip_collate(&named), scope),\n            None => column_or_expr_target(expr, scope),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11502,7 +11512,7 @@
   {
     "id": "codegen_row_select_limit_scan_schema_3534660c",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1520,
+    "line": 1521,
     "decision": "alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -11512,7 +11522,7 @@
   {
     "id": "codegen_row_select_limit_scan_in_list_where_d23002dd",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1560,
+    "line": 1561,
     "decision": "match crate::parser::row::parse_select(sql) {\n            crate::parser::row::ParseOutcome::Accepted(select) => {\n                select.where_clause.expect(\"a WHERE clause\")\n            }\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11522,7 +11532,7 @@
   {
     "id": "codegen_row_select_limit_scan_mcdc__codegen_row_select_limit_scan_rowid_in_list_operands_b5c2c7fa__v2_an_empty_list_is_not_planned_31c20cc7",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1580,
+    "line": 1581,
     "decision": "let ExprKind::In { list, .. } = &mut w.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -12212,7 +12222,7 @@
   {
     "id": "codegen_row_select_projection_schema_3534660c",
     "file": "src/codegen/row/select/projection.rs",
-    "line": 411,
+    "line": 412,
     "decision": "alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -13472,7 +13482,7 @@
   {
     "id": "codegen_row_select_range_scan_schema_3534660c",
     "file": "src/codegen/row/select/range_scan.rs",
-    "line": 2364,
+    "line": 2365,
     "decision": "alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -13482,7 +13492,7 @@
   {
     "id": "codegen_row_select_range_scan_upper_walks_e00e9d2c",
     "file": "src/codegen/row/select/range_scan.rs",
-    "line": 2643,
+    "line": 2644,
     "decision": "exclusive",
     "conditions": 1,
     "vectors_required": 2,
@@ -13492,7 +13502,7 @@
   {
     "id": "codegen_row_stmt_delete_compile_delete_with_catalog_3633baaa",
     "file": "src/codegen/row/stmt/delete.rs",
-    "line": 52,
+    "line": 53,
     "decision": "schema.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -13502,7 +13512,7 @@
   {
     "id": "codegen_row_stmt_delete_compile_delete_with_catalog_b5ba86aa",
     "file": "src/codegen/row/stmt/delete.rs",
-    "line": 81,
+    "line": 82,
     "decision": "is_rowid_reference(schema, lhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13512,7 +13522,7 @@
   {
     "id": "codegen_row_stmt_delete_compile_delete_with_catalog_4ccc9dd6",
     "file": "src/codegen/row/stmt/delete.rs",
-    "line": 83,
+    "line": 84,
     "decision": "is_rowid_reference(schema, rhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13522,7 +13532,7 @@
   {
     "id": "codegen_row_stmt_delete_compile_delete_with_catalog_87d7bd20",
     "file": "src/codegen/row/stmt/delete.rs",
-    "line": 97,
+    "line": 98,
     "decision": "let Some(operand) = rowid_seek_operand",
     "conditions": 1,
     "vectors_required": 2,
@@ -13532,7 +13542,7 @@
   {
     "id": "codegen_row_stmt_delete_compile_delete_with_catalog_de09fb1a",
     "file": "src/codegen/row/stmt/delete.rs",
-    "line": 133,
+    "line": 134,
     "decision": "let Some(where_expr) = &delete.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -13542,7 +13552,7 @@
   {
     "id": "codegen_row_stmt_insert_cached_create_table_50213569",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 124,
+    "line": 125,
     "decision": "let Some(create) = cache.get(&schema.sql)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13552,7 +13562,7 @@
   {
     "id": "codegen_row_stmt_insert_cached_create_table_109988d9",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 128,
+    "line": 129,
     "decision": "match parse_create_table(&schema.sql) {\n        ParseOutcome::Accepted(create) => Arc::new(*create),\n        ParseOutcome::Unsupported { message, .. } | ParseOutcome::Invalid { message, .. } => {\n            return Err(CodegenError::Unsupported {\n                reason: format!(\"could not recover constraints from schema DDL: {message}\"),\n            })\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13562,7 +13572,7 @@
   {
     "id": "codegen_row_stmt_insert_check_label_0dcca330",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 177,
+    "line": 178,
     "decision": "let Some(name) = name",
     "conditions": 1,
     "vectors_required": 2,
@@ -13572,7 +13582,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_column_source_8039594a",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 227,
+    "line": 228,
     "decision": "match source {\n        ColumnSource::Expr(expr) => compile_value(\n            em,\n            reg,\n            &crate::codegen::row::Scope::single(schema, cursor),\n            expr,\n        ),\n        ColumnSource::Reg(src) => {\n            let dest = reg.alloc();\n            em.emit(Instruction::new(Opcode::Copy, *src, dest, 0));\n            Ok(dest)\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13582,7 +13592,7 @@
   {
     "id": "codegen_row_stmt_insert_stage_contiguous_726ff23e",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 250,
+    "line": 251,
     "decision": "contiguous",
     "conditions": 1,
     "vectors_required": 2,
@@ -13592,7 +13602,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_new_rowid_03a06396",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 267,
+    "line": 268,
     "decision": "is_autoincrement",
     "conditions": 1,
     "vectors_required": 2,
@@ -13602,7 +13612,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_3633baaa",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 324,
+    "line": 326,
     "decision": "schema.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -13612,7 +13622,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_1d724661",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 325,
+    "line": 327,
     "decision": "!insert.upsert.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13622,7 +13632,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_2679b8ba",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 331,
+    "line": 333,
     "decision": "select_schemas\n            .unwrap_or_default()\n            .iter()\n            .any(|source| source.name.eq_ignore_ascii_case(&schema.name))",
     "conditions": 1,
     "vectors_required": 2,
@@ -13632,7 +13642,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_6e6d248f",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 355,
+    "line": 357,
     "decision": "let Some(plan) = plans.get_mut(column)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13642,7 +13652,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_fba11f37",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 387,
+    "line": 389,
     "decision": "match &insert.columns {\n        Some(names) => {\n            let mut out = Vec::with_capacity(names.len());\n            for name in names {\n                let idx = column_index(schema, name)\n                    .ok_or_else(|| CodegenError::UnknownColumn { name: name.clone() })?;\n                out.push(idx);\n            }\n            out\n        }\n        None => (0..schema.columns.len()).collect(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13652,7 +13662,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_815acf26",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 402,
+    "line": 404,
     "decision": "let (InsertSource::DefaultValues, Some(columns)) = (&insert.source, &insert.columns)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13662,7 +13672,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_18bda6d0",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 409,
+    "line": 411,
     "decision": "let InsertSource::Values(rows) = &insert.source",
     "conditions": 1,
     "vectors_required": 2,
@@ -13672,7 +13682,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_e9674d7a",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 411,
+    "line": 413,
     "decision": "!row.is_empty() && row.len() != target_columns.len()",
     "conditions": 2,
     "vectors_required": 3,
@@ -13682,7 +13692,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_26e6c6f9",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 424,
+    "line": 426,
     "decision": "let InsertSource::Select(select) = &insert.source",
     "conditions": 1,
     "vectors_required": 2,
@@ -13692,7 +13702,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_c969e194",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 429,
+    "line": 431,
     "decision": "!select.compound.is_empty()\n            && select.from.is_some()\n            && arm_schemas.len() != select.compound.len()",
     "conditions": 3,
     "vectors_required": 4,
@@ -13702,7 +13712,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_f7c3086b",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 439,
+    "line": 441,
     "decision": "match select_schemas {\n            // #939: a FROM-less source counts its own result columns.\n            Some([]) if select.from.is_none() => {\n                select_result_column_count(select, &TableSchema::default())\n            }\n            Some([single]) => select_result_column_count(select, single),\n            Some(joined) if joined.len() > 1 => {\n                let Some(from) = &select.from else {\n                    return Err(CodegenError::NoFromClause);\n                };\n                let table_refs: Vec<&TableRef> = std::iter::once(&from.first)\n                    .chain(from.joins.iter().map(|j| &j.table))\n                    .collect();\n                select_result_column_count_joined(select, joined, &table_refs)?\n            }\n            Some(_) | None => {\n                return Err(CodegenError::Unsupported {\n                    reason: \"INSERT ... SELECT: the SELECT's FROM table schema(s) were not \\\n                             resolved\"\n                        .to_string(),\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13712,7 +13722,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_a990b6b6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 441,
+    "line": 443,
     "decision": "select.from.is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13722,7 +13732,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_d15ccd91",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 445,
+    "line": 447,
     "decision": "joined.len() > 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -13732,7 +13742,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_3f3535a2",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 462,
+    "line": 464,
     "decision": "found != target_columns.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13742,7 +13752,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_84cee105",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 505,
+    "line": 507,
     "decision": "match &insert.source {\n        InsertSource::Values(rows) => {\n            for values in rows {\n                compile_row(\n                    &mut em,\n                    &mut reg,\n                    schema,\n                    &check_schema,\n                    &plans,\n                    &table_checks,\n                    &target_columns,\n                    |pos| values.get(pos).cloned().map(ColumnSource::Expr),\n                    rowid_alias,\n                    action,\n                    &handlers,\n                    &updates,\n                    without_rowid_key.as_deref(),\n                    is_autoincrement,\n                )?;\n            }\n        }\n        InsertSource::DefaultValues => {\n            compile_row(\n                &mut em,\n                &mut reg,\n                schema,\n                &check_schema,\n                &plans,\n                &table_checks,\n                &target_columns,\n                |_pos| None,\n                rowid_alias,\n                action,\n                &handlers,\n                &updates,\n                without_rowid_key.as_deref(),\n                is_autoincrement,\n            )?;\n        }\n        InsertSource::Select(select) => {\n            // Re-checked (rather than trusted from the validation above)\n            // so this arm never needs an infallible unwrap.\n            let Some(select_schemas) = select_schemas else {\n                return Err(CodegenError::Unsupported {\n                    reason: \"INSERT ... SELECT: the SELECT's FROM table schema(s) were not \\\n                             resolved\"\n                        .to_string(),\n                });\n            };\n            // The select's source-table scan needs cursor numbers of its\n            // own, distinct from this INSERT's target-table/index\n            // cursors above — offset above the last index cursor\n            // (`open_index_cursors` uses `FIRST_INDEX_CURSOR..\n            // FIRST_INDEX_CURSOR+schema.indexes.len()`).\n            let select_table_cursor =\n                FIRST_INDEX_CURSOR.saturating_add(i32::try_from(schema.indexes.len()).unwrap_or(0));\n            let end_label = em.new_label();\n            // #937: a SELECT that reads the target table anywhere (its FROM,\n            // a join, or a subquery at any depth) runs to completion into an\n            // ephemeral table first, as sqlite3 does; inserting while it\n            // still scans would let it see (or, after a page split, skip)\n            // the statement's own rows.\n            // #939: a FROM-less source is always buffered: its rows are\n            // materialized (the constant-row path of a FROM-less subquery)\n            // and replayed below, like a buffered scan's.\n            let from_less = select.from.is_none();\n            let buffer = (from_less || select_reads_table(select, &schema.name)).then(|| {\n                let cursor = reg.alloc_cursor();\n                if from_less {\n                    // `materialize_from_subquery` opens it itself.\n                    return cursor;\n                }\n                em.emit(Instruction {\n                    opcode: Opcode::OpenEphemeral,\n                    p1: cursor,\n                    p2: 0,\n                    p3: 0,\n                    p4: P4::None,\n                    p5: 1,\n                    comment: None,\n                });\n                cursor\n            });\n            let scan_end = if buffer.is_some() {\n                em.new_label()\n            } else {\n                end_label\n            };\n            let sink = |em: &mut Emitter, reg: &mut RegAlloc, first: i32, count: i32| {\n                let count = usize::try_from(count).map_err(|_| CodegenError::Internal {\n                    reason: format!(\"INSERT ... SELECT produced a negative column count {count}\"),\n                })?;\n                compile_row(\n                    em,\n                    reg,\n                    schema,\n                    &check_schema,\n                    &plans,\n                    &table_checks,\n                    &target_columns,\n                    |pos| {\n                        (pos < count)\n                            .then(|| first.saturating_add(i32::try_from(pos).unwrap_or(i32::MAX)))\n                            .map(ColumnSource::Reg)\n                    },\n                    rowid_alias,\n                    action,\n                    &handlers,\n                    &updates,\n                    without_rowid_key.as_deref(),\n                    is_autoincrement,\n                )\n            };\n            // Without a buffer each row goes straight to the insert.\n            let mut scan_sink = |em: &mut Emitter, reg: &mut RegAlloc, first: i32, count: i32| {\n                let Some(cursor) = buffer else {\n                    return sink(em, reg, first, count);\n                };\n                let rowid_reg = reg.alloc();\n                em.emit(Instruction::new(Opcode::Sequence, cursor, rowid_reg, 0));\n                let record_reg = reg.alloc();\n                em.emit(Instruction::new(\n                    Opcode::MakeRecord,\n                    first,\n                    count,\n                    record_reg,\n                ));\n                em.emit(Instruction::new(\n                    Opcode::Insert,\n                    cursor,\n                    rowid_reg,\n                    record_reg,\n                ));\n                Ok(())\n            };\n            if from_less {\n                let cursor = buffer.ok_or_else(|| CodegenError::Internal {\n                    reason: \"a FROM-less INSERT ... SELECT source has no buffer\".to_string(),\n                })?;\n                crate::codegen::row::subquery::materialize_from_subquery(\n                    &mut em, &mut reg, select, catalog, cursor,\n                )?;\n            } else if !select.compound.is_empty() {\n                // #939: a UNION/UNION ALL source; its arms' cursors start\n                // above this INSERT's own, like the scans below.\n                let first_schema =\n                    select_schemas\n                        .first()\n                        .ok_or_else(|| CodegenError::Internal {\n                            reason: \"a compound INSERT ... SELECT source has no first arm schema\"\n                                .to_string(),\n                        })?;\n                compile_select_compound_scan(\n                    &mut em,\n                    &mut reg,\n                    select,\n                    first_schema,\n                    arm_schemas,\n                    catalog,\n                    select_table_cursor,\n                    scan_end,\n                    &mut scan_sink,\n                )?;\n            } else if select_schemas.len() > 1 {\n                // #250: the SELECT's FROM clause has a JOIN — drive the\n                // same nested-loop join scan `compile_select_joined`\n                // uses, with cursor numbers offset above this INSERT's\n                // own cursors (`compile_select_joined_scan` opens every\n                // source-table cursor itself, unlike the single-table\n                // `compile_select_scan` path below, which expects its\n                // one cursor already open).\n                // `catalog` resolves a subquery's own FROM table(s), in\n                // FROM (#257) or in an expression (#937).\n                compile_select_joined_scan(\n                    &mut em,\n                    &mut reg,\n                    select,\n                    select_schemas,\n                    catalog,\n                    select_table_cursor,\n                    scan_end,\n                    &std::collections::HashMap::new(),\n                    &mut scan_sink,\n                )?;\n            } else {\n                let Some(select_schema) = select_schemas.first() else {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"INSERT ... SELECT: the SELECT's FROM table schema was not \\\n                                 resolved\"\n                            .to_string(),\n                    });\n                };\n                let select_cursors = ScanCursors {\n                    table: select_table_cursor,\n                    sort: select_table_cursor.saturating_add(1),\n                    pseudo: select_table_cursor.saturating_add(2),\n                    distinct: select_table_cursor.saturating_add(3),\n                };\n                // #939: a FROM-subquery (a view or CTE after expansion) is\n                // materialized into the scan's cursor, as a plain SELECT\n                // does; a real table is opened by its root page.\n                match select.from.as_ref().map(|from| &from.first.kind) {\n                    Some(TableRefKind::Subquery(subquery)) => {\n                        crate::codegen::row::subquery::materialize_from_subquery(\n                            &mut em,\n                            &mut reg,\n                            subquery,\n                            catalog,\n                            select_cursors.table,\n                        )?;\n                    }\n                    _ => {\n                        let select_root_page = valid_table_root_page(select_schema)?;\n                        em.emit(Instruction::new(\n                            Opcode::OpenRead,\n                            select_cursors.table,\n                            select_root_page,\n                            select_schema.database_p3(),\n                        ));\n                    }\n                }\n                compile_select_scan(\n                    &mut em,\n                    &mut reg,\n                    select,\n                    &std::rc::Rc::new(select_schema.clone()),\n                    select_cursors,\n                    scan_end,\n                    catalog,\n                    &crate::codegen::row::planner::Stats::default(),\n                    &mut scan_sink,\n                )?;\n            }\n            if let Some(cursor) = buffer {\n                // Replay the buffered rows, in scan order, into the insert.\n                em.place(scan_end);\n                let width = i32::try_from(target_columns.len()).unwrap_or(i32::MAX);\n                let rewind = em.emit(Instruction::new(Opcode::Rewind, cursor, 0, 0));\n                em.patch_p2(rewind, end_label);\n                let replay = em.new_label();\n                em.place(replay);\n                // `alloc` hands out consecutive registers: `first..first+width`.\n                let first = reg.peek();\n                for i in 0..width {\n                    let r = reg.alloc();\n                    em.emit(Instruction::new(Opcode::Column, cursor, i, r));\n                }\n                sink(&mut em, &mut reg, first, width)?;\n                let next = em.emit(Instruction::new(Opcode::Next, cursor, 0, 0));\n                em.patch_p2(next, replay);\n            }\n            em.place(end_label);\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13752,7 +13762,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_773441d8",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 573,
+    "line": 575,
     "decision": "from_less",
     "conditions": 1,
     "vectors_required": 2,
@@ -13762,7 +13772,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_8ea95de9",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 588,
+    "line": 590,
     "decision": "buffer.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13772,7 +13782,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_773441d8_2",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 640,
+    "line": 642,
     "decision": "from_less",
     "conditions": 1,
     "vectors_required": 2,
@@ -13782,7 +13792,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_13fa7590",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 647,
+    "line": 649,
     "decision": "!select.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13792,7 +13802,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_297a1cc6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 668,
+    "line": 670,
     "decision": "select_schemas.len() > 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -13802,7 +13812,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_e5d580f6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 706,
+    "line": 708,
     "decision": "match select.from.as_ref().map(|from| &from.first.kind) {\n                    Some(TableRefKind::Subquery(subquery)) => {\n                        crate::codegen::row::subquery::materialize_from_subquery(\n                            &mut em,\n                            &mut reg,\n                            subquery,\n                            catalog,\n                            select_cursors.table,\n                        )?;\n                    }\n                    _ => {\n                        let select_root_page = valid_table_root_page(select_schema)?;\n                        em.emit(Instruction::new(\n                            Opcode::OpenRead,\n                            select_cursors.table,\n                            select_root_page,\n                            select_schema.database_p3(),\n                        ));\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13812,7 +13822,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_insert_with_catalog_8bcffb4c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 738,
+    "line": 740,
     "decision": "let Some(cursor) = buffer",
     "conditions": 1,
     "vectors_required": 2,
@@ -13822,7 +13832,7 @@
   {
     "id": "codegen_row_stmt_insert_column_plans_652b3bb9",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 789,
+    "line": 791,
     "decision": "match constraint {\n                ColumnConstraint::NotNull => plan.not_null = true,\n                // NULL on the rowid-alias column means \"assign a fresh\n                // rowid\", not a constraint violation, so its implicit\n                // NOT NULL is deliberately not enforced.\n                ColumnConstraint::PrimaryKey { .. } => {\n                    if rowid_alias != Some(idx) {\n                        plan.not_null = true;\n                    }\n                }\n                ColumnConstraint::Default(\n                    DefaultValue::Literal(expr) | DefaultValue::Paren(expr),\n                ) => {\n                    plan.default = Some(expr.clone());\n                }\n                ColumnConstraint::Check { expr, name, body } => plan\n                    .checks\n                    .push((expr.clone(), check_label(schema, name.as_deref(), *body))),\n                // Foreign keys are checked per statement by `engine::row` (#1065).\n                ColumnConstraint::Unique\n                | ColumnConstraint::Collate(_)\n                | ColumnConstraint::References(_)\n                | ColumnConstraint::Deferrable(_) => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13832,7 +13842,7 @@
   {
     "id": "codegen_row_stmt_insert_column_plans_6503ca7d",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 795,
+    "line": 797,
     "decision": "rowid_alias != Some(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13842,7 +13852,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_4b71b0ef",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 843,
+    "line": 845,
     "decision": "let (Some(source), Some(slot)) = (column_at(pos), value_sources.get_mut(col_idx))",
     "conditions": 1,
     "vectors_required": 2,
@@ -13852,7 +13862,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_4d66f676",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 847,
+    "line": 849,
     "decision": "slot.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13862,7 +13872,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_69baca6f",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 870,
+    "line": 872,
     "decision": "without_rowid_key.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -13872,7 +13882,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_a4438976",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 876,
+    "line": 878,
     "decision": "match rowid_alias {\n            Some(idx) => {\n                let explicit = value_source_at(idx).filter(\n                    |source| !matches!(source, ColumnSource::Expr(e) if is_null_literal(e)),\n                );\n                match explicit {\n                    Some(source) => {\n                        let value = compile_column_source(em, reg, schema, TABLE_CURSOR, &source)?;\n                        // INTEGER PRIMARY KEY affinity (#946): a lossless\n                        // TEXT/REAL becomes an INTEGER; anything else is\n                        // sqlite3's `datatype mismatch`. Copied first so a\n                        // shared source register is never rewritten.\n                        let r = reg.alloc();\n                        em.emit(Instruction::new(Opcode::Copy, value, r, 0));\n                        em.emit(Instruction::new(Opcode::MustBeInt, r, 0, 0));\n                        // `DO UPDATE` needs the new row's other values (for\n                        // `excluded`), so its probe waits until they exist.\n                        if let Some(Handler::Update(_)) = handlers.rowid {\n                            rowid_probe_deferred = true;\n                        } else {\n                            let no_conflict = em.new_label();\n                            let seek_addr =\n                                em.emit(Instruction::new(Opcode::SeekRowid, TABLE_CURSOR, 0, r));\n                            em.patch_p2(seek_addr, no_conflict);\n                            let pk_action = if let Some(Handler::Skip) = handlers.rowid {\n                                ConflictAction::Ignore\n                            } else {\n                                action\n                            };\n                            emit_pk_conflict(em, reg, pk_action, row_skip, schema, idx)?;\n                            em.place(no_conflict);\n                        }\n                        r\n                    }\n                    None => {\n                        let r = reg.alloc();\n                        emit_new_rowid(em, r, schema, is_autoincrement);\n                        r\n                    }\n                }\n            }\n            None => {\n                let r = reg.alloc();\n                emit_new_rowid(em, r, schema, is_autoincrement);\n                r\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13882,7 +13892,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_65cff2b9",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 881,
+    "line": 883,
     "decision": "match explicit {\n                    Some(source) => {\n                        let value = compile_column_source(em, reg, schema, TABLE_CURSOR, &source)?;\n                        // INTEGER PRIMARY KEY affinity (#946): a lossless\n                        // TEXT/REAL becomes an INTEGER; anything else is\n                        // sqlite3's `datatype mismatch`. Copied first so a\n                        // shared source register is never rewritten.\n                        let r = reg.alloc();\n                        em.emit(Instruction::new(Opcode::Copy, value, r, 0));\n                        em.emit(Instruction::new(Opcode::MustBeInt, r, 0, 0));\n                        // `DO UPDATE` needs the new row's other values (for\n                        // `excluded`), so its probe waits until they exist.\n                        if let Some(Handler::Update(_)) = handlers.rowid {\n                            rowid_probe_deferred = true;\n                        } else {\n                            let no_conflict = em.new_label();\n                            let seek_addr =\n                                em.emit(Instruction::new(Opcode::SeekRowid, TABLE_CURSOR, 0, r));\n                            em.patch_p2(seek_addr, no_conflict);\n                            let pk_action = if let Some(Handler::Skip) = handlers.rowid {\n                                ConflictAction::Ignore\n                            } else {\n                                action\n                            };\n                            emit_pk_conflict(em, reg, pk_action, row_skip, schema, idx)?;\n                            em.place(no_conflict);\n                        }\n                        r\n                    }\n                    None => {\n                        let r = reg.alloc();\n                        emit_new_rowid(em, r, schema, is_autoincrement);\n                        r\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13892,7 +13902,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_69459eec",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 893,
+    "line": 895,
     "decision": "let Some(Handler::Update(_)) = handlers.rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -13902,7 +13912,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_01fd4094",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 900,
+    "line": 902,
     "decision": "let Some(Handler::Skip) = handlers.rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -13912,7 +13922,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_c861879c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 929,
+    "line": 931,
     "decision": "Some(idx) == rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -13922,7 +13932,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_7150f6bf",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 945,
+    "line": 947,
     "decision": "use_default",
     "conditions": 1,
     "vectors_required": 2,
@@ -13932,7 +13942,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_d0939512",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 951,
+    "line": 953,
     "decision": "match &chosen {\n            Some(source) => compile_column_source(em, reg, schema, TABLE_CURSOR, source)?,\n            None => {\n                let r = reg.alloc();\n                em.emit(Instruction::new(Opcode::Null, 0, r, 0));\n                r\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13942,7 +13952,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_f476b28e",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 961,
+    "line": 963,
     "decision": "plan.not_null",
     "conditions": 1,
     "vectors_required": 2,
@@ -13952,7 +13962,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_66f20021",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1007,
+    "line": 1009,
     "decision": "needs_row_pseudo",
     "conditions": 1,
     "vectors_required": 2,
@@ -13962,7 +13972,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_d93931f7",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1025,
+    "line": 1027,
     "decision": "has_checks",
     "conditions": 1,
     "vectors_required": 2,
@@ -13972,7 +13982,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_0d8bde4a",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1059,
+    "line": 1061,
     "decision": "let (true, Some(Handler::Update(clause))) = (rowid_probe_deferred, handlers.rowid)",
     "conditions": 1,
     "vectors_required": 2,
@@ -13982,7 +13992,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_51ad3a4d",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1085,
+    "line": 1087,
     "decision": "match handlers.index(&index.name) {\n            Some(Handler::Update(clause)) => {\n                let (conflict_rowid_reg, no_conflict) =\n                    emit_unique_probe(em, reg, schema, check_schema, *index_cursor, index)?;\n                // The existing row, to update; gone already means no\n                // conflict to answer.\n                let seek_addr = em.emit(Instruction::new(\n                    Opcode::SeekRowid,\n                    TABLE_CURSOR,\n                    0,\n                    conflict_rowid_reg,\n                ));\n                em.patch_p2(seek_addr, no_conflict);\n                let update = upsert_update_at(updates, clause)?;\n                emit_upsert_update(\n                    em,\n                    reg,\n                    schema,\n                    check_schema,\n                    plans,\n                    table_checks,\n                    update,\n                    &col_regs,\n                    rowid_reg,\n                    row_skip,\n                )?;\n                em.place(no_conflict);\n            }\n            other => {\n                let index_action = if let Some(Handler::Skip) = other {\n                    ConflictAction::Ignore\n                } else {\n                    action\n                };\n                emit_unique_check(\n                    em,\n                    reg,\n                    schema,\n                    check_schema,\n                    *index_cursor,\n                    index,\n                    index_action,\n                    row_skip,\n                )?;\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -13992,7 +14002,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_8c26fae3",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1114,
+    "line": 1116,
     "decision": "let Some(Handler::Skip) = other",
     "conditions": 1,
     "vectors_required": 2,
@@ -14002,7 +14012,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_4b0b7f56",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1150,
+    "line": 1152,
     "decision": "let Some(key) = without_rowid_key",
     "conditions": 1,
     "vectors_required": 2,
@@ -14012,7 +14022,7 @@
   {
     "id": "codegen_row_stmt_insert_compile_row_1af88378",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1160,
+    "line": 1162,
     "decision": "!schema.indexes.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14022,7 +14032,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_without_rowid_key_check_5f960212",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1197,
+    "line": 1199,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_PRIMARYKEY,\n                0,\n                0,\n                P4::Str(key_violation_message(schema, key)),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14032,7 +14042,7 @@
   {
     "id": "codegen_row_stmt_insert_table_check_constraints_8264f723",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1224,
+    "line": 1226,
     "decision": "match c {\n            TableConstraint::Check { expr, name, body } => {\n                Some((expr.clone(), check_label(schema, name.as_deref(), *body)))\n            }\n            TableConstraint::PrimaryKey(_)\n            | TableConstraint::Unique(_)\n            | TableConstraint::ForeignKey { .. } => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14042,7 +14052,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_constraint_violation_f9999294",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1242,
+    "line": 1244,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Abort\n        | ConflictAction::Fail\n        | ConflictAction::Rollback\n        | ConflictAction::Replace => {\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                code,\n                0,\n                0,\n                P4::Str(message),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14052,7 +14062,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_pk_conflict_1a78c7f5",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1268,
+    "line": 1270,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            // `SeekRowid` above landed the cursor on the row this\n            // INSERT is about to displace — its secondary-index\n            // entries must be removed before it's deleted, exactly\n            // like `delete.rs`'s ordinary `DELETE` path, or they go\n            // stale (`#196` follow-up: this conflict path predates\n            // index maintenance and wasn't updated when it landed).\n            emit_index_key_ops(\n                em,\n                reg,\n                schema,\n                TABLE_CURSOR,\n                FIRST_INDEX_CURSOR,\n                Opcode::IdxDelete,\n                None,\n            )?;\n            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            let message = format!(\n                \"UNIQUE constraint failed: {}.{} (PRIMARY KEY)\",\n                schema.name,\n                schema.columns.get(idx).map_or(\"?\", String::as_str)\n            );\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_PRIMARYKEY,\n                0,\n                0,\n                P4::Str(message),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14062,7 +14072,7 @@
   {
     "id": "codegen_row_stmt_insert_add_index_72a4a620",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1339,
+    "line": 1341,
     "decision": "self.index(name).is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14072,7 +14082,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_1e7dbdc0",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1362,
+    "line": 1364,
     "decision": "match clause.action {\n            UpsertAction::DoNothing => Handler::Skip,\n            UpsertAction::DoUpdate { .. } => Handler::Update(position),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14082,7 +14092,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_fa68ffac",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1376,
+    "line": 1378,
     "decision": "let ExprKind::Paren(inner) | ExprKind::Collate { expr: inner, .. } = &expr.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -14092,7 +14102,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_518f73e6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1393,
+    "line": 1395,
     "decision": "let (false, false) = (is_column, is_rowid_keyword)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14102,7 +14112,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_eefe4dbe",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1398,
+    "line": 1400,
     "decision": "match (names.as_slice(), schema.rowid_alias) {\n            ([(only, is_rowid_keyword)], alias) => {\n                let named_alias = alias\n                    .and_then(|idx| schema.columns.get(idx))\n                    .is_some_and(|col| col.eq_ignore_ascii_case(only));\n                named_alias || *is_rowid_keyword\n            }\n            _ => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14112,7 +14122,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_37c0f699",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1418,
+    "line": 1420,
     "decision": "target.where_clause.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14122,7 +14132,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_23b23bf6",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1421,
+    "line": 1423,
     "decision": "is_rowid_target",
     "conditions": 1,
     "vectors_required": 2,
@@ -14132,7 +14142,7 @@
   {
     "id": "codegen_row_stmt_insert_conflict_handlers_54dcd778",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1423,
+    "line": 1425,
     "decision": "let Some(index) = matching_index",
     "conditions": 1,
     "vectors_required": 2,
@@ -14142,7 +14152,7 @@
   {
     "id": "codegen_row_stmt_insert_upsert_updates_b410d928",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1464,
+    "line": 1466,
     "decision": "let Some(slot) = assigned.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14152,7 +14162,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_upsert_update_195e8ba5",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1521,
+    "line": 1523,
     "decision": "Some(idx) == schema.rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -14162,7 +14172,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_upsert_update_94649435",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1561,
+    "line": 1564,
     "decision": "let Some(where_clause) = &update.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -14172,7 +14182,7 @@
   {
     "id": "codegen_row_stmt_insert_emit_unique_check_27b0b374",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1666,
+    "line": 1669,
     "decision": "match action {\n        ConflictAction::Ignore => em.goto(row_skip),\n        ConflictAction::Replace => {\n            // The conflicting row's rowid was written into\n            // `conflict_rowid_reg` by `NoConflict` itself — seek the\n            // table cursor onto it, remove its index entries, then\n            // delete it, exactly like `emit_pk_conflict`'s `Replace`\n            // branch (which instead already had the cursor positioned\n            // via `SeekRowid`).\n            let seek_ok = em.new_label();\n            let seek_addr = em.emit(Instruction::new(\n                Opcode::SeekRowid,\n                TABLE_CURSOR,\n                0,\n                conflict_rowid_reg,\n            ));\n            em.patch_p2(seek_addr, seek_ok);\n            crate::codegen::row::index_maintenance::emit_index_key_ops(\n                em,\n                reg,\n                schema,\n                TABLE_CURSOR,\n                FIRST_INDEX_CURSOR,\n                Opcode::IdxDelete,\n                None,\n            )?;\n            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));\n            em.place(seek_ok);\n        }\n        ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {\n            let message =\n                crate::codegen::row::index_maintenance::unique_violation_message(schema, index);\n            em.emit(Instruction::with_p4(\n                Opcode::Halt,\n                SQLITE_CONSTRAINT_UNIQUE,\n                0,\n                0,\n                P4::Str(message),\n            ));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14182,7 +14192,7 @@
   {
     "id": "codegen_row_stmt_insert_select_reads_table_6d5ac6f7",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1716,
+    "line": 1719,
     "decision": "select.with_clause.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14192,7 +14202,7 @@
   {
     "id": "codegen_row_stmt_insert_select_reads_table_a89df20c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1725,
+    "line": 1728,
     "decision": "match c {\n                ResultColumn::Expr { expr, .. } => expr_reads_table(expr, name),\n                ResultColumn::Star | ResultColumn::TableStar { .. } => false,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14202,7 +14212,7 @@
   {
     "id": "codegen_row_stmt_insert_from_reads_table_d4dbcb54",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1760,
+    "line": 1763,
     "decision": "match &t.kind {\n            TableRefKind::Name(table) => table.eq_ignore_ascii_case(name),\n            TableRefKind::Subquery(inner) => select_reads_table(inner, name),\n            TableRefKind::Unnest { expr, .. } => expr_reads_table(expr, name),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14212,7 +14222,7 @@
   {
     "id": "codegen_row_stmt_insert_from_reads_table_cdbb0d24",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1765,
+    "line": 1768,
     "decision": "match &j.constraint {\n            Some(JoinConstraint::On(on)) => expr_reads_table(on, name),\n            Some(JoinConstraint::Using(_)) | None => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14222,7 +14232,7 @@
   {
     "id": "codegen_row_stmt_insert_expr_reads_table_74107cba",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1773,
+    "line": 1776,
     "decision": "match &expr.kind {\n        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => false,\n        ExprKind::Subquery(sub) | ExprKind::Exists { subquery: sub, .. } => {\n            select_reads_table(sub, name)\n        }\n        ExprKind::InSubquery { expr, subquery, .. } => {\n            expr_reads_table(expr, name) || select_reads_table(subquery, name)\n        }\n        ExprKind::InSubqueryMulti {\n            exprs, subquery, ..\n        } => any(exprs) || select_reads_table(subquery, name),\n        ExprKind::FunctionCall { args, tail, .. } => {\n            // FILTER/OVER: not walked, so assume it does.\n            tail.is_some() || matches!(args, FunctionArgs::List(list) if any(list))\n        }\n        ExprKind::Unary { expr, .. }\n        | ExprKind::IsNull { expr, .. }\n        | ExprKind::Cast { expr, .. }\n        | ExprKind::Collate { expr, .. }\n        | ExprKind::Paren(expr) => expr_reads_table(expr, name),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            expr_reads_table(lhs, name) || expr_reads_table(rhs, name)\n        }\n        ExprKind::Between { expr, lo, hi, .. } => {\n            expr_reads_table(expr, name) || expr_reads_table(lo, name) || expr_reads_table(hi, name)\n        }\n        ExprKind::In { expr, list, .. } => expr_reads_table(expr, name) || any(list),\n        ExprKind::Like {\n            expr,\n            pattern,\n            escape,\n            ..\n        } => {\n            expr_reads_table(expr, name)\n                || expr_reads_table(pattern, name)\n                || escape.as_deref().is_some_and(|e| expr_reads_table(e, name))\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            operand\n                .as_deref()\n                .is_some_and(|e| expr_reads_table(e, name))\n                || whens\n                    .iter()\n                    .any(|(w, t)| expr_reads_table(w, name) || expr_reads_table(t, name))\n                || else_.as_deref().is_some_and(|e| expr_reads_table(e, name))\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14232,7 +14242,7 @@
   {
     "id": "codegen_row_stmt_insert_insert_result_e7f78d1c",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1892,
+    "line": 1895,
     "decision": "match parse_insert(sql) {\n            ParseOutcome::Accepted(insert) => *insert,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14242,7 +14252,7 @@
   {
     "id": "codegen_row_stmt_insert_compound_insert_f90ec377",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 1961,
+    "line": 1964,
     "decision": "sql.contains(\"FROM u\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -14252,7 +14262,7 @@
   {
     "id": "codegen_row_stmt_insert_reads_ef39f0d5",
     "file": "src/codegen/row/stmt/insert.rs",
-    "line": 2018,
+    "line": 2021,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => select_reads_table(&select, \"T\"),\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14262,7 +14272,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_3633baaa",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 83,
+    "line": 85,
     "decision": "schema.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -14272,7 +14282,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_b410d928",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 111,
+    "line": 113,
     "decision": "let Some(slot) = assigned.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14282,7 +14292,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_b5ba86aa",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 155,
+    "line": 157,
     "decision": "is_rowid_reference(schema, lhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14292,7 +14302,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_4ccc9dd6",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 157,
+    "line": 159,
     "decision": "is_rowid_reference(schema, rhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14302,7 +14312,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_87d7bd20",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 176,
+    "line": 178,
     "decision": "let Some(operand) = rowid_seek_operand",
     "conditions": 1,
     "vectors_required": 2,
@@ -14312,7 +14322,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_10a1f5f2",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 252,
+    "line": 254,
     "decision": "let Some(where_expr) = &update.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -14322,7 +14332,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_4baed9e2",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 253,
+    "line": 255,
     "decision": "range_seek_touches_scanned_index",
     "conditions": 1,
     "vectors_required": 2,
@@ -14332,7 +14342,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_8d819a73",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 365,
+    "line": 367,
     "decision": "used_range_seek && range_seek_touches_scanned_index",
     "conditions": 2,
     "vectors_required": 3,
@@ -14342,7 +14352,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_1128723f",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 402,
+    "line": 404,
     "decision": "!used_range_seek",
     "conditions": 1,
     "vectors_required": 2,
@@ -14352,7 +14362,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_with_catalog_10a1f5f2_2",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 409,
+    "line": 411,
     "decision": "let Some(where_expr) = &update.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -14362,7 +14372,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_without_rowid_6e6d248f",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 461,
+    "line": 463,
     "decision": "let Some(plan) = plans.get_mut(column)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14372,7 +14382,7 @@
   {
     "id": "codegen_row_stmt_update_compile_update_without_rowid_b410d928",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 479,
+    "line": 481,
     "decision": "let Some(slot) = assigned.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14382,7 +14392,7 @@
   {
     "id": "codegen_row_stmt_update_check_overridden_assignments_c7b85ee6",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 542,
+    "line": 544,
     "decision": "assigned\n            .iter()\n            .flatten()\n            .any(|kept| std::ptr::eq(*kept, &assignment.value))",
     "conditions": 1,
     "vectors_required": 2,
@@ -14392,7 +14402,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_69baca6f",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 612,
+    "line": 614,
     "decision": "without_rowid_key.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14402,7 +14412,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_4c9f09ea",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 618,
+    "line": 620,
     "decision": "match rowid_alias.and_then(|idx| assigned.get(idx).copied().flatten()) {\n            Some(expr) => {\n                let value = compile_value(em, reg, scope, expr)?;\n                // INTEGER PRIMARY KEY affinity (#946), see `compile_insert`.\n                let r = reg.alloc();\n                em.emit(Instruction::new(Opcode::Copy, value, r, 0));\n                em.emit(Instruction::new(Opcode::MustBeInt, r, 0, 0));\n                r\n            }\n            None => {\n                let r = reg.alloc();\n                em.emit(Instruction::new(Opcode::Rowid, TABLE_CURSOR, r, 0));\n                r\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14412,7 +14422,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_14ca918f",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 636,
+    "line": 638,
     "decision": "match without_rowid_key {\n        Some(key)\n            if key\n                .iter()\n                .any(|&column| assigned.get(column).is_some_and(Option::is_some)) =>\n        {\n            let mut regs = Vec::with_capacity(key.len());\n            for &column in key {\n                let r = reg.alloc();\n                emit_column_read(em, schema, TABLE_CURSOR, column, r)?;\n                regs.push(r);\n            }\n            regs\n        }\n        _ => Vec::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14422,7 +14432,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_0b812552",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 638,
+    "line": 640,
     "decision": "key\n                .iter()\n                .any(|&column| assigned.get(column).is_some_and(Option::is_some))",
     "conditions": 1,
     "vectors_required": 2,
@@ -14432,7 +14442,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_c861879c",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 655,
+    "line": 657,
     "decision": "Some(idx) == rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -14442,7 +14452,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_1812a01d",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 661,
+    "line": 663,
     "decision": "match expr {\n            Some(expr) => compile_value(em, reg, scope, expr)?,\n            None => {\n                let r = reg.alloc();\n                emit_column_read(em, schema, TABLE_CURSOR, idx, r)?;\n                r\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14452,7 +14462,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_3c6999fa",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 695,
+    "line": 697,
     "decision": "!plan.not_null",
     "conditions": 1,
     "vectors_required": 2,
@@ -14462,7 +14472,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_d93931f7",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 729,
+    "line": 731,
     "decision": "has_checks",
     "conditions": 1,
     "vectors_required": 2,
@@ -14472,7 +14482,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_72346b4e",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 780,
+    "line": 782,
     "decision": "!index.unique",
     "conditions": 1,
     "vectors_required": 2,
@@ -14482,7 +14492,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_b3e8a94c",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 783,
+    "line": 785,
     "decision": "index_touched.get(position) != Some(&true)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14492,7 +14502,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_4b0b7f56",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 807,
+    "line": 809,
     "decision": "let Some(key) = without_rowid_key",
     "conditions": 1,
     "vectors_required": 2,
@@ -14502,7 +14512,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_6fe685c0",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 834,
+    "line": 836,
     "decision": "rowid_reassigned",
     "conditions": 1,
     "vectors_required": 2,
@@ -14512,7 +14522,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_row_body_1af88378",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 853,
+    "line": 855,
     "decision": "!schema.indexes.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14522,7 +14532,7 @@
   {
     "id": "codegen_row_stmt_update_emit_update_unique_check_d46bb603",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 889,
+    "line": 891,
     "decision": "matches!(action, ConflictAction::Replace)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14532,7 +14542,7 @@
   {
     "id": "codegen_row_stmt_update_update_program_36cf9018",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 1006,
+    "line": 1008,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => *update,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14542,7 +14552,7 @@
   {
     "id": "codegen_row_stmt_update_compile_36cf9018",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 1074,
+    "line": 1076,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => *update,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14552,7 +14562,7 @@
   {
     "id": "codegen_row_stmt_update_compile_36cf9018_2",
     "file": "src/codegen/row/stmt/update.rs",
-    "line": 1159,
+    "line": 1161,
     "decision": "match parse_update(sql) {\n            ParseOutcome::Accepted(update) => *update,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15842,7 +15852,7 @@
   {
     "id": "codegen_row_subquery_from_clause_resolve_from_table_schema_8ab8fb48",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 205,
+    "line": 206,
     "decision": "match &table_ref.kind {\n        crate::parser::ast::TableRefKind::Name(name) => catalog\n            .iter()\n            .find(|s| s.name.eq_ignore_ascii_case(name))\n            .cloned()\n            .ok_or_else(|| CodegenError::Unsupported {\n                reason: format!(\"no such table: {name}\"),\n            }),\n        crate::parser::ast::TableRefKind::Unnest { .. } => Err(CodegenError::Unsupported {\n            reason: \"UNNEST is only available in the column dialect\".into(),\n        }),\n        crate::parser::ast::TableRefKind::Subquery(subquery) => {\n            let table_refs = subquery_own_table_refs(subquery)?;\n            let schemas = resolve_subquery_schemas(&table_refs, catalog)?;\n            let mut schema = subquery_result_schema(subquery, &table_refs, &schemas);\n            // An unaliased subquery (#606) gets a name no identifier can\n            // match, as sqlite3's `(subquery-N)`: its columns resolve only\n            // unqualified.\n            schema.name = table_ref\n                .alias\n                .clone()\n                .unwrap_or_else(|| UNALIASED_SUBQUERY.to_string());\n            Ok(schema)\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15852,7 +15862,7 @@
   {
     "id": "codegen_row_subquery_from_clause_materialize_from_subquery_4ef2d275",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 282,
+    "line": 283,
     "decision": "let Some((source_cursor, schema)) = reg.cached_cte(subquery)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15862,7 +15872,7 @@
   {
     "id": "codegen_row_subquery_from_clause_materialize_from_subquery_dd17d22f",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 293,
+    "line": 294,
     "decision": "subquery.from.is_none() && is_constant_rows(subquery)",
     "conditions": 2,
     "vectors_required": 3,
@@ -15872,7 +15882,7 @@
   {
     "id": "codegen_row_subquery_from_clause_materialize_from_subquery_01b3e0f6",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 298,
+    "line": 299,
     "decision": "!subquery.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -15882,7 +15892,7 @@
   {
     "id": "codegen_row_subquery_from_clause_materialize_from_subquery_8a16b420",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 351,
+    "line": 352,
     "decision": "from.joins.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -15892,7 +15902,7 @@
   {
     "id": "codegen_row_subquery_from_clause_materialize_from_subquery_9d5ac8cd",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 361,
+    "line": 362,
     "decision": "match &from.first.kind {\n            TableRefKind::Name(_) => {\n                let root_page = valid_table_root_page(schema)?;\n                em.emit(Instruction::new(\n                    Opcode::OpenRead,\n                    cursors.table,\n                    root_page,\n                    schema.database_p3(),\n                ));\n            }\n            TableRefKind::Unnest { .. } => {\n                return Err(CodegenError::Unsupported {\n                    reason: \"UNNEST is only available in the column dialect\".into(),\n                })\n            }\n            TableRefKind::Subquery(inner) => {\n                // A subquery-in-FROM nested inside this one (#376: a CTE\n                // whose own body's FROM names another CTE) — materialize\n                // it into the same cursor this level would otherwise\n                // `OpenRead` a real table into.\n                materialize_from_subquery(em, reg, inner, catalog, cursors.table)?;\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15902,7 +15912,7 @@
   {
     "id": "codegen_row_subquery_from_clause_materialize_constant_rows_ad08e58a",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 586,
+    "line": 587,
     "decision": "let Some(where_clause) = &subquery.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -15912,7 +15922,7 @@
   {
     "id": "codegen_row_subquery_from_clause_parse_35881293",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 613,
+    "line": 614,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"expected Accepted, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15922,7 +15932,7 @@
   {
     "id": "codegen_row_subquery_from_clause_resolve_subquery_schema_none_when_no_from_0faf7127",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 643,
+    "line": 645,
     "decision": "match &select.columns[0] {\n            ResultColumn::Expr { expr, .. } => match &expr.kind {\n                ExprKind::Subquery(sub) => (**sub).clone(),\n                _ => panic!(\"expected subquery expr\"),\n            },\n            _ => panic!(\"expected Expr result column\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15932,7 +15942,7 @@
   {
     "id": "codegen_row_subquery_from_clause_resolve_subquery_schema_none_when_no_from_632a8ec6",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 644,
+    "line": 646,
     "decision": "match &expr.kind {\n                ExprKind::Subquery(sub) => (**sub).clone(),\n                _ => panic!(\"expected subquery expr\"),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15942,7 +15952,7 @@
   {
     "id": "codegen_row_subquery_from_clause_parsed_549e9e32",
     "file": "src/codegen/row/subquery/from_clause.rs",
-    "line": 819,
+    "line": 821,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16722,7 +16732,7 @@
   {
     "id": "codegen_row_subquery_scalar_select_61e1dc48",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 848,
+    "line": 849,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(s) => *s,\n            other => panic!(\"failed to parse {sql:?}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16732,7 +16742,7 @@
   {
     "id": "codegen_row_subquery_scalar_scalar_subquery_star_projection_is_unsupported_3350393b",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 987,
+    "line": 988,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"exactly one expression column\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16742,7 +16752,7 @@
   {
     "id": "codegen_row_subquery_scalar_exists_from_less_is_unsupported_352430e3",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1044,
+    "line": 1045,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"EXISTS (SELECT ...) requires a FROM clause\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16752,7 +16762,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_column_in_subquery_arity_mismatch_is_unsupported_a2b5b755",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1095,
+    "line": 1096,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"left-hand tuple has 2 column(s)\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16762,7 +16772,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_column_in_subquery_star_is_unsupported_a51adcd2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1111,
+    "line": 1112,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"no * / table.*\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16772,7 +16782,7 @@
   {
     "id": "codegen_row_subquery_scalar_sel_2e123bd1",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1144,
+    "line": 1145,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39582,7 +39592,7 @@
   {
     "id": "schema_with_computed_rowid_alias_26e54a78",
     "file": "src/schema.rs",
-    "line": 70,
+    "line": 75,
     "decision": "self.is_virtual || self.without_rowid",
     "conditions": 2,
     "vectors_required": 3,
@@ -39592,7 +39602,7 @@
   {
     "id": "schema_unreadable_definition_4e662b7c",
     "file": "src/schema.rs",
-    "line": 86,
+    "line": 91,
     "decision": "self.is_virtual || self.sql.is_empty()",
     "conditions": 2,
     "vectors_required": 3,
@@ -39602,7 +39612,7 @@
   {
     "id": "schema_unreadable_definition_62e0b3bd",
     "file": "src/schema.rs",
-    "line": 89,
+    "line": 94,
     "decision": "match crate::parser::row::parse_create_table(&self.sql) {\n            ParseOutcome::Accepted(_) => return None,\n            ParseOutcome::Unsupported { message, .. } | ParseOutcome::Invalid { message, .. } => {\n                message\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39612,7 +39622,7 @@
   {
     "id": "schema_is_ascending_primary_key_c6598f93",
     "file": "src/schema.rs",
-    "line": 113,
+    "line": 118,
     "decision": "match constraint {\n        crate::parser::ast::ColumnConstraint::PrimaryKey { desc, .. } => *desc != Some(true),\n        _ => false,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39622,7 +39632,7 @@
   {
     "id": "schema_key_term_column_5c46ebc2",
     "file": "src/schema.rs",
-    "line": 151,
+    "line": 156,
     "decision": "match &expr.kind {\n            ExprKind::Paren(inner) => expr = inner,\n            ExprKind::Collate {\n                expr: inner,\n                collation: name,\n            } => {\n                collation.get_or_insert_with(|| name.clone());\n                expr = inner;\n            }\n            ExprKind::Column { name, .. } => return Some((name.clone(), collation)),\n            _ => return None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39632,7 +39642,7 @@
   {
     "id": "schema_rowid_alias_from_sql_03b44294",
     "file": "src/schema.rs",
-    "line": 171,
+    "line": 176,
     "decision": "match crate::parser::row::parse_create_table(sql) {\n        ParseOutcome::Accepted(create) => *create,\n        _ => return None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39642,7 +39652,7 @@
   {
     "id": "schema_rowid_alias_from_sql_8e9caab3",
     "file": "src/schema.rs",
-    "line": 175,
+    "line": 180,
     "decision": "create.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -39652,7 +39662,7 @@
   {
     "id": "schema_rowid_alias_from_sql_ebcc18a8",
     "file": "src/schema.rs",
-    "line": 188,
+    "line": 193,
     "decision": "inline_pk && is_integer(def)",
     "conditions": 2,
     "vectors_required": 3,
@@ -39662,7 +39672,7 @@
   {
     "id": "schema_rowid_alias_from_sql_c1469d29",
     "file": "src/schema.rs",
-    "line": 192,
+    "line": 197,
     "decision": "match c {\n        TableConstraint::PrimaryKey(terms) => table_key_alias(&create, terms),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39672,7 +39682,7 @@
   {
     "id": "schema_autoindexes_33dc9b27",
     "file": "src/schema.rs",
-    "line": 231,
+    "line": 236,
     "decision": "name.eq_ignore_ascii_case(\"NOCASE\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -39682,7 +39692,7 @@
   {
     "id": "schema_autoindexes_5813f6cf",
     "file": "src/schema.rs",
-    "line": 233,
+    "line": 238,
     "decision": "name.eq_ignore_ascii_case(\"RTRIM\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -39692,7 +39702,7 @@
   {
     "id": "schema_autoindexes_cba0b07a",
     "file": "src/schema.rs",
-    "line": 245,
+    "line": 250,
     "decision": "match c {\n                ColumnConstraint::Collate(name) => Some(collation_named(name)),\n                _ => None,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39702,7 +39712,7 @@
   {
     "id": "schema_autoindexes_221e376b",
     "file": "src/schema.rs",
-    "line": 276,
+    "line": 281,
     "decision": "match constraint {\n                ColumnConstraint::PrimaryKey { desc, .. } => {\n                    let integer = def\n                        .type_name\n                        .as_deref()\n                        .is_some_and(|t| t.eq_ignore_ascii_case(\"INTEGER\"));\n                    // A rowid alias: the table's own b-tree is its key.\n                    if matches!(\n                        (integer, *desc, create.without_rowid),\n                        (true, None | Some(false), false)\n                    ) {\n                        continue;\n                    }\n                    constraints.push((true, column_key(def, *desc == Some(true))));\n                }\n                ColumnConstraint::Unique => constraints.push((false, column_key(def, false))),\n                _ => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39712,7 +39722,7 @@
   {
     "id": "schema_autoindexes_13f64a2c",
     "file": "src/schema.rs",
-    "line": 283,
+    "line": 288,
     "decision": "matches!(\n                        (integer, *desc, create.without_rowid),\n                        (true, None | Some(false), false)\n                    )",
     "conditions": 1,
     "vectors_required": 2,
@@ -39722,7 +39732,7 @@
   {
     "id": "schema_autoindexes_2bd798c3",
     "file": "src/schema.rs",
-    "line": 297,
+    "line": 302,
     "decision": "match constraint {\n            TableConstraint::PrimaryKey(terms) => {\n                if let (false, Some(_)) = (create.without_rowid, table_key_alias(create, terms)) {\n                    continue;\n                }\n                constraints.push((true, table_key(terms)));\n            }\n            TableConstraint::Unique(terms) => constraints.push((false, table_key(terms))),\n            TableConstraint::Check { .. } | TableConstraint::ForeignKey { .. } => {}\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39732,7 +39742,7 @@
   {
     "id": "schema_autoindexes_8c7285d5",
     "file": "src/schema.rs",
-    "line": 299,
+    "line": 304,
     "decision": "let (false, Some(_)) = (create.without_rowid, table_key_alias(create, terms))",
     "conditions": 1,
     "vectors_required": 2,
@@ -39742,7 +39752,7 @@
   {
     "id": "schema_autoindexes_5f0a85c1",
     "file": "src/schema.rs",
-    "line": 317,
+    "line": 322,
     "decision": "let Some(existing) = indexes.iter_mut().find(|other| same(other))",
     "conditions": 1,
     "vectors_required": 2,
@@ -39752,7 +39762,7 @@
   {
     "id": "schema_autoindexes_from_sql_1ffcc869",
     "file": "src/schema.rs",
-    "line": 335,
+    "line": 340,
     "decision": "match crate::parser::row::parse_create_table(sql) {\n        ParseOutcome::Accepted(create) => autoindexes(&create),\n        _ => Vec::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -39762,7 +39772,7 @@
   {
     "id": "schema_without_rowid_layout_6ddf6a6f",
     "file": "src/schema.rs",
-    "line": 352,
+    "line": 357,
     "decision": "!create.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -39772,7 +39782,7 @@
   {
     "id": "schema_without_rowid_layout_0020c529",
     "file": "src/schema.rs",
-    "line": 364,
+    "line": 369,
     "decision": "!stored.contains(&declared)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57002,7 +57012,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_schema_and_views_c6c2d2df",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 105,
+    "line": 106,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -57012,7 +57022,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_schema_and_views_c9cb4097",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 107,
+    "line": 108,
     "decision": "values.len() != 5",
     "conditions": 1,
     "vectors_required": 2,
@@ -57022,7 +57032,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_schema_and_views_dd9e1009",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 110,
+    "line": 111,
     "decision": "match text(values.first()) {\n            \"table\" => {\n                let schema = table_schema(&values);\n                table_pos.insert(schema.name.clone(), schemas.len());\n                schemas.push(schema);\n            }\n            \"index\" => match index_schema(&values) {\n                Some(index) => pending_indexes.push(index),\n                None => pending_autoindexes.extend(autoindex_row(&values)),\n            },\n            \"view\" => views.push(ViewSchema {\n                name: text(values.get(1)).to_string(),\n                sql: text(values.get(4)).to_string(),\n            }),\n            _ => {}\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57032,7 +57042,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_schema_and_views_f77d0438",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 116,
+    "line": 117,
     "decision": "match index_schema(&values) {\n                Some(index) => pending_indexes.push(index),\n                None => pending_autoindexes.extend(autoindex_row(&values)),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57042,7 +57052,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_schema_and_views_dc92fb71",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 145,
+    "line": 146,
     "decision": "let Some(columns) = columns",
     "conditions": 1,
     "vectors_required": 2,
@@ -57052,8 +57062,18 @@
   {
     "id": "storage_row_schema_ddl_reader_read_schema_and_views_7e3515d1",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 155,
+    "line": 156,
     "decision": "let Some(schema) = table_pos\n            .get(&table_name)\n            .and_then(|&pos| schemas.get_mut(pos))",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "storage_row_schema_ddl_reader_read_schema_and_views_9dac8216",
+    "file": "src/storage/row/schema/ddl_reader.rs",
+    "line": 160,
+    "decision": "partial",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -57062,7 +57082,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_table_and_view_names_c6c2d2df",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 176,
+    "line": 181,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -57072,7 +57092,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_table_and_view_names_c9cb4097",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 178,
+    "line": 183,
     "decision": "values.len() != 5",
     "conditions": 1,
     "vectors_required": 2,
@@ -57082,7 +57102,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_table_and_view_names_ac98203e",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 181,
+    "line": 186,
     "decision": "matches!(text(values.first()), \"table\" | \"view\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57092,7 +57112,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_views_c6c2d2df",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 200,
+    "line": 205,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -57102,7 +57122,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_views_c9cb4097",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 202,
+    "line": 207,
     "decision": "values.len() != 5",
     "conditions": 1,
     "vectors_required": 2,
@@ -57112,7 +57132,7 @@
   {
     "id": "storage_row_schema_ddl_reader_read_views_50b4bf41",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 205,
+    "line": 210,
     "decision": "text(values.first()) == \"view\"",
     "conditions": 1,
     "vectors_required": 2,
@@ -57122,7 +57142,7 @@
   {
     "id": "storage_row_schema_ddl_reader_table_schema_a9464ed3",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 218,
+    "line": 223,
     "decision": "match values.get(3) {\n        // A root page outside `u32` is not a page; 0 is the existing\n        // \"no root\" value the callers already handle.\n        Some(Value::Integer(i)) => u32::try_from(*i).unwrap_or(0),\n        _ => 0,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57132,7 +57152,7 @@
   {
     "id": "storage_row_schema_ddl_reader_table_schema_e04d8ff5",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 226,
+    "line": 231,
     "decision": "is_virtual_table(sql)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57142,7 +57162,7 @@
   {
     "id": "storage_row_schema_ddl_reader_autoindex_row_4ff3f675",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 270,
+    "line": 277,
     "decision": "match values.get(3) {\n        Some(Value::Integer(i)) => u32::try_from(*i).unwrap_or(0),\n        _ => 0,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57152,7 +57172,7 @@
   {
     "id": "storage_row_schema_ddl_reader_index_schema_a9464ed3",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 286,
+    "line": 293,
     "decision": "match values.get(3) {\n        // A root page outside `u32` is not a page; 0 is the existing\n        // \"no root\" value the callers already handle.\n        Some(Value::Integer(i)) => u32::try_from(*i).unwrap_or(0),\n        _ => 0,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57162,7 +57182,7 @@
   {
     "id": "storage_row_schema_ddl_reader_find_ignore_case_f1cee63c",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 337,
+    "line": 356,
     "decision": "needle.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -57172,7 +57192,7 @@
   {
     "id": "storage_row_schema_ddl_reader_indexed_column_676b0a9f",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 365,
+    "line": 384,
     "decision": "let Some(split) = suffix_start_ignore_case(span, \" DESC\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57182,7 +57202,7 @@
   {
     "id": "storage_row_schema_ddl_reader_indexed_column_34da0237",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 368,
+    "line": 387,
     "decision": "let Some(split) = suffix_start_ignore_case(span, \" ASC\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57192,7 +57212,7 @@
   {
     "id": "storage_row_schema_ddl_reader_indexed_column_8b9951d7",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 373,
+    "line": 392,
     "decision": "let Some((rest, name)) = split_trailing_collate(span)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57202,7 +57222,7 @@
   {
     "id": "storage_row_schema_ddl_reader_indexed_column_eb1fab49",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 387,
+    "line": 406,
     "decision": "plain",
     "conditions": 1,
     "vectors_required": 2,
@@ -57212,7 +57232,7 @@
   {
     "id": "storage_row_schema_ddl_reader_collation_named_33dc9b27",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 410,
+    "line": 429,
     "decision": "name.eq_ignore_ascii_case(\"NOCASE\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57222,7 +57242,7 @@
   {
     "id": "storage_row_schema_ddl_reader_collation_named_5813f6cf",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 412,
+    "line": 431,
     "decision": "name.eq_ignore_ascii_case(\"RTRIM\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57232,7 +57252,7 @@
   {
     "id": "storage_row_schema_ddl_reader_column_collation_33dc9b27",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 437,
+    "line": 456,
     "decision": "name.eq_ignore_ascii_case(\"NOCASE\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57242,7 +57262,7 @@
   {
     "id": "storage_row_schema_ddl_reader_column_collation_5813f6cf",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 439,
+    "line": 458,
     "decision": "name.eq_ignore_ascii_case(\"RTRIM\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -57252,7 +57272,7 @@
   {
     "id": "storage_row_schema_ddl_reader_text_c9ddff13",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 447,
+    "line": 466,
     "decision": "match v {\n        Some(Value::Text(s)) => s,\n        _ => \"\",\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57262,7 +57282,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_e3a36d28",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 525,
+    "line": 544,
     "decision": "let Some(b) = out.get_mut(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57272,7 +57292,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_197c25fe",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 529,
+    "line": 548,
     "decision": "let Some(here) = at(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57282,7 +57302,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_1c0fa93a",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 530,
+    "line": 549,
     "decision": "match here {\n            b'\\'' | b'\"' => {\n                let quote = here;\n                blank(&mut out, i);\n                i = i.saturating_add(1);\n                while let Some(b) = at(i) {\n                    if b == quote {\n                        blank(&mut out, i);\n                        i = i.saturating_add(1);\n                        // A doubled quote (`''`/`\"\"`) is an escaped\n                        // literal quote character, not the closing one.\n                        if at(i) == Some(quote) {\n                            blank(&mut out, i);\n                            i = i.saturating_add(1);\n                            continue;\n                        }\n                        break;\n                    }\n                    blank(&mut out, i);\n                    i = i.saturating_add(1);\n                }\n            }\n            b'`' | b'[' => {\n                let close = if here == b'`' { b'`' } else { b']' };\n                blank(&mut out, i);\n                i = i.saturating_add(1);\n                while let Some(b) = at(i) {\n                    blank(&mut out, i);\n                    i = i.saturating_add(1);\n                    if b == close {\n                        break;\n                    }\n                }\n            }\n            b'-' if at(i.saturating_add(1)) == Some(b'-') => {\n                while let Some(b) = at(i) {\n                    if b == b'\\n' {\n                        break;\n                    }\n                    blank(&mut out, i);\n                    i = i.saturating_add(1);\n                }\n            }\n            b'/' if at(i.saturating_add(1)) == Some(b'*') => {\n                blank(&mut out, i);\n                blank(&mut out, i.saturating_add(1));\n                i = i.saturating_add(2);\n                while let Some(b) = at(i) {\n                    if b == b'*' && at(i.saturating_add(1)) == Some(b'/') {\n                        blank(&mut out, i);\n                        blank(&mut out, i.saturating_add(1));\n                        i = i.saturating_add(2);\n                        break;\n                    }\n                    blank(&mut out, i);\n                    i = i.saturating_add(1);\n                }\n            }\n            _ => i = i.saturating_add(1),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57292,7 +57312,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_e08b14a1",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 564,
+    "line": 583,
     "decision": "at(i.saturating_add(1)) == Some(b'-')",
     "conditions": 1,
     "vectors_required": 2,
@@ -57302,7 +57322,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_85aa5cd8",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 573,
+    "line": 592,
     "decision": "at(i.saturating_add(1)) == Some(b'*')",
     "conditions": 1,
     "vectors_required": 2,
@@ -57312,7 +57332,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_a2e32501",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 535,
+    "line": 554,
     "decision": "let Some(b) = at(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57322,7 +57342,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_1f735051",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 536,
+    "line": 555,
     "decision": "b == quote",
     "conditions": 1,
     "vectors_required": 2,
@@ -57332,7 +57352,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_9f8888be",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 541,
+    "line": 560,
     "decision": "at(i) == Some(quote)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57342,7 +57362,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_2761d62a",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 553,
+    "line": 572,
     "decision": "here == b'`'",
     "conditions": 1,
     "vectors_required": 2,
@@ -57352,7 +57372,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_a2e32501_2",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 556,
+    "line": 575,
     "decision": "let Some(b) = at(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57362,7 +57382,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_93877cd3",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 559,
+    "line": 578,
     "decision": "b == close",
     "conditions": 1,
     "vectors_required": 2,
@@ -57372,7 +57392,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_a2e32501_3",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 565,
+    "line": 584,
     "decision": "let Some(b) = at(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57382,7 +57402,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_e052cfd2",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 566,
+    "line": 585,
     "decision": "b == b'\\n'",
     "conditions": 1,
     "vectors_required": 2,
@@ -57392,7 +57412,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_a2e32501_4",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 577,
+    "line": 596,
     "decision": "let Some(b) = at(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -57402,7 +57422,7 @@
   {
     "id": "storage_row_schema_ddl_reader_mask_quotes_and_comments_8c0bc292",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 578,
+    "line": 597,
     "decision": "b == b'*' && at(i.saturating_add(1)) == Some(b'/')",
     "conditions": 2,
     "vectors_required": 3,
@@ -57412,7 +57432,7 @@
   {
     "id": "storage_row_schema_ddl_reader_column_list_span_b8c6276e",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 604,
+    "line": 623,
     "decision": "match b {\n            b'(' => depth = depth.saturating_add(1),\n            b')' => {\n                depth = depth.saturating_sub(1);\n                if depth == 0 {\n                    return Some((start.saturating_add(1), start.saturating_add(offset)));\n                }\n            }\n            _ => {}\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57422,7 +57442,7 @@
   {
     "id": "storage_row_schema_ddl_reader_column_list_span_42bcd25d",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 608,
+    "line": 627,
     "decision": "depth == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -57432,7 +57452,7 @@
   {
     "id": "storage_row_schema_ddl_reader_split_top_level_commas_0adede37",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 634,
+    "line": 653,
     "decision": "match b {\n            b'(' => depth = depth.saturating_add(1),\n            b')' => depth = depth.saturating_sub(1),\n            b',' if depth == 0 => {\n                parts.push(inner.get(part_start..i).unwrap_or(\"\").trim());\n                part_start = i.saturating_add(1);\n            }\n            _ => {}\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57442,7 +57462,7 @@
   {
     "id": "storage_row_schema_ddl_reader_split_top_level_commas_42bcd25d",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 637,
+    "line": 656,
     "decision": "depth == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -57452,7 +57472,7 @@
   {
     "id": "storage_row_schema_ddl_reader_split_column_name_c8efb106",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 659,
+    "line": 678,
     "decision": "match chars.next() {\n        Some((_, '\"')) => '\"',\n        Some((_, '`')) => '`',\n        Some((_, '\\'')) => '\\'',\n        Some((_, '[')) => ']',\n        _ => {\n            let end = def.find(char::is_whitespace).unwrap_or(def.len());\n            let (name, rest) = def.split_at(end);\n            return (name.to_string(), rest);\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57462,7 +57482,7 @@
   {
     "id": "storage_row_schema_ddl_reader_split_column_name_72cf1821",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 671,
+    "line": 690,
     "decision": "let Some((i, c)) = chars.next()",
     "conditions": 1,
     "vectors_required": 2,
@@ -57472,7 +57492,7 @@
   {
     "id": "storage_row_schema_ddl_reader_split_column_name_458bb56b",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 672,
+    "line": 691,
     "decision": "c != close",
     "conditions": 1,
     "vectors_required": 2,
@@ -57482,7 +57502,7 @@
   {
     "id": "storage_row_schema_ddl_reader_split_column_name_50878681",
     "file": "src/storage/row/schema/ddl_reader.rs",
-    "line": 677,
+    "line": 696,
     "decision": "close != ']'\n            && def\n                .get(i.saturating_add(1)..)\n                .is_some_and(|r| r.starts_with(close))",
     "conditions": 2,
     "vectors_required": 3,

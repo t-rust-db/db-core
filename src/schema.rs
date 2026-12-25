@@ -48,6 +48,11 @@ pub struct TableSchema {
     pub sql: String,
     /// Every `CREATE INDEX`/`CREATE UNIQUE INDEX` on this table.
     pub indexes: Vec<IndexSchema>,
+    /// The table's partial indexes (`CREATE INDEX ... WHERE`), kept out
+    /// of [`indexes`](Self::indexes) because this engine cannot evaluate
+    /// their predicate: they are never read or used as a parent key, a
+    /// write to the table is refused, and `DROP TABLE` frees them (#958).
+    pub partial_indexes: Vec<IndexSchema>,
     /// The rowid-alias column index (0-based into `columns`) -- SQLite's
     /// single-`INTEGER PRIMARY KEY` special case. Codegen reads this
     /// field per column reference, so it is a field, not a re-parse of
@@ -388,6 +393,15 @@ pub struct IndexSchema {
     pub columns: Vec<IndexedColumn>,
     /// The index b-tree's root page (`sqlite_master.rootpage`).
     pub root_page: u32,
+}
+
+impl TableSchema {
+    /// Every `CREATE INDEX` and implicit index of the table, partial ones
+    /// included: for name lookups and storage bookkeeping, never for
+    /// reads.
+    pub fn all_indexes(&self) -> impl Iterator<Item = &IndexSchema> {
+        self.indexes.iter().chain(&self.partial_indexes)
+    }
 }
 
 impl IndexSchema {

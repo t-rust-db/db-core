@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.243.1] - 2026-12-25
+
+### Fixed
+
+- A table with a partial index (`CREATE INDEX ... WHERE`) no longer returns missing rows or gets its index damaged: the index is not read, and writes to the table are refused as unsupported (#958). `TableSchema` gains a `partial_indexes` field.
+
 ## [0.243.0] - 2026-12-23
 
 ### Added

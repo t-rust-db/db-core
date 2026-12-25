@@ -195,7 +195,7 @@ fn parse_error<T: std::fmt::Debug>(other: ParseOutcome<T>) -> DispatchError {
 fn name_taken(name: &str, schemas: &[TableSchema], views: &[ViewSchema]) -> Option<DispatchError> {
     if schemas
         .iter()
-        .flat_map(|s| &s.indexes)
+        .flat_map(TableSchema::all_indexes)
         .any(|idx| idx.name.eq_ignore_ascii_case(name))
     {
         return Some(DispatchError::NameTakenByOtherKind {
@@ -440,7 +440,7 @@ fn dispatch_create_index(
             }
             let exists = schemas
                 .iter()
-                .flat_map(|s| &s.indexes)
+                .flat_map(TableSchema::all_indexes)
                 .any(|idx| idx.name.eq_ignore_ascii_case(&ci.name));
             if exists {
                 if ci.if_not_exists {
@@ -518,7 +518,7 @@ fn dispatch_drop_index(sql: &str, schemas: &[TableSchema]) -> Result<Program, Di
         ParseOutcome::Accepted(di) => {
             let root_page = schemas
                 .iter()
-                .flat_map(|s| &s.indexes)
+                .flat_map(TableSchema::all_indexes)
                 .find(|idx| idx.name.eq_ignore_ascii_case(&di.name))
                 .map(|idx| idx.root_page);
             match root_page {
@@ -570,7 +570,7 @@ fn touches(instruction: &Instruction, schema: &TableSchema) -> bool {
     let root_of = |page: i32, database: i32| {
         database == schema.database_p3()
             && u32::try_from(page).is_ok_and(|page| {
-                page == schema.root_page || schema.indexes.iter().any(|i| i.root_page == page)
+                page == schema.root_page || schema.all_indexes().any(|i| i.root_page == page)
             })
     };
     match instruction.opcode {
@@ -582,8 +582,7 @@ fn touches(instruction: &Instruction, schema: &TableSchema) -> bool {
             P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),
             P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),
             P4::DropIndex { name, .. } => schema
-                .indexes
-                .iter()
+                .all_indexes()
                 .any(|i| i.name.eq_ignore_ascii_case(name)),
             P4::Analyze { targets } => targets
                 .iter()
@@ -654,7 +653,7 @@ fn dispatch_statement(
                             Vec::new()
                         } else if schemas
                             .iter()
-                            .flat_map(|s| &s.indexes)
+                            .flat_map(TableSchema::all_indexes)
                             .any(|idx| idx.name.eq_ignore_ascii_case(name))
                         {
                             // Real SQLite also accepts `ANALYZE index-name`

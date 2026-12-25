@@ -43,7 +43,8 @@
 use crate::codegen::row::expr::{column_index, compile_cond, compile_value, emit_column_read};
 use crate::codegen::row::first_reg;
 use crate::codegen::row::index_maintenance::{
-    emit_index_key_ops, emit_index_key_ops_from_regs, open_index_cursors, valid_table_root_page,
+    emit_index_key_ops, emit_index_key_ops_from_regs, open_index_cursors, refuse_partial_index,
+    valid_table_root_page,
 };
 use crate::codegen::row::planner::Stats;
 use crate::codegen::row::select::{
@@ -80,6 +81,7 @@ pub fn compile_update_with_catalog(
     schema: &TableSchema,
     catalog: &[TableSchema],
 ) -> Result<Program, CodegenError> {
+    refuse_partial_index(schema)?;
     if schema.without_rowid {
         return compile_update_without_rowid(update, schema, catalog);
     }
