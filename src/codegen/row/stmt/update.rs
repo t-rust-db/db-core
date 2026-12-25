@@ -51,13 +51,14 @@ use crate::codegen::row::select::{
     try_compile_range_row_seek, CodegenError,
 };
 use crate::codegen::row::stmt::insert::{
-    cached_create_table, column_plans, emit_constraint_violation, table_check_constraints,
-    ColumnPlan, SQLITE_CONSTRAINT_CHECK, SQLITE_CONSTRAINT_NOTNULL, SQLITE_CONSTRAINT_UNIQUE,
+    cached_create_table, column_affinities, column_plans, emit_constraint_violation,
+    table_check_constraints, ColumnPlan, SQLITE_CONSTRAINT_CHECK, SQLITE_CONSTRAINT_NOTNULL,
+    SQLITE_CONSTRAINT_UNIQUE,
 };
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target};
 use crate::parser::ast::{ConflictAction, Expr, ExprKind, Literal, ParamKind, Update};
-use crate::vm::row::{affinity_of, Instruction, Opcode, Program, OPFLAG_NCHANGE, P4};
+use crate::vm::row::{Instruction, Opcode, Program, OPFLAG_MOVED, OPFLAG_NCHANGE, P4};
 
 const TABLE_CURSOR: i32 = 0;
 const CHECK_CURSOR: i32 = 1;
@@ -719,22 +720,20 @@ pub(crate) fn emit_update_row_body(
     }
 
     // Re-validate CHECK against the new row, the same way `insert.rs`
-    // does: build a plain (pre-affinity) record from `col_regs` and
-    // evaluate each CHECK expression against a pseudo-cursor over it.
-    // Built separately from `record_reg` below (which applies column
-    // affinities) because affinity coercion can change what a CHECK
-    // expression sees — e.g. `CHECK (col = 5)` against a TEXT '5'
-    // reads differently before vs. after INTEGER-affinity coercion.
+    // does: stage a record with the column affinities applied, which also
+    // converts `col_regs` for the unique probes below, and evaluate each
+    // CHECK expression against a pseudo-cursor over it.
     let has_checks = !table_checks.is_empty() || plans.iter().any(|p| !p.checks.is_empty());
-    if has_checks {
+    if has_checks || schema.indexes.iter().any(|i| i.unique) {
         let base_reg = first_reg(&col_regs)?;
         let count = i32::try_from(col_regs.len()).unwrap_or(0);
         let check_record_reg = reg.alloc();
-        em.emit(Instruction::new(
+        em.emit(Instruction::with_p4(
             Opcode::MakeRecord,
             base_reg,
             count,
             check_record_reg,
+            column_affinities(schema),
         ));
         em.emit(Instruction::new(
             Opcode::OpenPseudo,
@@ -791,17 +790,12 @@ pub(crate) fn emit_update_row_body(
     let base_reg = first_reg(&col_regs)?;
     let count = i32::try_from(col_regs.len()).unwrap_or(0);
     let record_reg = reg.alloc();
-    let affinities: Vec<u8> = schema
-        .column_types
-        .iter()
-        .map(|t| affinity_of(t).to_p4_byte())
-        .collect();
     em.emit(Instruction::with_p4(
         Opcode::MakeRecord,
         base_reg,
         count,
         record_reg,
-        P4::Affinity(affinities),
+        column_affinities(schema),
     ));
 
     if let Some(key) = without_rowid_key {
@@ -835,7 +829,16 @@ pub(crate) fn emit_update_row_body(
         // The row moves to a different rowid -- `Update` requires the
         // rowid to stay put (it rewrites the existing b-tree cell in
         // place), so this keeps the old two-op rebuild.
-        em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+        em.emit(
+            Instruction::with_p4(
+                Opcode::Delete,
+                TABLE_CURSOR,
+                rowid_reg,
+                0,
+                P4::Str(schema.name.clone()),
+            )
+            .with_p5(OPFLAG_MOVED),
+        );
         // One changed row (#651): the Insert counts, the Delete doesn't.
         em.emit(
             Instruction::new(Opcode::Insert, TABLE_CURSOR, rowid_reg, record_reg)

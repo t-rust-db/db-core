@@ -1655,6 +1655,12 @@ impl core::fmt::Display for db_core::parser::ast::ParamKind
 pub fn db_core::parser::ast::ParamKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::ParamKind
 pub enum db_core::parser::ast::Pragma
+pub db_core::parser::ast::Pragma::DeferForeignKeys
+pub db_core::parser::ast::Pragma::DeferForeignKeys::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::DeferForeignKeys::value: core::option::Option<bool>
+pub db_core::parser::ast::Pragma::ForeignKeyCheck
+pub db_core::parser::ast::Pragma::ForeignKeyCheck::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::ForeignKeyCheck::table: core::option::Option<alloc::string::String>
 pub db_core::parser::ast::Pragma::ForeignKeyList
 pub db_core::parser::ast::Pragma::ForeignKeyList::span: db_core::parser::Span
 pub db_core::parser::ast::Pragma::ForeignKeyList::table: alloc::string::String
@@ -10856,8 +10862,10 @@ pub const db_core::vm::row::program::DEFAULT_WAL_AUTOCHECKPOINT: i32
 pub const db_core::vm::row::program::JOURNAL_MODE_DELETE: i32
 pub const db_core::vm::row::program::JOURNAL_MODE_WAL: i32
 pub const db_core::vm::row::program::OPFLAG_LASTROWID: u16
+pub const db_core::vm::row::program::OPFLAG_MOVED: u16
 pub const db_core::vm::row::program::OPFLAG_NCHANGE: u16
 pub const db_core::vm::row::program::OPFLAG_P2ISREG: u16
+pub const db_core::vm::row::program::OPFLAG_REPLACED: u16
 pub const db_core::vm::row::program::SYNCHRONOUS_FULL: i32
 pub const db_core::vm::row::program::SYNCHRONOUS_NORMAL: i32
 pub const db_core::vm::row::program::SYNCHRONOUS_OFF: i32
@@ -11051,15 +11059,28 @@ impl core::fmt::Debug for db_core::vm::row::vm::ConnectionState
 pub fn db_core::vm::row::vm::ConnectionState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for db_core::vm::row::vm::ConnectionState
 impl core::marker::StructuralPartialEq for db_core::vm::row::vm::ConnectionState
+pub struct db_core::vm::row::vm::RowMove
+pub db_core::vm::row::vm::RowMove::from: alloc::vec::Vec<db_core::value::Value>
+pub db_core::vm::row::vm::RowMove::table: alloc::string::String
+pub db_core::vm::row::vm::RowMove::to: alloc::vec::Vec<db_core::value::Value>
+impl core::clone::Clone for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::vm::row::vm::RowMove
 pub struct db_core::vm::row::vm::Vm
 impl db_core::vm::row::vm::Vm
 pub fn db_core::vm::row::vm::Vm::autocommit(&self) -> bool
 pub fn db_core::vm::row::vm::Vm::bind_params(&mut self, alloc::vec::Vec<db_core::value::Value>)
 pub fn db_core::vm::row::vm::Vm::connection_state(&self, bool) -> db_core::vm::row::vm::ConnectionState
 pub fn db_core::vm::row::vm::Vm::emit_row(&mut self, alloc::vec::Vec<db_core::value::Value>)
+pub fn db_core::vm::row::vm::Vm::moved_rows(&self) -> &[db_core::vm::row::vm::RowMove]
 pub fn db_core::vm::row::vm::Vm::new() -> Self
 pub fn db_core::vm::row::vm::Vm::open_cursor(&mut self, i32, alloc::boxed::Box<dyn db_core::vm::row::cursor::Cursor>) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
 pub fn db_core::vm::row::vm::Vm::register(&self, i32) -> core::result::Result<&db_core::value::Value, db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::replaced_rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::reserve_registers(&mut self, i32)
 pub fn db_core::vm::row::vm::Vm::rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
@@ -11835,6 +11856,17 @@ pub fn db_core::vm::row::cursor::PseudoCursor::seek_index_ge(&mut self, &[db_cor
 pub fn db_core::vm::row::cursor::PseudoCursor::sequence_base(&self) -> i64
 pub fn db_core::vm::row::cursor::PseudoCursor::sorter_insert(&mut self, alloc::rcs::rc::Rc<[u8]>) -> bool
 pub fn db_core::vm::row::cursor::PseudoCursor::update_payload(&mut self, i64, &alloc::rcs::rc::Rc<[u8]>) -> db_core::vm::row::cursor::CursorResult<core::option::Option<bool>>
+pub struct db_core::vm::row::RowMove
+pub db_core::vm::row::RowMove::from: alloc::vec::Vec<db_core::value::Value>
+pub db_core::vm::row::RowMove::table: alloc::string::String
+pub db_core::vm::row::RowMove::to: alloc::vec::Vec<db_core::value::Value>
+impl core::clone::Clone for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::vm::row::vm::RowMove
 pub struct db_core::vm::row::SchemaStorageError(pub alloc::string::String)
 impl core::clone::Clone for db_core::vm::row::schema_storage::SchemaStorageError
 pub fn db_core::vm::row::schema_storage::SchemaStorageError::clone(&self) -> Self
@@ -11917,9 +11949,11 @@ pub fn db_core::vm::row::vm::Vm::autocommit(&self) -> bool
 pub fn db_core::vm::row::vm::Vm::bind_params(&mut self, alloc::vec::Vec<db_core::value::Value>)
 pub fn db_core::vm::row::vm::Vm::connection_state(&self, bool) -> db_core::vm::row::vm::ConnectionState
 pub fn db_core::vm::row::vm::Vm::emit_row(&mut self, alloc::vec::Vec<db_core::value::Value>)
+pub fn db_core::vm::row::vm::Vm::moved_rows(&self) -> &[db_core::vm::row::vm::RowMove]
 pub fn db_core::vm::row::vm::Vm::new() -> Self
 pub fn db_core::vm::row::vm::Vm::open_cursor(&mut self, i32, alloc::boxed::Box<dyn db_core::vm::row::cursor::Cursor>) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
 pub fn db_core::vm::row::vm::Vm::register(&self, i32) -> core::result::Result<&db_core::value::Value, db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::replaced_rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::reserve_registers(&mut self, i32)
 pub fn db_core::vm::row::vm::Vm::rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
@@ -11941,8 +11975,10 @@ pub const db_core::vm::row::JOURNAL_MODE_DELETE: i32
 pub const db_core::vm::row::JOURNAL_MODE_WAL: i32
 pub const db_core::vm::row::MAX_EPHEMERAL_ROWS: usize
 pub const db_core::vm::row::OPFLAG_LASTROWID: u16
+pub const db_core::vm::row::OPFLAG_MOVED: u16
 pub const db_core::vm::row::OPFLAG_NCHANGE: u16
 pub const db_core::vm::row::OPFLAG_P2ISREG: u16
+pub const db_core::vm::row::OPFLAG_REPLACED: u16
 pub const db_core::vm::row::SYNCHRONOUS_FULL: i32
 pub const db_core::vm::row::SYNCHRONOUS_NORMAL: i32
 pub const db_core::vm::row::SYNCHRONOUS_OFF: i32

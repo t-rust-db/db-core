@@ -63,7 +63,10 @@ pub fn compile_pragma(pragma: &Pragma) -> Program {
         // Connection settings `engine::row` handles itself (#1065): a
         // bare program has nowhere to keep them, and must not look as if
         // enforcement were now on.
-        Pragma::ForeignKeys { .. } | Pragma::ForeignKeyList { .. } => {
+        Pragma::ForeignKeys { .. }
+        | Pragma::DeferForeignKeys { .. }
+        | Pragma::ForeignKeyList { .. }
+        | Pragma::ForeignKeyCheck { .. } => {
             em.emit(Instruction::with_p4(
                 Opcode::Halt,
                 1,
@@ -180,7 +183,12 @@ mod tests {
 
     #[test]
     fn foreign_key_pragmas_compile_to_a_failing_halt() {
-        for sql in ["PRAGMA foreign_keys = ON", "PRAGMA foreign_key_list(t)"] {
+        for sql in [
+            "PRAGMA foreign_keys = ON",
+            "PRAGMA defer_foreign_keys = ON",
+            "PRAGMA foreign_key_list(t)",
+            "PRAGMA foreign_key_check",
+        ] {
             let pragma = parsed(sql);
             let program = compile_pragma(&pragma);
             assert_eq!(program.instructions[1].opcode, Opcode::Halt);

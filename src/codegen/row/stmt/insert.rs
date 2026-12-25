@@ -71,7 +71,7 @@
 //!   actual (about-to-be-assigned) rowid — the on-disk record always
 //!   stores `NULL` there (matching stock SQLite), and the pseudo-cursor
 //!   `CHECK` evaluates against is built from that same record.
-//! - A column's `DEFAULT` expression is only substituted for an
+//! - A `NOT NULL` column's `DEFAULT` expression is only substituted for an
 //!   explicit `NULL` under `OR REPLACE` when that `NULL` is a literal
 //!   in the `INSERT` statement itself; a parameter/expression that
 //!   merely evaluates to `NULL` at runtime is not distinguished from
@@ -99,7 +99,8 @@ use crate::parser::ast::{
 use crate::parser::row::error::ParseOutcome;
 use crate::parser::row::parse_create_table;
 use crate::vm::row::{
-    affinity_of, Instruction, Opcode, Program, OPFLAG_LASTROWID, OPFLAG_NCHANGE, P4,
+    affinity_of, Instruction, Opcode, Program, OPFLAG_LASTROWID, OPFLAG_NCHANGE, OPFLAG_REPLACED,
+    P4,
 };
 
 /// Process-wide cache of parsed `CREATE TABLE` DDL, keyed by the exact
@@ -941,6 +942,7 @@ fn compile_row(
         let use_default = provided.is_none()
             || (matches!(&provided, Some(ColumnSource::Expr(e)) if is_null_literal(e))
                 && action == ConflictAction::Replace
+                && plan.not_null
                 && plan.default.is_some());
         let chosen: Option<ColumnSource> = if use_default {
             plan.default.clone().map(ColumnSource::Expr).or(provided)
@@ -1008,11 +1010,14 @@ fn compile_row(
         let base_reg = first_reg(&col_regs)?;
         let count = i32::try_from(col_regs.len()).unwrap_or(0);
         let check_record_reg = reg.alloc();
-        em.emit(Instruction::new(
+        // Affinity first, as sqlite3 orders it: CHECK and the unique
+        // probes judge the values the row will store.
+        em.emit(Instruction::with_p4(
             Opcode::MakeRecord,
             base_reg,
             count,
             check_record_reg,
+            column_affinities(schema),
         ));
         em.emit(Instruction::new(
             Opcode::OpenPseudo,
@@ -1133,17 +1138,12 @@ fn compile_row(
     let base_reg = first_reg(&col_regs)?;
     let count = i32::try_from(col_regs.len()).unwrap_or(0);
     let record_reg = reg.alloc();
-    let affinities: Vec<u8> = schema
-        .column_types
-        .iter()
-        .map(|t| affinity_of(t).to_p4_byte())
-        .collect();
     em.emit(Instruction::with_p4(
         Opcode::MakeRecord,
         base_reg,
         count,
         record_reg,
-        P4::Affinity(affinities),
+        column_affinities(schema),
     ));
     // A `WITHOUT ROWID` row has a rowid to report no more than it has one
     // to allocate: it counts as a change and leaves `last_insert_rowid`.
@@ -1197,7 +1197,7 @@ fn emit_without_rowid_key_check(
     match action {
         ConflictAction::Ignore => em.goto(row_skip),
         ConflictAction::Replace => {
-            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+            super::without_rowid::emit_replaced_delete(em, reg, schema, TABLE_CURSOR, key)?;
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             em.emit(Instruction::with_p4(
@@ -1283,7 +1283,7 @@ fn emit_pk_conflict(
                 Opcode::IdxDelete,
                 None,
             )?;
-            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0).with_p5(OPFLAG_REPLACED));
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             let message = format!(
@@ -1530,17 +1530,12 @@ fn emit_upsert_update(
     let base_reg = first_reg(&staged)?;
     let count = i32::try_from(staged.len()).unwrap_or(0);
     let excluded_record = reg.alloc();
-    let affinities: Vec<u8> = schema
-        .column_types
-        .iter()
-        .map(|t| affinity_of(t).to_p4_byte())
-        .collect();
     em.emit(Instruction::with_p4(
         Opcode::MakeRecord,
         base_reg,
         count,
         excluded_record,
-        P4::Affinity(affinities),
+        column_affinities(schema),
     ));
     let excluded_cursor = reg.alloc_cursor();
     em.emit(Instruction::new(
@@ -1689,7 +1684,7 @@ fn emit_unique_check(
                 Opcode::IdxDelete,
                 None,
             )?;
-            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+            em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0).with_p5(OPFLAG_REPLACED));
             em.place(seek_ok);
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
@@ -1821,6 +1816,16 @@ fn expr_reads_table(expr: &Expr, name: &str) -> bool {
                 || else_.as_deref().is_some_and(|e| expr_reads_table(e, name))
         }
     }
+}
+/// The `P4` of a `MakeRecord` that applies the table's column affinities.
+pub(super) fn column_affinities(schema: &TableSchema) -> P4 {
+    P4::Affinity(
+        schema
+            .column_types
+            .iter()
+            .map(|t| affinity_of(t).to_p4_byte())
+            .collect(),
+    )
 }
 
 #[cfg(test)]

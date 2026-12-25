@@ -21,7 +21,7 @@ use crate::codegen::row::stmt::insert::cached_create_table;
 use crate::codegen::row::{CondTargets, Emitter, Label, RegAlloc, Scope, TableSchema, Target};
 use crate::parser::ast::{ConflictAction, Expr};
 use crate::value::Collation;
-use crate::vm::row::{Instruction, Opcode, OPFLAG_NCHANGE, P4};
+use crate::vm::row::{Instruction, Opcode, OPFLAG_MOVED, OPFLAG_NCHANGE, OPFLAG_REPLACED, P4};
 
 /// The declared index of each `PRIMARY KEY` column of `schema`, in key
 /// order.
@@ -206,7 +206,7 @@ pub(crate) fn emit_row_rewrite(
     match action {
         ConflictAction::Ignore => em.goto(row_skip),
         ConflictAction::Replace => {
-            em.emit(Instruction::new(Opcode::Delete, cursor, 0, 0));
+            emit_replaced_delete(em, reg, schema, cursor, key)?;
         }
         ConflictAction::Abort | ConflictAction::Fail | ConflictAction::Rollback => {
             em.emit(Instruction::with_p4(
@@ -220,11 +220,49 @@ pub(crate) fn emit_row_rewrite(
     }
     em.place(key_is_free);
     emit_seek_key(em, reg, cursor, old_key, row_skip);
-    em.emit(Instruction::new(Opcode::Delete, cursor, 0, 0));
+    // The old key and then the new one, side by side for the VM to record.
+    let moved: Vec<i32> = old_key
+        .iter()
+        .chain(&new_key)
+        .map(|_| reg.alloc())
+        .collect();
+    for (&from, &to) in old_key.iter().chain(&new_key).zip(&moved) {
+        em.emit(Instruction::new(Opcode::Copy, from, to, 0));
+    }
+    em.emit(
+        Instruction::with_p4(
+            Opcode::Delete,
+            cursor,
+            moved.first().copied().unwrap_or(0),
+            i32::try_from(key.len()).unwrap_or(0),
+            P4::Str(schema.name.clone()),
+        )
+        .with_p5(OPFLAG_MOVED),
+    );
     em.emit(
         Instruction::new(Opcode::Insert, cursor, dummy_rowid, record_reg).with_p5(OPFLAG_NCHANGE),
     );
     em.place(done);
+    Ok(())
+}
+
+/// The `Delete` of the row under `cursor` that a `REPLACE` conflict removes
+/// from a `WITHOUT ROWID` table with primary key `key`, the key loaded
+/// first so the VM can record it.
+pub(crate) fn emit_replaced_delete(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    schema: &TableSchema,
+    cursor: i32,
+    key: &[usize],
+) -> Result<(), CodegenError> {
+    let regs: Vec<i32> = key.iter().map(|_| reg.alloc()).collect();
+    for (&column, &dest) in key.iter().zip(&regs) {
+        emit_column_read(em, schema, cursor, column, dest)?;
+    }
+    let first = regs.first().copied().unwrap_or(0);
+    let count = i32::try_from(key.len()).unwrap_or(0);
+    em.emit(Instruction::new(Opcode::Delete, cursor, first, count).with_p5(OPFLAG_REPLACED));
     Ok(())
 }
 
