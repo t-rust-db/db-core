@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use db_core::engine::row::RowEngine;
 use db_core::engine::{Cell, Engine, ErrorKind};
+use db_core::value::Value;
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -44,6 +45,25 @@ impl Drop for TempDb {
 /// `(succeeded, stdout, stderr)`; `None` when the CLI is not installed.
 fn cli(path: &Path, sql: &str) -> Option<(bool, String, String)> {
     let out = Command::new("sqlite3").arg(path).arg(sql).output().ok()?;
+    Some((
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    ))
+}
+
+/// `cli` with the script on stdin, so an error does not end the run.
+fn cli_script(path: &Path, script: &str) -> Option<(bool, String, String)> {
+    use std::io::Write;
+    let mut child = Command::new("sqlite3")
+        .arg(path)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    child.stdin.take()?.write_all(script.as_bytes()).ok()?;
+    let out = child.wait_with_output().ok()?;
     Some((
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -495,18 +515,116 @@ fn a_self_referential_replace_acts_on_the_rows_from_before() {
 }
 
 #[test]
-fn a_self_referential_replace_of_several_rows_is_refused() {
+fn a_self_referential_replace_of_several_rows_acts_row_by_row() {
+    for action in ["CASCADE", "SET NULL", "SET DEFAULT"] {
+        for keys in ["id INTEGER PRIMARY KEY, up", "id INTEGER, up"] {
+            let without = if keys.contains("PRIMARY") {
+                ""
+            } else {
+                ", PRIMARY KEY(id)) WITHOUT ROWID; --"
+            };
+            let setup = format!(
+                "CREATE TABLE s({keys} DEFAULT 3 REFERENCES s ON DELETE {action}, v{without});
+                 INSERT INTO s VALUES (1,NULL,1),(2,1,2),(3,NULL,3),(4,3,4);"
+            );
+            for sql in [
+                // The second row removes what the first one refers to.
+                "INSERT OR REPLACE INTO s VALUES (5,1,9),(1,NULL,9)",
+                // The second removal reaches a row the first one wrote.
+                "INSERT OR REPLACE INTO s VALUES (1,NULL,9),(5,1,9),(1,NULL,8)",
+                "INSERT OR REPLACE INTO s VALUES (5,1,9),(1,NULL,9),(3,5,9)",
+                // The last row is left without a parent: all of it is undone.
+                "INSERT OR REPLACE INTO s VALUES (1,NULL,9),(6,99,9)",
+                "INSERT OR REPLACE INTO s VALUES (7,8,1),(8,NULL,1)",
+            ] {
+                differential(&setup, &["s"], &[sql]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_replace_run_row_by_row_counts_and_undoes_as_one_statement() {
+    let setup = "CREATE TABLE s(id INTEGER PRIMARY KEY, up REFERENCES s ON DELETE CASCADE);
+        INSERT INTO s VALUES (1,NULL),(2,1),(3,NULL)";
+    let script = [
+        "BEGIN",
+        "INSERT OR REPLACE INTO s VALUES (5,1),(1,NULL)",
+        "SELECT changes(), total_changes(), last_insert_rowid()",
+        // Undone as a whole, leaving the transaction open.
+        "INSERT OR REPLACE INTO s VALUES (1,NULL),(6,99)",
+        "COMMIT",
+        "SELECT id FROM s ORDER BY id",
+    ];
+    let db = TempDb::new();
+    let Some((ok, _, err)) = cli(&db.0, setup) else {
+        return;
+    };
+    assert!(ok, "{err}");
+    let mut engine = RowEngine::open(&db.0).unwrap();
+    engine.run_query("PRAGMA foreign_keys = ON").unwrap();
+    let ours: Vec<String> = script
+        .iter()
+        .filter_map(|sql| engine.run_query(sql).ok())
+        .flat_map(|result| result.rows)
+        .map(|row| {
+            row.iter()
+                .map(|cell| match cell {
+                    Cell::Int(i) => i.to_string(),
+                    Cell::Text(s) => s.clone(),
+                    other => format!("{other:?}"),
+                })
+                .collect::<Vec<_>>()
+                .join("|")
+        })
+        .collect();
+
+    let theirs = TempDb::new();
+    cli(&theirs.0, setup).unwrap();
+    let script = format!("PRAGMA foreign_keys=ON;\n{};", script.join(";\n"));
+    let (_, out, _) = cli_script(&theirs.0, &script).unwrap();
+    assert_eq!(ours, out.lines().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_self_referential_replace_takes_parameters_row_by_row() {
     let (_db, mut engine) = created("PRAGMA foreign_keys = ON");
-    // What the second removal reaches depends on where the first row is.
     engine
         .run_query(
             "CREATE TABLE s(id INTEGER PRIMARY KEY, up REFERENCES s ON DELETE CASCADE);
              INSERT INTO s VALUES (1,NULL),(2,1)",
         )
         .unwrap();
+    engine
+        .run_query_with(
+            "INSERT OR REPLACE INTO s VALUES (?,?),(?,?)",
+            &[
+                Value::Integer(5),
+                Value::Integer(1),
+                Value::Integer(1),
+                Value::Null,
+            ],
+        )
+        .unwrap();
+    let rows = engine.run_query("SELECT id FROM s").unwrap().rows;
+    assert_eq!(rows, vec![vec![Cell::Int(1)]]);
+}
+
+#[test]
+fn a_self_referential_replace_of_selected_rows_is_refused() {
+    let (_db, mut engine) = created("PRAGMA foreign_keys = ON");
+    // What the second removal reaches depends on where the first row is.
+    engine
+        .run_query(
+            "CREATE TABLE s(id INTEGER PRIMARY KEY, up REFERENCES s ON DELETE CASCADE);
+             CREATE TABLE src(id, up);
+             INSERT INTO s VALUES (1,NULL),(2,1);
+             INSERT INTO src VALUES (5,1),(1,NULL)",
+        )
+        .unwrap();
     unsupported(
         &mut engine,
-        "INSERT OR REPLACE INTO s VALUES (5,1),(1,NULL)",
+        "INSERT OR REPLACE INTO s SELECT id, up FROM src",
     );
 }
 

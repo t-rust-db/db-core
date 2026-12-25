@@ -21,6 +21,7 @@
 //! rows with no parent.
 
 mod actions;
+mod apart;
 mod check;
 mod lookup;
 
@@ -473,8 +474,9 @@ impl RowEngine {
 
     /// The row a `REPLACE` wrote into a table that the delete actions of
     /// the rows it removed reach. sqlite3 runs those before the row is in,
-    /// so they leave it alone; with several rows written that would depend
-    /// on their order, which is refused.
+    /// so they leave it alone. Several rows of `VALUES` come here one at a
+    /// time (see [`Self::run_rows_apart`]); several written at once, from a
+    /// `SELECT` or a subquery, would depend on their order and are refused.
     fn fresh_row(
         &self,
         guard: &Guard,
@@ -495,8 +497,8 @@ impl RowEngine {
         let [(rowid, record)] = written else {
             return Err(EngineError::new(
                 ErrorKind::Unsupported,
-                "REPLACE of several rows of a table its own ON DELETE actions reach is not yet \
-                 supported while foreign_keys is on",
+                "REPLACE of several rows from a SELECT, a subquery or an upsert, into a table \
+                 its own ON DELETE actions reach, is not yet supported while foreign_keys is on",
             ));
         };
         let (tables, _views) = engine.catalog()?;
@@ -853,11 +855,34 @@ impl RowEngine {
         moved: Vec<RowMove>,
         written: &[(i64, std::rc::Rc<[u8]>)],
     ) -> Result<(i64, Vec<Watched>), EngineError> {
-        let fresh = self.fresh_row(&guard, replaced, written)?;
+        let changed = self.act_on_foreign_keys(&mut guard, replaced, moved, written)?;
+        let deferred = self.verify_foreign_keys(guard, autocommit, written)?;
+        Ok((changed, deferred))
+    }
+
+    /// Carries out what the rows written and removed so far call for; the
+    /// rows the actions wrote.
+    fn act_on_foreign_keys(
+        &self,
+        guard: &mut Guard,
+        replaced: &[Vec<Cell>],
+        moved: Vec<RowMove>,
+        written: &[(i64, std::rc::Rc<[u8]>)],
+    ) -> Result<i64, EngineError> {
+        let fresh = self.fresh_row(guard, replaced, written)?;
         // A replaced row is gone before anything else happens.
-        let changed = self.apply_replaced(&mut guard, replaced, fresh.as_ref())?;
-        let acted = self.apply_foreign_key_actions(&guard, moved, fresh.as_ref())?;
-        let changed = changed.saturating_add(acted);
+        let changed = self.apply_replaced(guard, replaced, fresh.as_ref())?;
+        let acted = self.apply_foreign_key_actions(guard, moved, fresh.as_ref())?;
+        Ok(changed.saturating_add(acted))
+    }
+
+    /// Fails when the statement broke a key; the deferred keys it broke.
+    fn verify_foreign_keys(
+        &self,
+        guard: Guard,
+        autocommit: bool,
+        written: &[(i64, std::rc::Rc<[u8]>)],
+    ) -> Result<Vec<Watched>, EngineError> {
         let mut deferred = Vec::new();
         for mut watched in guard.keys {
             if let Some(engine) = self.database(watched.database) {
@@ -898,7 +923,7 @@ impl RowEngine {
                 deferred.push(watched);
             }
         }
-        Ok((changed, deferred))
+        Ok(deferred)
     }
 
     /// Remembers the deferred keys a statement broke, until the
