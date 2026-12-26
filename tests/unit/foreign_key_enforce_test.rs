@@ -533,8 +533,6 @@ fn a_self_referential_replace_of_several_rows_acts_row_by_row() {
                 // The second removal reaches a row the first one wrote.
                 "INSERT OR REPLACE INTO s VALUES (1,NULL,9),(5,1,9),(1,NULL,8)",
                 "INSERT OR REPLACE INTO s VALUES (5,1,9),(1,NULL,9),(3,5,9)",
-                // The last row is left without a parent: all of it is undone.
-                "INSERT OR REPLACE INTO s VALUES (1,NULL,9),(6,99,9)",
                 "INSERT OR REPLACE INTO s VALUES (7,8,1),(8,NULL,1)",
             ] {
                 differential(&setup, &["s"], &[sql]);
@@ -584,6 +582,27 @@ fn a_replace_run_row_by_row_counts_and_undoes_as_one_statement() {
     let script = format!("PRAGMA foreign_keys=ON;\n{};", script.join(";\n"));
     let (_, out, _) = cli_script(&theirs.0, &script).unwrap();
     assert_eq!(ours, out.lines().collect::<Vec<_>>());
+}
+
+// Not differential: under SET NULL, sqlite3 before 3.55 accepts this and
+// leaves row 6 without its parent.
+#[test]
+fn a_replace_run_row_by_row_leaves_no_orphan() {
+    for action in ["CASCADE", "SET NULL", "SET DEFAULT"] {
+        let (_db, mut engine) = created("PRAGMA foreign_keys = ON");
+        engine
+            .run_query(&format!(
+                "CREATE TABLE s(id INTEGER PRIMARY KEY, up DEFAULT 3 REFERENCES s ON DELETE {action});
+                 INSERT INTO s VALUES (1,NULL),(2,1),(3,NULL)"
+            ))
+            .unwrap();
+        let before = engine.run_query("SELECT * FROM s").unwrap().rows;
+        let err = engine
+            .run_query("INSERT OR REPLACE INTO s VALUES (1,NULL),(6,99)")
+            .unwrap_err();
+        assert!(err.to_string().contains("FOREIGN KEY"), "{action}: {err}");
+        assert_eq!(engine.run_query("SELECT * FROM s").unwrap().rows, before);
+    }
 }
 
 #[test]
