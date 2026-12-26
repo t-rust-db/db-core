@@ -9580,19 +9580,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_join_access_emit_join_row_301bb25e",
-    "file": "src/codegen/row/select/join_access.rs",
-    "line": 243,
-    "decision": "*r != want",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
     "id": "codegen_row_select_join_access_emit_join_column_b56f76ae",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 266,
+    "line": 256,
     "decision": "binding.forced_null",
     "conditions": 1,
     "vectors_required": 2,
@@ -9602,7 +9592,7 @@
   {
     "id": "codegen_row_select_join_access_resolve_join_order_by_5a1c3dd3",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 386,
+    "line": 376,
     "decision": "match named_result_column(base_expr, select, scope)? {\n            Some(NamedColumn::Offset(abs, collation)) => (JoinOrderTarget::Offset(abs), collation),\n            Some(NamedColumn::Expr(expr)) => (\n                column_or_expr_target(strip_collate(&expr), scope)?,\n                expr_collation(scope, &expr).unwrap_or(Collation::Binary),\n            ),\n            None => (\n                column_or_expr_target(base_expr, scope)?,\n                expr_collation(scope, base_expr).unwrap_or(Collation::Binary),\n            ),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9612,7 +9602,7 @@
   {
     "id": "codegen_row_select_join_access_named_result_column_5564e927",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 429,
+    "line": 419,
     "decision": "match &expr.kind {\n        ExprKind::Literal(Literal::Integer(n)) => {\n            let columns = expanded_result_columns(select, scope)?;\n            let count = columns.len();\n            usize::try_from(*n)\n                .ok()\n                .and_then(|ordinal| ordinal.checked_sub(1))\n                .and_then(|zero_based| columns.into_iter().nth(zero_based))\n                .map(Some)\n                .ok_or_else(|| CodegenError::Unsupported {\n                    reason: format!(\n                        \"ORDER BY position {n} is out of range for a {count}-column result set\"\n                    ),\n                })\n        }\n        ExprKind::Column {\n            table: None, name, ..\n        } => Ok(select.columns.iter().find_map(|c| match c {\n            ResultColumn::Expr {\n                expr,\n                alias: Some(a),\n            } if a == name => Some(NamedColumn::Expr(expr.clone())),\n            _ => None,\n        })),\n        _ => Ok(None),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9622,7 +9612,7 @@
   {
     "id": "codegen_row_select_join_access_named_result_column_299a0b75",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 446,
+    "line": 436,
     "decision": "match c {\n            ResultColumn::Expr {\n                expr,\n                alias: Some(a),\n            } if a == name => Some(NamedColumn::Expr(expr.clone())),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9632,7 +9622,7 @@
   {
     "id": "codegen_row_select_join_access_named_result_column_aa8caed6",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 450,
+    "line": 440,
     "decision": "a == name",
     "conditions": 1,
     "vectors_required": 2,
@@ -9642,7 +9632,7 @@
   {
     "id": "codegen_row_select_join_access_expanded_result_columns_525a9205",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 474,
+    "line": 464,
     "decision": "match col {\n            ResultColumn::Star => {\n                for (i, binding) in scope.tables.iter().enumerate() {\n                    let suppressed = scope.dedup_star.get(i);\n                    let base = joined_column_offset(scope, i)?;\n                    for (idx, name) in binding.schema.columns.iter().enumerate() {\n                        if !suppressed.is_some_and(|s| s.contains(&name.to_ascii_lowercase())) {\n                            out.push(NamedColumn::Offset(\n                                base.saturating_add(idx),\n                                declared(binding, idx),\n                            ));\n                        }\n                    }\n                }\n            }\n            ResultColumn::TableStar { table } => {\n                let i = scope\n                    .tables\n                    .iter()\n                    .position(|b| b.matches_qualifier(table))\n                    .ok_or_else(|| CodegenError::UnknownColumn {\n                        name: format!(\"{table}.*\"),\n                    })?;\n                let base = joined_column_offset(scope, i)?;\n                if let Some(binding) = scope.tables.get(i) {\n                    for idx in 0..binding.schema.columns.len() {\n                        out.push(NamedColumn::Offset(\n                            base.saturating_add(idx),\n                            declared(binding, idx),\n                        ));\n                    }\n                }\n            }\n            ResultColumn::Expr { expr, .. } => out.push(NamedColumn::Expr(expr.clone())),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9652,7 +9642,7 @@
   {
     "id": "codegen_row_select_join_access_expanded_result_columns_8af7c86b",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 480,
+    "line": 470,
     "decision": "!suppressed.is_some_and(|s| s.contains(&name.to_ascii_lowercase()))",
     "conditions": 1,
     "vectors_required": 2,
@@ -9662,7 +9652,7 @@
   {
     "id": "codegen_row_select_join_access_expanded_result_columns_fcef695b",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 498,
+    "line": 488,
     "decision": "let Some(binding) = scope.tables.get(i)",
     "conditions": 1,
     "vectors_required": 2,
@@ -9672,7 +9662,7 @@
   {
     "id": "codegen_row_select_join_access_column_or_expr_target_3d716bb3",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 516,
+    "line": 506,
     "decision": "match &expr.kind {\n        ExprKind::Column { table, name, .. } => {\n            let (binding_idx, local_idx) = resolve_scope_column(scope, table.as_deref(), name)?;\n            Ok(JoinOrderTarget::Offset(\n                joined_column_offset(scope, binding_idx)?.saturating_add(local_idx),\n            ))\n        }\n        _ => Ok(JoinOrderTarget::Expr(expr.clone())),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9682,7 +9672,7 @@
   {
     "id": "codegen_row_select_join_access_emit_full_joined_row_5092d053",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 542,
+    "line": 532,
     "decision": "first.is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -9692,7 +9682,7 @@
   {
     "id": "codegen_row_select_join_access_emit_joined_pseudo_projection_54f6eaa3",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 579,
+    "line": 569,
     "decision": "match col {\n            ResultColumn::Star => {\n                for (i, binding) in scope.tables.iter().enumerate() {\n                    let suppressed = scope.dedup_star.get(i);\n                    let base = joined_column_offset(scope, i)?;\n                    for idx in 0..binding.schema.columns.len() {\n                        let Some(name) = binding.schema.columns.get(idx) else {\n                            continue;\n                        };\n                        if suppressed.is_some_and(|s| s.contains(&name.to_ascii_lowercase())) {\n                            continue;\n                        }\n                        regs.push(read_offset(em, reg, base.saturating_add(idx)));\n                    }\n                }\n            }\n            ResultColumn::TableStar { table } => {\n                let i = scope\n                    .tables\n                    .iter()\n                    .position(|b| b.matches_qualifier(table))\n                    .ok_or_else(|| CodegenError::UnknownColumn {\n                        name: format!(\"{table}.*\"),\n                    })?;\n                let base = joined_column_offset(scope, i)?;\n                // `i` was just found by name in `scope.tables`, so this\n                // lookup cannot miss; an empty expansion would be a bug.\n                let count = scope\n                    .tables\n                    .get(i)\n                    .map(|b| b.schema.columns.len())\n                    .ok_or_else(|| CodegenError::Internal {\n                        reason: format!(\"binding {i} for {table}.* vanished from scope\"),\n                    })?;\n                for idx in 0..count {\n                    regs.push(read_offset(em, reg, base.saturating_add(idx)));\n                }\n            }\n            // A `COLLATE`d column (#613) projects the column's value; the\n            // collation only matters to DISTINCT and ORDER BY.\n            ResultColumn::Expr { expr, .. }\n                if matches!(strip_collate(expr).kind, ExprKind::Column { .. }) =>\n            {\n                let ExprKind::Column { table, name, .. } = &strip_collate(expr).kind else {\n                    continue;\n                };\n                let (binding_idx, local_idx) = resolve_scope_column(scope, table.as_deref(), name)?;\n                let abs = joined_column_offset(scope, binding_idx)?.saturating_add(local_idx);\n                regs.push(read_offset(em, reg, abs));\n            }\n            ResultColumn::Expr { .. } => {\n                let &abs = computed.next().ok_or_else(|| CodegenError::Internal {\n                    reason: \"a computed result column has no offset in the sorted join record\"\n                        .to_string(),\n                })?;\n                regs.push(read_offset(em, reg, abs));\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9702,7 +9692,7 @@
   {
     "id": "codegen_row_select_join_access_emit_joined_pseudo_projection_564abaae",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 620,
+    "line": 610,
     "decision": "matches!(strip_collate(expr).kind, ExprKind::Column { .. })",
     "conditions": 1,
     "vectors_required": 2,
@@ -9712,18 +9702,8 @@
   {
     "id": "codegen_row_select_join_access_emit_joined_pseudo_projection_a4e9b51a",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 588,
+    "line": 578,
     "decision": "suppressed.is_some_and(|s| s.contains(&name.to_ascii_lowercase()))",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_select_join_access_emit_joined_pseudo_projection_301bb25e",
-    "file": "src/codegen/row/select/join_access.rs",
-    "line": 643,
-    "decision": "*r != want",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -9732,7 +9712,7 @@
   {
     "id": "codegen_row_select_join_access_compile_joined_sorted_scan_a49038f2",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 764,
+    "line": 744,
     "decision": "let Some(distinct_cursor) = distinct_cursor",
     "conditions": 1,
     "vectors_required": 2,
@@ -9742,7 +9722,7 @@
   {
     "id": "codegen_row_select_join_access_compile_joined_sorted_scan_13928563",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 769,
+    "line": 749,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -9752,7 +9732,7 @@
   {
     "id": "codegen_row_select_join_access_compile_joined_sorted_scan_13928563_2",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 772,
+    "line": 752,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -9762,7 +9742,7 @@
   {
     "id": "codegen_row_select_join_access_compile_join_order_by_sort_keys_b5276a4b",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 800,
+    "line": 780,
     "decision": "match &plan.target {\n            JoinOrderTarget::Offset(off) => *off,\n            JoinOrderTarget::Expr(expr) => {\n                let hoisting = em.set_const_hoisting(false);\n                let r = compile_value(em, reg, scope, expr);\n                em.set_const_hoisting(hoisting);\n                key_index(r?, first)?\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9772,7 +9752,7 @@
   {
     "id": "codegen_row_select_join_access_compile_joined_computed_results_564abaae",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 837,
+    "line": 817,
     "decision": "matches!(strip_collate(expr).kind, ExprKind::Column { .. })",
     "conditions": 1,
     "vectors_required": 2,
@@ -9782,7 +9762,7 @@
   {
     "id": "codegen_row_select_join_access_record_computed_offsets_b389d606",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 857,
+    "line": 837,
     "decision": "match seen {\n        Some(prev) if *prev != offsets => Err(CodegenError::Internal {\n            reason: format!(\n                \"sorted join emission points disagree on computed result offsets: \\\n                 {prev:?} vs {offsets:?}\"\n            ),\n        }),\n        Some(_) => Ok(()),\n        None => {\n            *seen = Some(offsets);\n            Ok(())\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -9792,7 +9772,7 @@
   {
     "id": "codegen_row_select_join_access_record_computed_offsets_310d4476",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 858,
+    "line": 838,
     "decision": "*prev != offsets",
     "conditions": 1,
     "vectors_required": 2,
@@ -9802,7 +9782,7 @@
   {
     "id": "codegen_row_select_join_access_compile_join_level_for_sort_0d86c16d",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 915,
+    "line": 895,
     "decision": "let Some(where_expr) = &select.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -9812,7 +9792,7 @@
   {
     "id": "codegen_row_select_join_access_compile_join_level_for_sort_1fea2e6a",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 932,
+    "line": 912,
     "decision": "let Some(computed) = computed.as_deref_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -9822,7 +9802,7 @@
   {
     "id": "codegen_row_select_join_access_resolve_join_order_by_target_578cfae6",
     "file": "src/codegen/row/select/join_access.rs",
-    "line": 1292,
+    "line": 1272,
     "decision": "match named_result_column(expr, select, scope)? {\n            Some(NamedColumn::Offset(abs, _)) => Ok(JoinOrderTarget::Offset(abs)),\n            Some(NamedColumn::Expr(named)) => column_or_expr_target(strip_collate(&named), scope),\n            None => column_or_expr_target(expr, scope),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -12180,9 +12160,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_projection_compile_row_values_0693ceae",
+    "id": "codegen_row_select_projection_pack_contiguous_0693ceae",
     "file": "src/codegen/row/select/projection.rs",
-    "line": 245,
+    "line": 259,
     "decision": "already_contiguous",
     "conditions": 1,
     "vectors_required": 2,
@@ -12192,7 +12172,7 @@
   {
     "id": "codegen_row_select_projection_emit_distinct_guard_7f473e72",
     "file": "src/codegen/row/select/projection.rs",
-    "line": 300,
+    "line": 305,
     "decision": "!matches!(select.distinct, Some(Distinctness::Distinct))",
     "conditions": 1,
     "vectors_required": 2,
@@ -12202,7 +12182,7 @@
   {
     "id": "codegen_row_select_projection_select_96ddc009",
     "file": "src/codegen/row/select/projection.rs",
-    "line": 379,
+    "line": 384,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(s) => *s,\n            other => panic!(\"expected {sql:?} to parse as a SELECT, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -12212,7 +12192,7 @@
   {
     "id": "codegen_row_select_projection_schema_cfa672e9",
     "file": "src/codegen/row/select/projection.rs",
-    "line": 389,
+    "line": 394,
     "decision": "indexed",
     "conditions": 1,
     "vectors_required": 2,
@@ -12222,7 +12202,7 @@
   {
     "id": "codegen_row_select_projection_schema_3534660c",
     "file": "src/codegen/row/select/projection.rs",
-    "line": 412,
+    "line": 417,
     "decision": "alias",
     "conditions": 1,
     "vectors_required": 2,

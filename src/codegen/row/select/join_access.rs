@@ -6,7 +6,7 @@ use super::limit_scan::{
     top_level_equality_operands,
 };
 use super::order_by::strip_collate;
-use super::projection::{emit_dedup_check, joined_result_collations};
+use super::projection::{emit_dedup_check, joined_result_collations, pack_contiguous};
 use super::*;
 use crate::codegen::row::planner::{estimate_index_cost, estimate_scan_cost};
 use crate::codegen::row::{key_index, record_width};
@@ -238,17 +238,7 @@ where
         let r = reg.alloc();
         return sink(em, reg, r, 0);
     };
-    for (i, r) in regs.iter().enumerate() {
-        let want = first.saturating_add(i32::try_from(i).unwrap_or(i32::MAX));
-        if *r != want {
-            return Err(CodegenError::Unsupported {
-                reason: "result columns must land in contiguous registers for MakeRecord/\
-                         ResultRow (a function call or other multi-register expression mixed \
-                         with other columns is not yet supported)"
-                    .to_string(),
-            });
-        }
-    }
+    let first = pack_contiguous(em, reg, first, &regs);
     sink(em, reg, first, i32::try_from(regs.len()).unwrap_or(0))
 }
 
@@ -638,17 +628,7 @@ pub(super) fn emit_joined_pseudo_projection(
     let Some(&first) = regs.first() else {
         return Ok((reg.alloc(), 0));
     };
-    for (i, r) in regs.iter().enumerate() {
-        let want = first.saturating_add(i32::try_from(i).unwrap_or(i32::MAX));
-        if *r != want {
-            return Err(CodegenError::Unsupported {
-                reason: "result columns must land in contiguous registers for MakeRecord/\
-                         ResultRow (a function call or other multi-register expression mixed \
-                         with other columns is not yet supported)"
-                    .to_string(),
-            });
-        }
-    }
+    let first = pack_contiguous(em, reg, first, &regs);
     Ok((first, regs.len()))
 }
 
