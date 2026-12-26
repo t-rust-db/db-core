@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.244.1] - 2026-12-26
+
+### Fixed
+- A join refused a result expression mixed with other columns ("result columns must land in contiguous registers") (#1078).
+
 ## [0.244.0] - 2026-12-26
 
 ### Added
