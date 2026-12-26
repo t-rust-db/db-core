@@ -145,3 +145,33 @@ fn create_removes_the_new_file_when_the_schema_fails() {
     assert_ne!(err.kind, ErrorKind::Open);
     assert!(!dir.db().exists());
 }
+
+/// A table the open transaction has created is visible through
+/// `page_source`, and gone from it after `ROLLBACK`.
+#[test]
+fn page_source_sees_the_open_transaction() {
+    use db_core::schema::TableSchema;
+    use db_core::storage::row::btree::TableCursor;
+    use db_core::storage::row::schema::read_schema;
+
+    fn tables(engine: &RowEngine) -> Vec<String> {
+        let source = engine.page_source();
+        let mut cursor = TableCursor::new(&source, engine.header(), 1);
+        let schemas: Vec<TableSchema> =
+            read_schema(&mut cursor, engine.header().text_encoding).unwrap();
+        schemas.into_iter().map(|t| t.name).collect()
+    }
+
+    let path = std::env::temp_dir().join(format!(
+        "db-core-page-source-{}-{}.db",
+        std::process::id(),
+        line!()
+    ));
+    std::fs::remove_file(&path).ok();
+    let mut engine = RowEngine::create(&path, CreateOptions::default(), "").unwrap();
+    engine.run_query("BEGIN; CREATE TABLE t(a)").unwrap();
+    assert_eq!(tables(&engine), ["t"]);
+    engine.run_query("ROLLBACK").unwrap();
+    assert!(tables(&engine).is_empty());
+    std::fs::remove_file(&path).ok();
+}
