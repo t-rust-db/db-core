@@ -182,6 +182,7 @@ fn subquery_result_schema(
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     }
 }
@@ -629,6 +630,7 @@ mod tests {
             is_virtual: false,
             sql: format!("CREATE TABLE {name}(a, b)"),
             indexes: Vec::new(),
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
     }

@@ -22,7 +22,7 @@
 
 use crate::codegen::row::expr::{compile_cond, compile_value};
 use crate::codegen::row::index_maintenance::{
-    emit_index_key_ops, open_index_cursors, valid_table_root_page,
+    emit_index_key_ops, open_index_cursors, refuse_partial_index, valid_table_root_page,
 };
 use crate::codegen::row::select::{is_rowid_reference, top_level_equality_operands, CodegenError};
 use crate::codegen::row::TableSchema;
@@ -49,6 +49,7 @@ pub fn compile_delete_with_catalog(
     schema: &TableSchema,
     catalog: &[TableSchema],
 ) -> Result<Program, CodegenError> {
+    refuse_partial_index(schema)?;
     if schema.without_rowid {
         return compile_delete_without_rowid(delete, schema, catalog);
     }

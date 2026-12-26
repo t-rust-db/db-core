@@ -1517,6 +1517,7 @@ mod mcdc_vectors {
             column_collations: vec![Collation::Binary, Collation::Binary],
             sql: format!("CREATE TABLE t (a {a_type}, b TEXT)"),
             indexes,
+            partial_indexes: Vec::new(),
             rowid_alias: if alias { Some(0) } else { None },
             ..Default::default()
         }

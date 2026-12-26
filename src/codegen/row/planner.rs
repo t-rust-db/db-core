@@ -885,6 +885,7 @@ mod tests {
                 .collect(),
             rowid_alias: Some(0),
             indexes: vec![index.clone()],
+            partial_indexes: Vec::new(),
             ..Default::default()
         };
         (schema, index)
@@ -1113,6 +1114,7 @@ mod tests {
                 .collect(),
             rowid_alias: Some(0),
             indexes: vec![index.clone()],
+            partial_indexes: Vec::new(),
             ..Default::default()
         };
         let (lo, hi) = (bound(1000, true), bound(60000, true));

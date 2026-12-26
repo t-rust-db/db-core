@@ -932,6 +932,7 @@ fn compact_schema(
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         // Where the record keeps the rowid: the INTEGER PRIMARY KEY's
         // position, or the virtual rowid column's (#605).
         rowid_alias: schema
