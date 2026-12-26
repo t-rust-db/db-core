@@ -4,6 +4,23 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.244.0] - 2026-12-26
+
+### Added
+- Foreign key actions `CASCADE`, `SET NULL` and `SET DEFAULT`, `ON DELETE` and `ON UPDATE`, when `PRAGMA foreign_keys` is on (#1065).
+- `REPLACE` of several `VALUES` rows into a table its own `ON DELETE` actions reach (#1065).
+- Deferred foreign keys inside a transaction, `PRAGMA defer_foreign_keys` and `PRAGMA foreign_key_check` (#1065).
+- **Breaking:** the public `Pragma` enum has the new variants `DeferForeignKeys` and `ForeignKeyCheck` (#1065).
+
+### Changed
+- Foreign key checks use a user index on the child columns where only the parent is written (#1065).
+- **Breaking:** writing or dropping a table that has a trigger is now refused, since triggers are not run (#1076).
+
+### Fixed
+- `ON DELETE` clauses now apply to a `DELETE` from a `WITHOUT ROWID` parent table (#1065).
+- Column affinity is applied before index keys, `CHECK` constraints and unique probes, so an indexed column no longer gets index entries that differ from the row.
+- `INSERT OR REPLACE` keeps an explicit `NULL` in a nullable column instead of the column `DEFAULT`.
+
 ## [0.243.1] - 2026-12-25
 
 ### Fixed
