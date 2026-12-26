@@ -238,12 +238,13 @@ fn default_value_fills_an_omitted_column() {
 fn or_replace_substitutes_default_for_an_explicit_null_literal() {
     let db = TempDb::new("replace-default");
     let mut e = open(&db);
-    e.run_query("CREATE TABLE rd(a INTEGER, b INTEGER DEFAULT 9)")
+    e.run_query("CREATE TABLE rd(a INTEGER, b INTEGER NOT NULL DEFAULT 9, c DEFAULT 4)")
         .unwrap();
-    e.run_query("INSERT OR REPLACE INTO rd(a, b) VALUES (1, NULL)")
+    e.run_query("INSERT OR REPLACE INTO rd(a, b, c) VALUES (1, NULL, NULL)")
         .unwrap();
-    let rows = e.run_query("SELECT b FROM rd").unwrap().rows;
-    assert_eq!(ints(&rows), vec![9]);
+    let rows = e.run_query("SELECT b, c FROM rd").unwrap().rows;
+    // Only a `NOT NULL` column takes it, as in sqlite3.
+    assert_eq!(rows, vec![vec![Cell::Int(9), Cell::Null]]);
 }
 
 #[test]
@@ -416,4 +417,49 @@ fn a_desc_index_column_is_created_and_enforces_unique() {
         .unwrap();
     e.run_query("INSERT INTO di VALUES (1), (2)").unwrap();
     assert!(e.run_query("INSERT INTO di VALUES (2)").is_err());
+}
+
+#[test]
+fn index_keys_checks_and_unique_probes_see_the_stored_value() {
+    let db = TempDb::new("affinity-index");
+    let mut e = open(&db);
+    e.run_query(
+        "CREATE TABLE c(x TEXT UNIQUE, y INTEGER CHECK(typeof(y) = 'integer'), z TEXT); \
+         CREATE INDEX cz ON c(z); \
+         INSERT INTO c VALUES (1, '2', 3); INSERT INTO c VALUES (4, 5, 6); \
+         UPDATE c SET z = 7, y = '8' WHERE x = '4'",
+    )
+    .unwrap();
+    for duplicate in [
+        "INSERT INTO c VALUES (1, 0, 0)",
+        "UPDATE c SET x = 1 WHERE x = '4'",
+    ] {
+        let err = e.run_query(duplicate).unwrap_err();
+        assert!(err.message.contains("UNIQUE"), "{}", err.message);
+    }
+    drop(e);
+    let check = std::process::Command::new("sqlite3")
+        .arg(db.path())
+        .arg("PRAGMA integrity_check")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&check.stdout).trim(), "ok");
+}
+
+#[test]
+fn a_table_with_a_trigger_takes_no_insert() {
+    // A file sqlite3 wrote, so this runs without the CLI.
+    let db = TempDb::new("trigger");
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/triggers/trigger.db"
+        ),
+        db.path(),
+    )
+    .expect("copy sqlite3 fixture");
+    let mut e = RowEngine::open(db.path()).expect("open");
+    let err = e.run_query("INSERT INTO t VALUES (1)").unwrap_err();
+    assert!(err.message.contains("triggers"), "{}", err.message);
+    e.run_query("INSERT INTO log VALUES (2)").unwrap();
 }

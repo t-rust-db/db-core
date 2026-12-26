@@ -368,6 +368,17 @@ pub struct ConnectionState {
     pub last_insert_rowid: i64,
 }
 
+/// A row an `UPDATE` moved to a new rowid or primary key.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowMove {
+    /// The table it is in.
+    pub table: String,
+    /// What named it before: its rowid, or its primary key.
+    pub from: Vec<Value>,
+    /// What names it now.
+    pub to: Vec<Value>,
+}
+
 /// The VM's mutable execution state: a register file of `Value` cells,
 /// a disjoint cursor-slot table, a disjoint aggregate-context slot
 /// table (`AggStep`/`AggFinal`'s `p1`, same shape as `cursors`), plus
@@ -394,6 +405,12 @@ pub struct Vm {
     connection: ConnectionState,
     /// Rows this program's `OPFLAG_NCHANGE` writes changed so far.
     statement_changes: i64,
+    /// The rows this program's `REPLACE` conflicts deleted (#1065).
+    replaced: Vec<Vec<Value>>,
+    /// The rows this program moved to a new rowid or primary key (#1065).
+    moved: Vec<RowMove>,
+    /// The rowid and record of each row written, when asked for (#1065).
+    written: Option<Vec<(i64, std::rc::Rc<[u8]>)>>,
     /// What `'now'` means while this program runs (#651), set by
     /// [`execute`].
     statement_now_ns: i64,
@@ -456,6 +473,9 @@ impl Default for Vm {
             autocommit: true,
             connection: ConnectionState::default(),
             statement_changes: 0,
+            replaced: Vec::new(),
+            moved: Vec::new(),
+            written: None,
             statement_now_ns: 0,
             transaction_hook: None,
             cursor_factory: None,
@@ -540,10 +560,88 @@ impl Vm {
         }
     }
 
+    /// What names each row a `REPLACE` conflict deleted so far (see
+    /// [`OPFLAG_REPLACED`](super::program::OPFLAG_REPLACED)).
+    pub fn replaced_rows(&self) -> &[Vec<Value>] {
+        &self.replaced
+    }
+
+    /// Keeps what names the row under `cursor` for [`Self::replaced_rows`]:
+    /// its rowid, or the `count` key registers from `first`.
+    fn record_replaced(&mut self, cursor: i32, first: i32, count: i32) -> Result<(), ExecError> {
+        let row = if count == 0 {
+            let id = self.cursor(cursor)?.rowid();
+            id.map(|id| vec![Value::Integer(id)])
+        } else {
+            let mut row = Vec::new();
+            for r in first..first.saturating_add(count) {
+                row.push(self.register(r)?.clone());
+            }
+            Some(row)
+        };
+        self.replaced.extend(row);
+        Ok(())
+    }
+
+    /// Keeps every row the program writes for [`Self::written_rows`].
+    #[cfg(feature = "engine-row")]
+    pub(crate) fn track_written(&mut self) {
+        self.written = Some(Vec::new());
+    }
+
+    /// The rowid and record of each row written since
+    /// [`Self::track_written`], in order.
+    #[cfg(feature = "engine-row")]
+    pub(crate) fn written_rows(&self) -> &[(i64, std::rc::Rc<[u8]>)] {
+        self.written.as_deref().unwrap_or_default()
+    }
+
+    /// The rows moved so far, in order (see
+    /// [`OPFLAG_MOVED`](super::program::OPFLAG_MOVED)).
+    pub fn moved_rows(&self) -> &[RowMove] {
+        &self.moved
+    }
+
+    /// Keeps the move of the row under `cursor` for [`Self::moved_rows`].
+    fn record_moved(&mut self, instr: &Instruction) -> Result<(), ExecError> {
+        let P4::Str(table) = &instr.p4 else {
+            return Ok(());
+        };
+        let (from, to) = if instr.p3 == 0 {
+            let Some(id) = self.cursor(instr.p1)?.rowid() else {
+                return Ok(());
+            };
+            let to = self.register(instr.p2)?.clone();
+            (vec![Value::Integer(id)], vec![to])
+        } else {
+            let mut key = Vec::new();
+            for r in instr.p2..instr.p2.saturating_add(instr.p3.saturating_mul(2)) {
+                key.push(self.register(r)?.clone());
+            }
+            let to = key.split_off(key.len() / 2);
+            (key, to)
+        };
+        self.moved.push(RowMove {
+            table: table.clone(),
+            from,
+            to,
+        });
+        Ok(())
+    }
+
     /// Counts one write toward `changes()` when `p5` says so (#651).
     fn count_change(&mut self, p5: u16) {
         if p5 & super::program::OPFLAG_NCHANGE != 0 {
             self.statement_changes = self.statement_changes.saturating_add(1);
+        }
+    }
+
+    /// Keeps a written row for [`Self::track_written`].
+    fn record_written(&mut self, p5: u16, rowid: i64, record: std::rc::Rc<[u8]>) {
+        if p5 & super::program::OPFLAG_NCHANGE != 0 {
+            if let Some(written) = &mut self.written {
+                written.push((rowid, record));
+            }
         }
     }
 
@@ -1972,12 +2070,9 @@ mod tests {
         // integer serial type 1 (i8), body byte 42 -- proving affinity
         // coerced the text register before encoding, not after.
         assert_eq!(&payload[..], &[2, 1, 42]);
-        // The source register is untouched -- affinity applies to a
-        // copy, not the live register.
-        assert_eq!(
-            *vm.register(0).unwrap(),
-            Value::Text("42".to_string().into())
-        );
+        // As in sqlite3, the source register holds the converted value
+        // too, for the index keys built from it.
+        assert_eq!(*vm.register(0).unwrap(), Value::Integer(42));
     }
 
     #[test]

@@ -1257,10 +1257,25 @@ pub enum Pragma {
         /// The source span covering the whole statement.
         span: Span,
     },
+    /// `PRAGMA defer_foreign_keys [= value]` (#1065). `value = None` is
+    /// the query form.
+    DeferForeignKeys {
+        /// The requested setting, or `None` to query the current one.
+        value: Option<bool>,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
     /// `PRAGMA foreign_key_list(table)` (#1065).
     ForeignKeyList {
         /// The table whose foreign keys are listed.
         table: String,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
+    /// `PRAGMA foreign_key_check [(table)]` (#1065).
+    ForeignKeyCheck {
+        /// The table to check, or `None` for every table.
+        table: Option<String>,
         /// The source span covering the whole statement.
         span: Span,
     },
@@ -1282,7 +1297,9 @@ impl Pragma {
             | Pragma::Synchronous { span, .. }
             | Pragma::WalAutocheckpoint { span, .. }
             | Pragma::ForeignKeys { span, .. }
+            | Pragma::DeferForeignKeys { span, .. }
             | Pragma::ForeignKeyList { span, .. }
+            | Pragma::ForeignKeyCheck { span, .. }
             | Pragma::WalCheckpoint { span, .. } => *span,
         }
     }

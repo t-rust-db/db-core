@@ -346,7 +346,7 @@ fn dispatch_delete(
 
 /// `INSERT` (also led by `WITH`, #939): resolves the SELECT source's
 /// tables (after WITH/view expansion), then compiles.
-fn dispatch_insert(
+pub(crate) fn dispatch_insert(
     mut insert: Insert,
     schemas: &[TableSchema],
     views: &[ViewSchema],
