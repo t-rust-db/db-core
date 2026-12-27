@@ -3,7 +3,7 @@ members = [".", "fuzz/gen", "fuzz/run"]
 
 [package]
 name = "db-core"
-version = "0.246.0"
+version = "0.246.1"
 # The [[bench]] targets below are declared explicitly; `benches/common.rs`
 # is their shared harness module, not a bench of its own.
 autobenches = false
@@ -45,6 +45,11 @@ path = "tests/unit/parser_public_api_test.rs"
 [[test]]
 name = "unit_sqlite_parity"
 path = "tests/unit/sqlite_parity_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_short_row_default"
+path = "tests/unit/row_short_row_default_test.rs"
 required-features = ["engine-row"]
 
 [[test]]

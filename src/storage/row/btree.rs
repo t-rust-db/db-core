@@ -28,6 +28,7 @@ pub use error::BtreeError;
 pub use index::{
     delete_entry, delete_entry_ordered, insert_entry, insert_entry_ordered, IndexCursor, IndexRow,
 };
+pub(crate) use master::short_row_defaults_by_root;
 #[cfg(feature = "engine-row")]
 pub(crate) use master::table_sql_by_root;
 pub use master::{

@@ -33,6 +33,7 @@ use std::sync::Arc;
 use super::row::RowEngine;
 use super::{EngineError, ErrorKind};
 use crate::schema::TableSchema;
+use crate::storage::row::btree::short_row_defaults_by_root;
 use crate::storage::row::btree::TableCursor;
 use crate::storage::row::header::DatabaseHeader;
 use crate::storage::row::pager::Pager;
@@ -97,6 +98,7 @@ pub fn materialize_table(
     let mut num_rows = 0usize;
 
     if schema.root_page != 0 {
+        let mut defaults: Option<Vec<RowValue>> = None;
         let mut cursor = TableCursor::new(pager, header, schema.root_page);
         let mut next = cursor.first_row().map_err(|e| VmError::SegmentLoad {
             reason: format!("table `{}`: {e}", schema.name),
@@ -107,7 +109,21 @@ pub fn materialize_table(
                     reason: format!("table `{}` rowid {}: {e}", schema.name, row.rowid),
                 }
             })?;
-            values.resize(schema.columns.len(), RowValue::Null);
+            if values.len() < schema.columns.len() {
+                let columns = match &defaults {
+                    Some(columns) => columns,
+                    None => defaults.insert(
+                        short_row_defaults_by_root(pager, header, schema.root_page).map_err(
+                            |e| VmError::SegmentLoad {
+                                reason: format!("table `{}`: {e}", schema.name),
+                            },
+                        )?,
+                    ),
+                };
+                for i in values.len()..schema.columns.len() {
+                    values.push(columns.get(i).cloned().unwrap_or(RowValue::Null));
+                }
+            }
             if let Some(alias) = schema.rowid_alias {
                 if let Some(slot @ RowValue::Null) = values.get_mut(alias) {
                     *slot = RowValue::Integer(row.rowid);

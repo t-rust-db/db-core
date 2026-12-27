@@ -343,6 +343,68 @@ pub(crate) fn autoindexes_from_sql(sql: &str) -> Vec<AutoIndex> {
     }
 }
 
+/// What each column of a table reads in a row written before the column
+/// existed (#1086): the literal `DEFAULT` it was added with, under the
+/// column's affinity, else `NULL`. `ALTER TABLE ... ADD COLUMN` leaves
+/// older rows short and allows only constant defaults. Empty when the text
+/// does not parse.
+#[cfg(feature = "engine-row")]
+pub(crate) fn short_row_defaults(sql: &str) -> Vec<crate::storage::row::record::Value> {
+    use crate::parser::ast::{ColumnConstraint, DefaultValue};
+    use crate::parser::row::error::ParseOutcome;
+    use crate::storage::row::record::Value;
+    use crate::vm::row::{affinity_of, apply_affinity};
+
+    let ParseOutcome::Accepted(create) = crate::parser::row::parse_create_table(sql) else {
+        return Vec::new();
+    };
+    create
+        .columns
+        .iter()
+        .map(|column| {
+            let mut value = column
+                .constraints
+                .iter()
+                .find_map(|c| match c {
+                    ColumnConstraint::Default(
+                        DefaultValue::Literal(e) | DefaultValue::Paren(e),
+                    ) => constant(e),
+                    _ => None,
+                })
+                .unwrap_or(Value::Null);
+            let declared = column.type_name.as_deref().unwrap_or("");
+            apply_affinity(&mut value, affinity_of(declared));
+            value
+        })
+        .collect()
+}
+
+/// A literal, possibly signed, as a value.
+#[cfg(feature = "engine-row")]
+fn constant(expr: &crate::parser::ast::Expr) -> Option<crate::storage::row::record::Value> {
+    use crate::parser::ast::{ExprKind, Literal, UnaryOp};
+    use crate::storage::row::record::Value;
+
+    match &expr.kind {
+        ExprKind::Literal(literal) => Some(match literal {
+            Literal::Integer(i) => Value::Integer(*i),
+            Literal::Float(x, _) => Value::Real(*x),
+            Literal::Str(s) => Value::Text(s.as_str().into()),
+            Literal::Blob(b) => Value::Blob(b.as_slice().into()),
+            Literal::True => Value::Integer(1),
+            Literal::False => Value::Integer(0),
+            _ => return None,
+        }),
+        ExprKind::Unary { op, expr } => match (op, constant(expr)?) {
+            (UnaryOp::Plus, value) => Some(value),
+            (UnaryOp::Minus, Value::Integer(i)) => i.checked_neg().map(Value::Integer),
+            (UnaryOp::Minus, Value::Real(x)) => Some(Value::Real(-x)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// How a `WITHOUT ROWID` table lays its columns out in a b-tree entry
 /// (#722): the `PRIMARY KEY` columns first, in key order, then the other
 /// columns in declared order. Returns, for each declared column, its

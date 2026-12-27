@@ -77,6 +77,8 @@ pub fn populate_index_from_table_ordered(
     // interleaved against the same `&mut Pager`.
     let mut keys: Vec<Vec<Value>> = Vec::new();
     {
+        // Read once, and only if some row is too short for a key column.
+        let mut defaults: Option<Vec<Value>> = None;
         let mut cursor =
             crate::storage::row::btree::TableCursor::new(&*pager, header, table_root_page);
         let mut row = cursor.first_row()?;
@@ -86,8 +88,18 @@ pub fn populate_index_from_table_ordered(
             for &idx in column_indices {
                 key.push(if idx == crate::schema::INDEX_KEY_ROWID {
                     Value::Integer(r.rowid)
+                } else if let Some(value) = values.get(idx) {
+                    value.clone()
                 } else {
-                    values.get(idx).cloned().unwrap_or(Value::Null)
+                    let columns = match &defaults {
+                        Some(columns) => columns,
+                        None => defaults.insert(super::short_row_defaults_by_root(
+                            &*pager,
+                            header,
+                            table_root_page,
+                        )?),
+                    };
+                    columns.get(idx).cloned().unwrap_or(Value::Null)
                 });
             }
             key.push(Value::Integer(r.rowid));
