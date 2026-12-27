@@ -969,7 +969,7 @@ mod mcdc_vectors {
         }
     }
 
-    // codegen_row_select_eqp_explain_query_plan_936ec01d / codegen_row_select_eqp_explain_query_plan_aeb958d2 / codegen_row_select_eqp_explain_query_plan_7c74682c / codegen_row_select_eqp_explain_query_plan_7c74682c_2 / eqp_299 / eqp_483 -- `explain_query_plan` details.
+    // codegen_row_select_eqp_explain_query_plan_d6b56eda / codegen_row_select_eqp_explain_query_plan_74099f74 / codegen_row_select_eqp_explain_query_plan_121c052e / codegen_row_select_eqp_explain_query_plan_121c052e_2 / eqp_299 / eqp_483 -- `explain_query_plan` details.
     /// `t(a, b)` at root 2 with `ia(a)` at 5 and `ib(b)` at 6; `u(b)` at 3.
     fn eqp_catalog() -> Vec<TableSchema> {
         let t = with_index(
@@ -1078,7 +1078,7 @@ mod mcdc_vectors {
         assert!(!d.iter().any(|r| r.contains("GROUP BY")), "{d:?}");
     }
 
-    // codegen_row_select_eqp_explain_query_plan_7c74682c / codegen_row_select_eqp_explain_query_plan_7c74682c_2: `level == 0 && direct_scan && access.is_none() && covering.is_none()`
+    // codegen_row_select_eqp_explain_query_plan_121c052e / codegen_row_select_eqp_explain_query_plan_121c052e_2: `!joined && direct_scan && access.is_none() && covering.is_none()`
     fn range_seek_detail_present(d: &[String]) -> bool {
         d[0].contains("SEARCH t USING INDEX ib")
     }
@@ -1086,16 +1086,16 @@ mod mcdc_vectors {
     // codegen_row_select_eqp_explain_query_plan_5836fc83: `from.joins.is_empty() && !select.group_by.is_empty()`
     const TEMP_BTREE: &str = "USE TEMP B-TREE FOR GROUP BY";
 
-    // codegen_row_select_eqp_explain_query_plan_aeb958d2: `level == 0 && direct_scan && access.is_none()` (covering index)
+    // codegen_row_select_eqp_explain_query_plan_74099f74: `!joined && direct_scan && access.is_none()` (covering index)
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_aeb958d2__v1_outer_table_without_a_seek_is_a_scan(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_74099f74__v1_outer_table_without_a_seek_is_a_scan(
     ) {
         let d = eqp_details("SELECT a FROM t WHERE a + b = 1");
         assert!(d[0].starts_with("SCAN t"), "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_aeb958d2__v2_outer_table_with_a_rowid_seek_is_a_search(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_74099f74__v2_outer_table_with_a_rowid_seek_is_a_search(
     ) {
         let d = eqp_details("SELECT a FROM t WHERE rowid = 1");
         assert!(
@@ -1105,21 +1105,21 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_aeb958d2__v3_inner_join_level_reports_its_own_access(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_74099f74__v3_inner_join_level_reports_its_own_access(
     ) {
         let d = eqp_details("SELECT a FROM t JOIN u ON u.b = t.a");
         assert!(d.iter().any(|x| x.contains('u')), "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c__v1_all_true_reaches_the_range_seek_report(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e__v1_all_true_reaches_the_range_seek_report(
     ) {
         let d = eqp_details("SELECT a, b FROM t WHERE b BETWEEN 1 AND 5");
         assert!(range_seek_detail_present(&d), "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c__v2_inner_level_never_reports_a_range_seek(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e__v2_inner_level_never_reports_a_range_seek(
     ) {
         // Only the outermost table's WHERE is consulted for a range seek, so
         // the inner level (`u`, indexed on `b`) reports its join access, never
@@ -1129,7 +1129,7 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c__v3_rowid_seek_takes_precedence() {
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e__v3_rowid_seek_takes_precedence() {
         let d = eqp_details("SELECT a, b FROM t WHERE rowid = 1");
         assert!(
             d[0].contains("rowid=?") && !range_seek_detail_present(&d),
@@ -1138,21 +1138,21 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c__v4_covering_index_takes_precedence(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e__v4_covering_index_takes_precedence(
     ) {
         let d = eqp_details("SELECT a FROM t WHERE a = 1");
         assert!(d[0].contains("COVERING INDEX ia"), "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c_2__v1_all_true_reaches_the_range_seek_report(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e_2__v1_all_true_reaches_the_range_seek_report(
     ) {
         let d = eqp_details("SELECT a, b FROM t WHERE b BETWEEN 1 AND 5");
         assert!(range_seek_detail_present(&d), "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c_2__v2_inner_level_never_reports_a_range_seek(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e_2__v2_inner_level_never_reports_a_range_seek(
     ) {
         // Only the outermost table's WHERE is consulted for a range seek, so
         // the inner level (`u`, indexed on `b`) reports its join access, never
@@ -1162,7 +1162,7 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c_2__v3_rowid_seek_takes_precedence()
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e_2__v3_rowid_seek_takes_precedence()
     {
         let d = eqp_details("SELECT a, b FROM t WHERE rowid = 1");
         assert!(
@@ -1172,7 +1172,7 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c_2__v4_covering_index_takes_precedence(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e_2__v4_covering_index_takes_precedence(
     ) {
         let d = eqp_details("SELECT a FROM t WHERE a = 1");
         assert!(d[0].contains("COVERING INDEX ia"), "{d:?}");
@@ -1202,7 +1202,7 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_aeb958d2__v4_aggregate_never_reports_a_covering_index_seek(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_74099f74__v4_aggregate_never_reports_a_covering_index_seek(
     ) {
         // `direct_scan` false: an aggregate never takes the covering-index
         // path. Since #298 its `WHERE a = 1` does seek -- through the
@@ -1215,29 +1215,29 @@ mod mcdc_vectors {
     // `IN` is a direct-scan range shape but not a #279 row-seek shape, so
     // an aggregate over it is the one range predicate that must still SCAN.
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c__v5_aggregate_never_reports_the_direct_scans_skip_scan(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e__v5_aggregate_never_reports_the_direct_scans_skip_scan(
     ) {
         let d = eqp_details("SELECT sum(a) FROM t WHERE b IN (1, 2)");
         assert_eq!(d[0], "SCAN t", "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7c74682c_2__v5_aggregate_never_reports_the_direct_scans_in_list_seek(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_121c052e_2__v5_aggregate_never_reports_the_direct_scans_in_list_seek(
     ) {
         let d = eqp_details("SELECT count(*) FROM t WHERE b IN (1, 2)");
         assert_eq!(d[0], "SCAN t", "{d:?}");
     }
 
-    // codegen_row_select_eqp_explain_query_plan_936ec01d: `level == 0 && direct_scan` (rowid seek)
+    // codegen_row_select_eqp_explain_query_plan_d6b56eda: `direct_scan` (rowid seek)
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_936ec01d__v1_direct_outer_table_reports_its_rowid_seek(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_d6b56eda__v1_direct_outer_table_reports_its_rowid_seek(
     ) {
         let d = eqp_details("SELECT a FROM t WHERE rowid = 5");
         assert!(d[0].contains("rowid=?"), "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_936ec01d__v2_inner_level_uses_join_access_not_the_where_clause(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_d6b56eda__v2_inner_level_uses_join_access_not_the_where_clause(
     ) {
         let d = eqp_details("SELECT t.a FROM t JOIN u ON u.b = t.a WHERE t.rowid = 5");
         assert_eq!(d.len(), 2, "{d:?}");
@@ -1245,29 +1245,29 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_936ec01d__v3_aggregate_outer_table_scans_despite_a_rowid_equality(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_d6b56eda__v3_aggregate_outer_table_scans_despite_a_rowid_equality(
     ) {
         let d = eqp_details("SELECT count(*) FROM t WHERE rowid = 5");
         assert_eq!(d[0], "SCAN t", "{d:?}");
     }
 
-    // codegen_row_select_eqp_explain_query_plan_7278742d: `level == 0 && from.joins.is_empty()` (aggregate index walk)
+    // codegen_row_select_eqp_explain_query_plan_6fef2ec5: `level == 0 && !joined` (aggregate index walk)
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7278742d__v1_single_table_index_only_sum_reports_the_index_walk(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_6fef2ec5__v1_single_table_index_only_sum_reports_the_index_walk(
     ) {
         let d = eqp_details("SELECT sum(a) FROM t");
         assert_eq!(d[0], "SCAN t USING COVERING INDEX ia", "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7278742d__v2_joined_outer_table_is_not_an_index_walk(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_6fef2ec5__v2_joined_outer_table_is_not_an_index_walk(
     ) {
         let d = eqp_details("SELECT sum(t.a) FROM t JOIN u ON u.b = t.a");
         assert_eq!(d[0], "SCAN t", "{d:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_7278742d__v3_inner_level_is_not_an_index_walk(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_6fef2ec5__v3_inner_level_is_not_an_index_walk(
     ) {
         let d = eqp_details("SELECT sum(t.a) FROM t JOIN u ON u.b = t.a");
         assert!(!d[1].contains("COVERING INDEX"), "{d:?}");
@@ -1440,7 +1440,7 @@ mod mcdc_vectors {
     // `joins.is_empty() && dispatch == Aggregate && no DISTINCT aggregate`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_92ecbaaf__v1_a_plain_aggregate_reports_the_rowid_seek(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_7d99a79c__v1_a_plain_aggregate_reports_the_rowid_seek(
     ) {
         assert_eq!(
             eqp_details("SELECT count(*) FROM t WHERE rowid IN (1, 2)"),
@@ -1450,7 +1450,7 @@ mod mcdc_vectors {
 
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_92ecbaaf__v2_a_joined_aggregate_takes_the_join_access(
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_7d99a79c__v2_a_joined_aggregate_takes_the_join_access(
     ) {
         let d = eqp_details("SELECT count(*) FROM t JOIN u ON u.b = t.a WHERE t.rowid IN (1, 2)");
         assert!(d.iter().all(|l| !l.contains("PRIMARY KEY")), "{d:?}");
@@ -1458,14 +1458,14 @@ mod mcdc_vectors {
 
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_92ecbaaf__v3_a_group_by_scans() {
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_7d99a79c__v3_a_group_by_scans() {
         let d = eqp_details("SELECT b, count(*) FROM t WHERE rowid IN (1, 2) GROUP BY b");
         assert!(d.iter().all(|l| !l.contains("PRIMARY KEY")), "{d:?}");
     }
 
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__codegen_row_select_eqp_explain_query_plan_92ecbaaf__v4_a_distinct_aggregate_scans() {
+    fn mcdc__codegen_row_select_eqp_explain_query_plan_7d99a79c__v4_a_distinct_aggregate_scans() {
         let d = eqp_details("SELECT count(DISTINCT b) FROM t WHERE rowid IN (1, 2)");
         assert!(d.iter().all(|l| !l.contains("PRIMARY KEY")), "{d:?}");
     }
