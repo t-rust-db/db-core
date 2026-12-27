@@ -1,13 +1,13 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
 use super::super::join_access::{
-    choose_auto_index_probe, choose_join_access, emit_join_row, JoinAccess,
+    choose_auto_index_probe, choose_join_access, emit_join_row, emit_seek,
 };
 use super::super::limit_scan::{emit_limit_guard, emit_offset_guard, LimitState};
 use super::super::projection::{emit_dedup_check, joined_result_collations};
+use super::super::range_scan::conjuncts;
 use super::super::*;
 use super::{join_scope, synthesize_equality_constraint};
-use crate::codegen::row::index_maintenance::valid_index_root_page;
 use crate::parser::ast::Join;
 
 /// Resolves one `Join`'s constraint into an `ON`-equivalent `Expr` (or
@@ -240,7 +240,7 @@ where
     let single_check_access = match plan.checks.as_slice() {
         [check] => check.constraint.as_ref().and_then(|constraint| {
             let prior = exec_bindings.get(..level)?;
-            choose_join_access(binding, constraint, prior)
+            choose_join_access(binding, &conjuncts(constraint), prior)
         }),
         _ => None,
     };
@@ -254,7 +254,7 @@ where
         match plan.checks.as_slice() {
             [check] => check.constraint.as_ref().and_then(|constraint| {
                 let prior = exec_bindings.get(..level)?;
-                choose_auto_index_probe(binding, constraint, prior)
+                choose_auto_index_probe(binding, &conjuncts(constraint), prior)
             }),
             _ => None,
         }
@@ -266,76 +266,32 @@ where
         Some(access) => {
             let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
             let miss = em.new_label();
-            match access {
-                JoinAccess::Rowid(operand) => {
-                    let value_reg = compile_value(em, reg, &scope, &operand)?;
-                    let seek_addr =
-                        em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, value_reg));
-                    em.patch_p2(seek_addr, miss);
-                }
-                JoinAccess::UniqueIndex { index, operand } => {
-                    let value_reg = compile_value(em, reg, &scope, &operand)?;
-                    let index_cursor = i32::try_from(exec_bindings.len().saturating_add(level))
-                        .unwrap_or(i32::MAX);
-                    let root_page = valid_index_root_page(&index)?;
-                    let mut open_instr = Instruction::new(
-                        Opcode::OpenRead,
-                        index_cursor,
-                        root_page,
-                        binding.schema.database_p3(),
-                    );
-                    open_instr.p5 = 1;
-                    em.emit(open_instr);
-                    let leading_collation = index
-                        .columns
-                        .first()
-                        .map_or(Collation::Binary, |c| c.collation);
-                    let seek_instr = Instruction::with_p4(
-                        Opcode::SeekIndexEq,
-                        index_cursor,
-                        0,
-                        value_reg,
-                        P4::SeekKey(vec![leading_collation]),
-                    );
-                    let seek_addr = em.emit(seek_instr);
-                    em.patch_p2(seek_addr, miss);
-                    let rowid_reg = reg.alloc();
-                    em.emit(Instruction::new(
-                        Opcode::IdxRowid,
-                        index_cursor,
-                        rowid_reg,
-                        0,
-                    ));
-                    let table_seek_addr =
-                        em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, rowid_reg));
-                    em.patch_p2(table_seek_addr, miss);
-                }
-            }
-            if let Some(outer_level) = plan.checks.first().and_then(|c| c.sets_matched) {
-                let target = matched_regs
-                    .get(outer_level)
-                    .copied()
-                    .flatten()
-                    .ok_or_else(|| CodegenError::Unsupported {
-                        reason: "join level plan referenced an unallocated matched register"
-                            .to_string(),
-                    })?;
-                em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
-            }
-            let next_level = level.saturating_add(1);
-            compile_join_level_traverse(
+            let value_reg = compile_value(em, reg, &scope, access.operand())?;
+            emit_seek(
                 em,
                 reg,
-                exec_bindings,
-                orig_bindings,
-                pos_of,
-                levels,
-                dedup_star,
-                null_mask,
-                matched_regs,
-                next_level,
-                catalog,
-                leaf,
+                &access,
+                binding.schema.database_p3(),
+                cursor,
+                value_reg,
+                miss,
+                |em, reg, row_skip| {
+                    emit_level_row(
+                        em,
+                        reg,
+                        exec_bindings,
+                        orig_bindings,
+                        pos_of,
+                        levels,
+                        dedup_star,
+                        null_mask,
+                        matched_regs,
+                        level,
+                        catalog,
+                        row_skip,
+                        leaf,
+                    )
+                },
             )?;
             em.place(miss);
         }
@@ -343,7 +299,7 @@ where
             // #545: build a transient automatic index over `binding`'s
             // join column (a one-time `Once`-guarded pre-pass), then
             // probe it instead of a `Rewind`/`Next` full scan. Unlike a real
-            // index's `SeekIndexEq` + recheck-then-`IdxNext` shape
+            // index's `SeekIndexGE` + recheck-then-`IdxNext` shape
             // (#450), the `AutoIndexSeek`/`AutoIndexRowid`/
             // `AutoIndexNext` primitives are an exact-key multi-map, so
             // there's no leading-column recheck loop needed — every
@@ -431,31 +387,7 @@ where
             ));
             em.patch_p2(table_seek_addr, skip);
 
-            for check in &plan.checks {
-                if let Some(constraint) = &check.constraint {
-                    let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
-                    compile_cond(
-                        em,
-                        reg,
-                        &scope,
-                        constraint,
-                        CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
-                    )?;
-                }
-                if let Some(outer_level) = check.sets_matched {
-                    let target = matched_regs
-                        .get(outer_level)
-                        .copied()
-                        .flatten()
-                        .ok_or_else(|| CodegenError::Unsupported {
-                            reason: "join level plan referenced an unallocated matched register"
-                                .to_string(),
-                        })?;
-                    em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
-                }
-            }
-            let next_level = level.saturating_add(1);
-            compile_join_level_traverse(
+            emit_level_row(
                 em,
                 reg,
                 exec_bindings,
@@ -465,8 +397,9 @@ where
                 dedup_star,
                 null_mask,
                 matched_regs,
-                next_level,
+                level,
                 catalog,
+                skip,
                 leaf,
             )?;
 
@@ -484,31 +417,7 @@ where
             em.place(loop_start);
 
             let skip = em.new_label();
-            for check in &plan.checks {
-                if let Some(constraint) = &check.constraint {
-                    let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
-                    compile_cond(
-                        em,
-                        reg,
-                        &scope,
-                        constraint,
-                        CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
-                    )?;
-                }
-                if let Some(outer_level) = check.sets_matched {
-                    let target = matched_regs
-                        .get(outer_level)
-                        .copied()
-                        .flatten()
-                        .ok_or_else(|| CodegenError::Unsupported {
-                            reason: "join level plan referenced an unallocated matched register"
-                                .to_string(),
-                        })?;
-                    em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
-                }
-            }
-            let next_level = level.saturating_add(1);
-            compile_join_level_traverse(
+            emit_level_row(
                 em,
                 reg,
                 exec_bindings,
@@ -518,8 +427,9 @@ where
                 dedup_star,
                 null_mask,
                 matched_regs,
-                next_level,
+                level,
                 catalog,
+                skip,
                 leaf,
             )?;
             em.place(skip);
@@ -573,6 +483,69 @@ where
         em.place(after_null);
     }
     Ok(())
+}
+
+/// One positioned row of `level`: its [`LevelCheck`]s (jumping to
+/// `skip` on the first that fails, marking "matched" otherwise), then the
+/// next level. Every access path ends here, so a seek need only yield a
+/// superset of the matching rows.
+#[allow(clippy::too_many_arguments)]
+fn emit_level_row<L>(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    exec_bindings: &[TableBinding],
+    orig_bindings: &[TableBinding],
+    pos_of: &[usize],
+    levels: &[LevelPlan],
+    dedup_star: &[std::collections::HashSet<String>],
+    null_mask: &mut Vec<bool>,
+    matched_regs: &mut Vec<Option<i32>>,
+    level: usize,
+    catalog: &[TableSchema],
+    skip: Label,
+    leaf: &mut L,
+) -> Result<(), CodegenError>
+where
+    L: FnMut(&mut Emitter, &mut RegAlloc, &Scope) -> Result<(), CodegenError>,
+{
+    let checks = levels.get(level).map_or(&[][..], |plan| &plan.checks);
+    for check in checks {
+        if let Some(constraint) = &check.constraint {
+            let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
+            compile_cond(
+                em,
+                reg,
+                &scope,
+                constraint,
+                CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+            )?;
+        }
+        if let Some(outer_level) = check.sets_matched {
+            let target = matched_regs
+                .get(outer_level)
+                .copied()
+                .flatten()
+                .ok_or_else(|| CodegenError::Unsupported {
+                    reason: "join level plan referenced an unallocated matched register"
+                        .to_string(),
+                })?;
+            em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
+        }
+    }
+    compile_join_level_traverse(
+        em,
+        reg,
+        exec_bindings,
+        orig_bindings,
+        pos_of,
+        levels,
+        dedup_star,
+        null_mask,
+        matched_regs,
+        level.saturating_add(1),
+        catalog,
+        leaf,
+    )
 }
 
 /// Applies `WHERE`, `LIMIT`/`OFFSET`, and the result-column projection

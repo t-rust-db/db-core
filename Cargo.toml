@@ -168,6 +168,11 @@ path = "tests/unit/autoindex_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
+name = "unit_join_seek"
+path = "tests/unit/join_seek_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
 name = "unit_conjunct_seek"
 path = "tests/unit/conjunct_seek_test.rs"
 required-features = ["engine-row"]

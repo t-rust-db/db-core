@@ -7,6 +7,7 @@ use super::limit_scan::{
     find_covering_index, find_skip_scan_index, is_rowid_reference, rowid_in_list_operands,
     top_level_equality_operands,
 };
+use super::range_scan::conjuncts;
 use super::*;
 use crate::codegen::row::subquery::{
     is_comparison_op, resolve_from_table_schema, resolve_subquery_schema, subquery_is_correlated,
@@ -290,7 +291,7 @@ pub fn explain_query_plan(
                 .and_then(|operands| operands.into_iter().next())
                 .map(JoinAccess::Rowid)
         } else {
-            on_expr.and_then(|e| choose_join_access(binding, e, prior_bindings))
+            on_expr.and_then(|e| choose_join_access(binding, &conjuncts(e), prior_bindings))
         };
         // #545/#547: when no structural seek exists for this level,
         // report the transient automatic index `choose_auto_index_probe`
@@ -298,7 +299,7 @@ pub fn explain_query_plan(
         // mirrors `joins/level.rs`'s own precedence (tried only once
         // `access` above comes up empty).
         let auto_index_probe = if access.is_none() {
-            on_expr.and_then(|e| choose_auto_index_probe(binding, e, prior_bindings))
+            on_expr.and_then(|e| choose_auto_index_probe(binding, &conjuncts(e), prior_bindings))
         } else {
             None
         };
@@ -426,7 +427,7 @@ pub fn explain_query_plan(
                     "SEARCH {} USING INTEGER PRIMARY KEY (rowid=?)",
                     eqp_display_name(table_ref)
                 ),
-                (Some(JoinAccess::UniqueIndex { index, .. }), None, _) => format!(
+                (Some(JoinAccess::IndexPrefix { index, .. }), None, _) => format!(
                     "SEARCH {} USING INDEX {} ({}=?)",
                     eqp_display_name(table_ref),
                     index.name,
