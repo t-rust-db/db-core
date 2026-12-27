@@ -188,3 +188,31 @@ fn arithmetic_probes_and_first_table_seeks() {
         assert!(plan.contains("SEARCH k AS j"), "{sql}: {plan}");
     }
 }
+
+#[test]
+fn the_plan_names_the_seek_the_program_makes() {
+    let (_db, e) = seeded("plan");
+    for (sql, expected) in [
+        (
+            "SELECT p.id FROM p JOIN {t} j ON j.id = p.n",
+            "SCAN p | SEARCH k AS j USING INTEGER PRIMARY KEY (rowid=?)",
+        ),
+        (
+            "SELECT p.id FROM p CROSS JOIN {t} j WHERE j.name = p.t",
+            "SCAN p | SEARCH k AS j USING INDEX sqlite_autoindex_k_1 (name=?)",
+        ),
+        (
+            "SELECT p.id FROM p LEFT JOIN {t} j ON j.id > 0 WHERE j.id = p.n",
+            "SCAN p | SCAN k AS j",
+        ),
+        // No longer reports a seek on the first table that is not made.
+        (
+            "SELECT p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.num > 2",
+            "SCAN k AS j | SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+        ),
+    ] {
+        assert_eq!(plan(&e, sql), expected, "{sql}");
+    }
+    let full = plan(&e, "SELECT p.id FROM p FULL JOIN {t} j ON j.id = p.n");
+    assert!(!full.contains("SEARCH"), "{full}");
+}

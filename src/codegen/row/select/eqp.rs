@@ -3,16 +3,17 @@
 use super::aggregate::{find_index_only_count, find_index_only_sum, IndexOnlyCount};
 use super::entry::{scan_dispatch, ScanDispatch};
 use super::join_access::{choose_auto_index_probe, choose_join_access, AutoIndexProbe, JoinAccess};
+use super::joins::{add_where_terms, resolve_join_constraint, LevelCheck, LevelPlan};
 use super::limit_scan::{
     find_covering_index, find_skip_scan_index, is_rowid_reference, rowid_in_list_operands,
     top_level_equality_operands,
 };
-use super::range_scan::conjuncts;
 use super::*;
 use crate::codegen::row::subquery::{
     is_comparison_op, resolve_from_table_schema, resolve_subquery_schema, subquery_is_correlated,
     top_level_and_conjuncts,
 };
+use crate::parser::ast::JoinOp;
 /// One row of `EXPLAIN QUERY PLAN` output (#243) -- SQLite's own EQP
 /// shape (`id, parent, notused, detail`), distinct from plain
 /// `EXPLAIN`'s per-instruction [`crate::vm::row::explain::ExplainRow`].
@@ -200,6 +201,42 @@ pub fn explain_query_plan(
         }
     }
 
+    // Each level's checks and `WHERE` terms, as the code generator
+    // builds them (`compile_select_joined_scan`).
+    let has_op = |op: JoinOp| from.joins.iter().any(|j| j.op == op);
+    let mut levels = vec![LevelPlan::default(); n];
+    let mut dedup_star = vec![std::collections::HashSet::new(); n];
+    for (j, join) in from.joins.iter().enumerate() {
+        let right_idx = j.saturating_add(1);
+        let (Some(left), Some(right)) = (bindings.get(..right_idx), bindings.get(right_idx)) else {
+            continue;
+        };
+        let constraint = resolve_join_constraint(join, left, right, right_idx, &mut dedup_star)?;
+        let level = if reorder.is_some() {
+            level_joins
+                .iter()
+                .position(|joins| joins.contains(&j))
+                .unwrap_or(right_idx)
+        } else {
+            right_idx
+        };
+        if let Some(plan) = levels.get_mut(level) {
+            let is_left = join.op == JoinOp::Left;
+            plan.checks.push(LevelCheck {
+                constraint,
+                sets_matched: is_left.then_some(level),
+            });
+            if is_left {
+                plan.null_span = Some((level, level));
+            }
+        }
+    }
+    // A RIGHT JOIN runs in another order than the one reported here, so
+    // no `WHERE` term is attributed to a level of it.
+    if !has_op(JoinOp::Right) {
+        add_where_terms(&mut levels, select.where_clause.as_ref());
+    }
+
     let dispatch = scan_dispatch(select);
     let mut rows = Vec::with_capacity(n);
     let mut next_id: i32 = 0;
@@ -210,24 +247,9 @@ pub fn explain_query_plan(
         let Some(binding) = bindings.get(orig) else {
             continue;
         };
-        let on_expr = if reorder.is_some() {
-            match level_joins.get(level).map(Vec::as_slice) {
-                Some([j]) => from.joins.get(*j).and_then(|join| match &join.constraint {
-                    Some(JoinConstraint::On(e)) => Some(e),
-                    _ => None,
-                }),
-                _ => None,
-            }
-        } else {
-            level
-                .checked_sub(1)
-                .and_then(|i| from.joins.get(i))
-                .and_then(|j| j.constraint.as_ref())
-                .and_then(|c| match c {
-                    JoinConstraint::On(e) => Some(e),
-                    JoinConstraint::Using(_) => None,
-                })
-        };
+        let terms = levels
+            .get(level)
+            .map_or_else(Vec::new, LevelPlan::seek_terms);
         let prior_bindings: Vec<TableBinding> = if reorder.is_some() {
             bindings
                 .iter()
@@ -246,10 +268,15 @@ pub fn explain_query_plan(
         // table (or walks an index end to end) instead, so reporting
         // those seeks for it would describe a plan the program never
         // took. The joined path is left as before.
-        let direct_scan = !from.joins.is_empty() || dispatch == ScanDispatch::Direct;
-        let access = if level == 0 && direct_scan {
-            // The outermost table has no `ON` clause to seek against --
-            // an equality `WHERE` predicate against its rowid still
+        let direct_scan = dispatch == ScanDispatch::Direct;
+        let joined = !from.joins.is_empty();
+        let access = if joined {
+            // A FULL JOIN compiles its own two passes, which scan.
+            (!has_op(JoinOp::Full))
+                .then(|| choose_join_access(binding, &terms, prior_bindings))
+                .flatten()
+        } else if direct_scan {
+            // An equality `WHERE` predicate against its rowid still
             // gets `try_compile_rowid_seek`'s single-table fast path
             // (#137), so report that here too rather than a blanket
             // SCAN.
@@ -267,19 +294,14 @@ pub fn explain_query_plan(
                     }
                 })
                 .or_else(|| {
-                    // #915: `rowid IN (...)` is one rowid seek per member,
-                    // in a single-table scan only (a join does not seek it).
-                    if !from.joins.is_empty() {
-                        return None;
-                    }
+                    // #915: `rowid IN (...)` is one rowid seek per member.
                     let operands = select
                         .where_clause
                         .as_ref()
                         .and_then(|w| rowid_in_list_operands(&binding.schema, w))?;
                     operands.into_iter().next().map(JoinAccess::Rowid)
                 })
-        } else if from.joins.is_empty()
-            && dispatch == ScanDispatch::Aggregate
+        } else if dispatch == ScanDispatch::Aggregate
             && super::aggregate::collect_aggregates(select)
                 .is_ok_and(|aggs| aggs.iter().all(|(_, _, _, distinct)| !*distinct))
         {
@@ -291,15 +313,15 @@ pub fn explain_query_plan(
                 .and_then(|operands| operands.into_iter().next())
                 .map(JoinAccess::Rowid)
         } else {
-            on_expr.and_then(|e| choose_join_access(binding, &conjuncts(e), prior_bindings))
+            None
         };
         // #545/#547: when no structural seek exists for this level,
         // report the transient automatic index `choose_auto_index_probe`
         // would build instead of falling through to a blanket `SCAN` --
         // mirrors `joins/level.rs`'s own precedence (tried only once
         // `access` above comes up empty).
-        let auto_index_probe = if access.is_none() {
-            on_expr.and_then(|e| choose_auto_index_probe(binding, &conjuncts(e), prior_bindings))
+        let auto_index_probe = if access.is_none() && level > 0 && !has_op(JoinOp::Full) {
+            choose_auto_index_probe(binding, &terms, prior_bindings)
         } else {
             None
         };
@@ -309,7 +331,7 @@ pub fn explain_query_plan(
         // `find_covering_index` only fires for a non-rowid indexed
         // column, so the two never actually overlap, but checking
         // `access.is_none()` keeps this branch's precedence explicit.
-        let covering = if level == 0 && direct_scan && access.is_none() {
+        let covering = if !joined && direct_scan && access.is_none() {
             find_covering_index(&binding.schema, select)
         } else {
             None
@@ -321,7 +343,7 @@ pub fn explain_query_plan(
         // dispatch precedence (rowid seek, then covering index, then
         // skip-scan, then plain scan) exactly, so this report can
         // never drift from what actually gets compiled.
-        let skip_scan = if level == 0 && direct_scan && access.is_none() && covering.is_none() {
+        let skip_scan = if !joined && direct_scan && access.is_none() && covering.is_none() {
             find_skip_scan_index(&binding.schema, select, &binding.stats)
         } else {
             None
@@ -331,7 +353,7 @@ pub fn explain_query_plan(
         // (rowid seek, covering index, then these) — only applies to
         // the outermost table's own `WHERE` clause, like the checks
         // above.
-        let range_seek = if level == 0 && direct_scan && access.is_none() && covering.is_none() {
+        let range_seek = if !joined && direct_scan && access.is_none() && covering.is_none() {
             super::range_scan::find_range_seek_detail(
                 &binding.schema,
                 select,
@@ -343,7 +365,7 @@ pub fn explain_query_plan(
         } else {
             None
         };
-        let index_walk = if level == 0 && from.joins.is_empty() {
+        let index_walk = if level == 0 && !joined {
             aggregate_index_walk_detail(
                 &aggregate_select(select, &binding.schema)?,
                 &binding.schema,

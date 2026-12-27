@@ -80,8 +80,8 @@ pub(in crate::codegen::row::select) fn resolve_join_constraint(
 /// be evaluated once every table it references is bound.
 #[derive(Debug, Clone)]
 pub(in crate::codegen::row::select) struct LevelCheck {
-    pub(super) constraint: Option<Expr>,
-    pub(super) sets_matched: Option<usize>,
+    pub(in crate::codegen::row::select) constraint: Option<Expr>,
+    pub(in crate::codegen::row::select) sets_matched: Option<usize>,
 }
 
 /// The full plan for one execution level: zero or more [`LevelCheck`]s
@@ -98,11 +98,32 @@ pub(in crate::codegen::row::select) struct LevelCheck {
 /// against.
 #[derive(Debug, Clone, Default)]
 pub(in crate::codegen::row::select) struct LevelPlan {
-    pub(super) checks: Vec<LevelCheck>,
-    pub(super) null_span: Option<(usize, usize)>,
+    pub(in crate::codegen::row::select) checks: Vec<LevelCheck>,
+    pub(in crate::codegen::row::select) null_span: Option<(usize, usize)>,
     /// The `WHERE` conjuncts, for a level no outer join null-extends: a
     /// row failing one is never returned, so a seek may skip it.
     pub(super) where_terms: Vec<Expr>,
+}
+
+/// Gives each level of `levels` that no outer join null-extends the
+/// conjuncts of `where_clause` ([`LevelPlan::where_terms`]).
+pub(in crate::codegen::row::select) fn add_where_terms(
+    levels: &mut [LevelPlan],
+    where_clause: Option<&Expr>,
+) {
+    let Some(where_expr) = where_clause else {
+        return;
+    };
+    let mut nullable_end = 0;
+    for (level, plan) in levels.iter_mut().enumerate() {
+        if let Some((_, end)) = plan.null_span {
+            nullable_end = nullable_end.max(end.saturating_add(1));
+        }
+        // A span starts at its owning level, so one pass suffices.
+        if level >= nullable_end {
+            plan.where_terms = conjuncts(where_expr).into_iter().cloned().collect();
+        }
+    }
 }
 
 impl LevelPlan {
