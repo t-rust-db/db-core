@@ -143,3 +143,22 @@ fn correlated_subqueries_see_every_index_entry() {
         check(&mut e, sql);
     }
 }
+
+#[test]
+fn seek_terms_come_from_on_and_where_conjunctions() {
+    let (_db, mut e) = seeded("terms");
+    for sql in [
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.src = p.n AND j.kind = 'a'",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.kind <> 'a' AND j.src = p.n",
+        "SELECT p.id, j.id FROM p CROSS JOIN {t} j WHERE j.src = p.n",
+        "SELECT p.id, j.id FROM p, {t} j WHERE p.id > 1 AND p.n = j.src AND j.kind = 'c'",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON j.src = p.n AND j.kind = 'a'",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON j.id = p.id WHERE j.src = p.n",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON j.id = p.id WHERE j.src = 1",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON p.id > 1 WHERE j.src = p.n",
+        "SELECT p.id, j.id FROM {t} j RIGHT JOIN p ON j.src = p.n WHERE j.id = p.id",
+        "SELECT p.id, j.id, q.id FROM p LEFT JOIN {t} j ON j.src = p.n JOIN p q ON q.id = j.id",
+    ] {
+        check(&mut e, sql);
+    }
+}

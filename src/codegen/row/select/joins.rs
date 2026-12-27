@@ -8,6 +8,7 @@ use super::join_access::{compile_joined_sorted_scan, resolve_join_order_by};
 use super::join_full::compile_full_join_two_table;
 use super::limit_scan::compile_limit_setup;
 use super::order_by::{resolve_joined_group_terms, SYNTHETIC_SPAN};
+use super::range_scan::conjuncts;
 use super::*;
 use crate::codegen::row::index_maintenance::valid_table_root_page;
 
@@ -449,6 +450,19 @@ where
         }
         if let Some(plan) = levels.get_mut(owner_pos) {
             plan.null_span = Some((owner_pos, check_pos));
+        }
+    }
+
+    if let Some(where_expr) = &select.where_clause {
+        let mut nullable_end = 0;
+        for (level, plan) in levels.iter_mut().enumerate() {
+            if let Some((_, end)) = plan.null_span {
+                nullable_end = nullable_end.max(end.saturating_add(1));
+            }
+            // A span starts at its owning level, so one pass suffices.
+            if level >= nullable_end {
+                plan.where_terms = conjuncts(where_expr).into_iter().cloned().collect();
+            }
         }
     }
 

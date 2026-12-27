@@ -100,6 +100,29 @@ pub(in crate::codegen::row::select) struct LevelCheck {
 pub(in crate::codegen::row::select) struct LevelPlan {
     pub(super) checks: Vec<LevelCheck>,
     pub(super) null_span: Option<(usize, usize)>,
+    /// The `WHERE` conjuncts, for a level no outer join null-extends: a
+    /// row failing one is never returned, so a seek may skip it.
+    pub(super) where_terms: Vec<Expr>,
+}
+
+impl LevelPlan {
+    /// The conjuncts a seek on this level may be chosen from: those of
+    /// its `ON` checks, then of `WHERE`. A row the seek skips must set no
+    /// "matched" register, so checks past the first that does are left
+    /// out.
+    pub(in crate::codegen::row::select) fn seek_terms(&self) -> Vec<&Expr> {
+        let mut terms = Vec::new();
+        for check in &self.checks {
+            if let Some(constraint) = &check.constraint {
+                terms.extend(conjuncts(constraint));
+            }
+            if check.sets_matched.is_some() {
+                break;
+            }
+        }
+        terms.extend(&self.where_terms);
+        terms
+    }
 }
 
 /// Recursively emits the nested-loop join, one table per recursion
@@ -230,39 +253,19 @@ where
         }
     }
 
-    // #243's SeekRowid/SeekIndexEq point-lookup optimization, adapted to
-    // this reordering-aware plan: only tried when the level has exactly
-    // one check (the common case — a RIGHT JOIN group's deepest level
-    // combining an intra-group condition with the outer join's own
-    // condition has two, and always falls back to the full scan below;
-    // see [`choose_join_access`]'s own narrowness for the rest of the
-    // conditions this applies under).
-    let single_check_access = match plan.checks.as_slice() {
-        [check] => check.constraint.as_ref().and_then(|constraint| {
-            let prior = exec_bindings.get(..level)?;
-            choose_join_access(binding, &conjuncts(constraint), prior)
-        }),
-        _ => None,
-    };
-
-    // #545: when no structural seek exists for this level's single
-    // check, building a transient automatic index over `binding`'s join
-    // column can turn this level's scan into a seek, same as a real
-    // index would — see [`choose_auto_index_probe`]'s gating (`ANALYZE`
-    // stats required).
-    let auto_index_probe = if single_check_access.is_none() {
-        match plan.checks.as_slice() {
-            [check] => check.constraint.as_ref().and_then(|constraint| {
-                let prior = exec_bindings.get(..level)?;
-                choose_auto_index_probe(binding, &conjuncts(constraint), prior)
-            }),
-            _ => None,
-        }
+    // #243/#1088: seek rather than scan when a term of this level names
+    // the rowid or an index's leading column; failing that, #545's
+    // transient automatic index (`ANALYZE` stats required).
+    let prior = exec_bindings.get(..level).unwrap_or_default();
+    let terms = plan.seek_terms();
+    let access = choose_join_access(binding, &terms, prior);
+    let auto_index_probe = if access.is_none() && level > 0 {
+        choose_auto_index_probe(binding, &terms, prior)
     } else {
         None
     };
 
-    match single_check_access {
+    match access {
         Some(access) => {
             let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
             let miss = em.new_label();
