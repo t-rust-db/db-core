@@ -43,6 +43,7 @@ use super::{
 
 pub mod adapter;
 mod foreign_key;
+mod read_only;
 pub mod stats;
 mod triggers;
 
@@ -617,10 +618,66 @@ impl RowEngine {
         let program = compile_select_statement(select, schemas, views, &stats_by_table)
             .map_err(|e| EngineError::new(ErrorKind::Compile, e))?;
         let columns = result_column_names(select, sql, schemas, views);
+        self.execute_read_only(&program, columns, params)
+    }
+
+    /// Runs a read-only program compiled outside this crate: another query
+    /// language's front end over the same storage and VM.
+    ///
+    /// The program reads what a `SELECT` on this engine reads, the open
+    /// transaction and the attached databases included. The caller resolves
+    /// table and index root pages against the current schema (read through
+    /// [`Self::page_source`] and [`Self::header`]), and names one column per
+    /// value of its `ResultRow`s.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Unsupported`] when the program holds an opcode that can
+    /// change a database, a schema or the transaction state;
+    /// [`ErrorKind::Compile`] when a `ResultRow` does not have one value per
+    /// column. Nothing runs in either case. [`ErrorKind::Execute`] when the
+    /// program fails.
+    pub fn run_program(
+        &self,
+        program: &Program,
+        columns: Vec<String>,
+    ) -> Result<QueryResult, EngineError> {
+        for instruction in &program.instructions {
+            if !read_only::is_read_only(instruction.opcode) {
+                return Err(EngineError::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "{:?} is not allowed: only read-only programs run",
+                        instruction.opcode
+                    ),
+                ));
+            }
+            if instruction.opcode == Opcode::ResultRow
+                && usize::try_from(instruction.p2) != Ok(columns.len())
+            {
+                return Err(EngineError::new(
+                    ErrorKind::Compile,
+                    format!(
+                        "the program returns {} value(s) a row for {} column name(s)",
+                        instruction.p2,
+                        columns.len()
+                    ),
+                ));
+            }
+        }
+        self.execute_read_only(program, columns, None)
+    }
+
+    fn execute_read_only(
+        &self,
+        program: &Program,
+        columns: Vec<String>,
+        params: Option<&[Value]>,
+    ) -> Result<QueryResult, EngineError> {
         let mut vm = self.read_only_vm();
-        bind_params(&mut vm, &program, params)?;
+        bind_params(&mut vm, program, params)?;
         let rows =
-            execute(&mut vm, &program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;
+            execute(&mut vm, program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;
         Ok(QueryResult {
             columns,
             rows: rows
