@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.245.0] - 2026-12-27
+
+### Added
+- `RowEngine::page_source()`: a read-only view of the engine's pages, including the open transaction's writes.
+
 ## [0.244.1] - 2026-12-26
 
 ### Fixed

@@ -344,6 +344,15 @@ impl RowEngine {
         &self.header
     }
 
+    /// A read-only view of the pages this engine works on, including what
+    /// the open transaction has written and not committed. For a caller
+    /// that reads the schema itself (a shell's `.schema`), with
+    /// [`Self::header`].
+    #[must_use]
+    pub fn page_source(&self) -> Rc<dyn PageSource> {
+        Rc::clone(&self.pager) as Rc<dyn PageSource>
+    }
+
     /// The file this engine was opened on.
     #[must_use]
     pub fn path(&self) -> &Path {
