@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.246.2] - 2026-12-27
+
+### Fixed
+- Joins and correlated subqueries seek any index on its leading column, choosing from `ON` and `WHERE` terms, so large joins no longer hit the step limit (#1088).
+- Join seeks with a NULL, non-integer, type-mismatched or NOCASE probe now return the same rows as sqlite3.
+
 ## [0.246.1] - 2026-12-27
 
 ### Fixed
