@@ -48,6 +48,11 @@ path = "tests/unit/sqlite_parity_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
+name = "unit_row_short_row_default"
+path = "tests/unit/row_short_row_default_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
 name = "unit_row_run_program"
 path = "tests/unit/row_run_program_test.rs"
 required-features = ["engine-row"]

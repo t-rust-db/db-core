@@ -19372,7 +19372,7 @@
   {
     "id": "engine_cross_mode_scan_table_as_batch_6974ec2d",
     "file": "src/engine/cross_mode.rs",
-    "line": 53,
+    "line": 54,
     "decision": "let Some(reason) = schema.unreadable_definition()",
     "conditions": 1,
     "vectors_required": 2,
@@ -19382,7 +19382,7 @@
   {
     "id": "engine_cross_mode_to_batch_value_0a1c0a66",
     "file": "src/engine/cross_mode.rs",
-    "line": 64,
+    "line": 65,
     "decision": "match v {\n        RowValue::Null => Value::Null,\n        RowValue::Integer(n) => Value::Int(n),\n        RowValue::Real(x) => Value::Float(x),\n        RowValue::Text(s) => Value::Str(s.to_string().into()),\n        RowValue::Blob(b) => Value::Blob(b.as_ref().into()),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -19392,7 +19392,7 @@
   {
     "id": "engine_cross_mode_materialize_table_d24b6728",
     "file": "src/engine/cross_mode.rs",
-    "line": 89,
+    "line": 90,
     "decision": "idx.is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -19402,7 +19402,7 @@
   {
     "id": "engine_cross_mode_materialize_table_24d07f74",
     "file": "src/engine/cross_mode.rs",
-    "line": 99,
+    "line": 100,
     "decision": "schema.root_page != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -19412,7 +19412,7 @@
   {
     "id": "engine_cross_mode_materialize_table_52bab60f",
     "file": "src/engine/cross_mode.rs",
-    "line": 104,
+    "line": 106,
     "decision": "let Some(row) = next",
     "conditions": 1,
     "vectors_required": 2,
@@ -19420,9 +19420,29 @@
     "wildcard_risk": false
   },
   {
+    "id": "engine_cross_mode_materialize_table_9a8fe462",
+    "file": "src/engine/cross_mode.rs",
+    "line": 112,
+    "decision": "values.len() < schema.columns.len()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "engine_cross_mode_materialize_table_71bc3aad",
+    "file": "src/engine/cross_mode.rs",
+    "line": 113,
+    "decision": "match &defaults {\n                    Some(columns) => columns,\n                    None => defaults.insert(\n                        short_row_defaults_by_root(pager, header, schema.root_page).map_err(\n                            |e| VmError::SegmentLoad {\n                                reason: format!(\"table `{}`: {e}\", schema.name),\n                            },\n                        )?,\n                    ),\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_cross_mode_materialize_table_928212fa",
     "file": "src/engine/cross_mode.rs",
-    "line": 111,
+    "line": 127,
     "decision": "let Some(alias) = schema.rowid_alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -19432,7 +19452,7 @@
   {
     "id": "engine_cross_mode_materialize_table_603634de",
     "file": "src/engine/cross_mode.rs",
-    "line": 112,
+    "line": 128,
     "decision": "let Some(slot @ RowValue::Null) = values.get_mut(alias)",
     "conditions": 1,
     "vectors_required": 2,
@@ -20920,9 +20940,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "engine_row_adapter_short_row_default_556c384d",
+    "file": "src/engine/row/adapter.rs",
+    "line": 94,
+    "decision": "match defaults.get() {\n        Some(columns) => columns,\n        None => {\n            let read =\n                btree::short_row_defaults_by_root(source, header, root).map_err(cursor_err)?;\n            defaults.get_or_init(|| read)\n        }\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_adapter_ensure_cached_8fe9046d",
     "file": "src/engine/row/adapter.rs",
-    "line": 113,
+    "line": 137,
     "decision": "self.payload.borrow().is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20932,7 +20962,7 @@
   {
     "id": "engine_row_adapter_ensure_cached_c1b5d029",
     "file": "src/engine/row/adapter.rs",
-    "line": 116,
+    "line": 140,
     "decision": "self.current_rowid.is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -20942,7 +20972,7 @@
   {
     "id": "engine_row_adapter_prev_e03562b5",
     "file": "src/engine/row/adapter.rs",
-    "line": 150,
+    "line": 174,
     "decision": "match self.cursor.prev() {\n            Err(btree::BtreeError::CursorNotPositioned { .. }) => Ok(None),\n            r => r,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20952,7 +20982,7 @@
   {
     "id": "engine_row_adapter_column_f46e2f16",
     "file": "src/engine/row/adapter.rs",
-    "line": 173,
+    "line": 197,
     "decision": "!self.ensure_cached()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -20960,10 +20990,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_adapter_column_4881755e",
+    "id": "engine_row_adapter_column_c9fa5749",
     "file": "src/engine/row/adapter.rs",
-    "line": 181,
-    "decision": "match entries.get(col) {\n            Some(&(serial_type, offset)) => {\n                let (value, _) =\n                    decode_serial_value(serial_type, payload, offset, self.header.text_encoding)\n                        .map_err(cursor_err)?;\n                Ok(Some(value))\n            }\n            None => Ok(Some(Value::Null)),\n        }",
+    "line": 205,
+    "decision": "match entries.get(col) {\n            Some(&(serial_type, offset)) => {\n                let (value, _) =\n                    decode_serial_value(serial_type, payload, offset, self.header.text_encoding)\n                        .map_err(cursor_err)?;\n                Ok(Some(value))\n            }\n            None => short_row_default(\n                &self.defaults,\n                &self.source,\n                &self.header,\n                self.root_page,\n                col,\n            )\n            .map(Some),\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -20972,7 +21002,7 @@
   {
     "id": "engine_row_adapter_payload_f46e2f16",
     "file": "src/engine/row/adapter.rs",
-    "line": 197,
+    "line": 228,
     "decision": "!self.ensure_cached()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -20982,7 +21012,7 @@
   {
     "id": "engine_row_adapter_decode_column_5a46c881",
     "file": "src/engine/row/adapter.rs",
-    "line": 336,
+    "line": 367,
     "decision": "match self.entries.get(col) {\n            Some(&(serial_type, offset)) => {\n                let (value, _) = decode_serial_value(\n                    serial_type,\n                    &row.payload,\n                    offset,\n                    self.header.text_encoding,\n                )\n                .map_err(cursor_err)?;\n                Ok(Some(value))\n            }\n            None => Ok(Some(Value::Null)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -20992,7 +21022,7 @@
   {
     "id": "engine_row_adapter_compare_leading_c2c00c85",
     "file": "src/engine/row/adapter.rs",
-    "line": 357,
+    "line": 388,
     "decision": "self.entries.len() <= probe.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21002,7 +21032,7 @@
   {
     "id": "engine_row_adapter_compare_leading_c5a516d4",
     "file": "src/engine/row/adapter.rs",
-    "line": 374,
+    "line": 405,
     "decision": "self.desc.get(col).copied().unwrap_or(false)",
     "conditions": 1,
     "vectors_required": 2,
@@ -21012,7 +21042,7 @@
   {
     "id": "engine_row_adapter_compare_leading_3684e8ff",
     "file": "src/engine/row/adapter.rs",
-    "line": 377,
+    "line": 408,
     "decision": "!ordering.is_eq()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21022,7 +21052,7 @@
   {
     "id": "engine_row_adapter_idx_rowid_351d84de",
     "file": "src/engine/row/adapter.rs",
-    "line": 416,
+    "line": 447,
     "decision": "match self.decode_column(self.entries.len().checked_sub(1)?) {\n            Ok(Some(Value::Integer(rowid))) => Some(rowid),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21032,7 +21062,7 @@
   {
     "id": "engine_row_adapter_seek_index_eq_1016023f",
     "file": "src/engine/row/adapter.rs",
-    "line": 424,
+    "line": 455,
     "decision": "!self.set_current(r)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -21042,7 +21072,7 @@
   {
     "id": "engine_row_adapter_seek_index_eq_3aaa30af",
     "file": "src/engine/row/adapter.rs",
-    "line": 428,
+    "line": 459,
     "decision": "!matched",
     "conditions": 1,
     "vectors_required": 2,
@@ -21052,7 +21082,7 @@
   {
     "id": "engine_row_adapter_without_rowid_layout_639765db",
     "file": "src/engine/row/adapter.rs",
-    "line": 572,
+    "line": 603,
     "decision": "root <= 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -21062,7 +21092,7 @@
   {
     "id": "engine_row_adapter_without_rowid_layout_e163c8d7",
     "file": "src/engine/row/adapter.rs",
-    "line": 581,
+    "line": 612,
     "decision": "!matches!(page.first(), Some(0x02 | 0x0a))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21072,7 +21102,7 @@
   {
     "id": "engine_row_adapter_open_read_904cdfe9",
     "file": "src/engine/row/adapter.rs",
-    "line": 602,
+    "line": 633,
     "decision": "let Some(stored_at) = self.without_rowid_layout(root)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -21082,7 +21112,7 @@
   {
     "id": "engine_row_adapter_open_write_cb2a8617",
     "file": "src/engine/row/adapter.rs",
-    "line": 625,
+    "line": 656,
     "decision": "self.writer.is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21092,7 +21122,7 @@
   {
     "id": "engine_row_adapter_stored_row_0b2a2b26",
     "file": "src/engine/row/adapter.rs",
-    "line": 680,
+    "line": 713,
     "decision": "declared.len() > width",
     "conditions": 1,
     "vectors_required": 2,
@@ -21100,19 +21130,29 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_adapter_column_4be2004d",
+    "id": "engine_row_adapter_column_f3389735",
     "file": "src/engine/row/adapter.rs",
-    "line": 719,
-    "decision": "match self.stored_at.get(col) {\n            Some(&at) => self.inner.column(at),\n            None => Ok(self.inner.current.as_ref().map(|_| Value::Null)),\n        }",
+    "line": 752,
+    "decision": "match self.stored_at.get(col) {\n            Some(&at) if self.inner.current.is_some() && at >= self.inner.entries.len() => {\n                short_row_default(\n                    &self.defaults,\n                    &self.source,\n                    &self.inner.header,\n                    self.inner.root_page,\n                    col,\n                )\n                .map(Some)\n            }\n            Some(&at) => self.inner.column(at),\n            None => Ok(self.inner.current.as_ref().map(|_| Value::Null)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": false
   },
   {
+    "id": "engine_row_adapter_column_a3d4c4f2",
+    "file": "src/engine/row/adapter.rs",
+    "line": 753,
+    "decision": "self.inner.current.is_some() && at >= self.inner.entries.len()",
+    "conditions": 2,
+    "vectors_required": 3,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_adapter_seek_index_eq_558f364e",
     "file": "src/engine/row/adapter.rs",
-    "line": 735,
+    "line": 778,
     "decision": "!self.inner.set_current(seeked)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -21122,7 +21162,7 @@
   {
     "id": "engine_row_adapter_seek_index_eq_3aaa30af_2",
     "file": "src/engine/row/adapter.rs",
-    "line": 749,
+    "line": 792,
     "decision": "!matched",
     "conditions": 1,
     "vectors_required": 2,
@@ -21132,7 +21172,7 @@
   {
     "id": "engine_row_adapter_seek_index_eq_3aaa30af_3",
     "file": "src/engine/row/adapter.rs",
-    "line": 755,
+    "line": 798,
     "decision": "!matched",
     "conditions": 1,
     "vectors_required": 2,
@@ -21142,7 +21182,7 @@
   {
     "id": "engine_row_adapter_update_payload_7f0aa288",
     "file": "src/engine/row/adapter.rs",
-    "line": 804,
+    "line": 847,
     "decision": "!self.delete()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -21152,7 +21192,7 @@
   {
     "id": "engine_row_adapter_count_4a9b54d0",
     "file": "src/engine/row/adapter.rs",
-    "line": 818,
+    "line": 861,
     "decision": "entry.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21162,7 +21202,7 @@
   {
     "id": "engine_row_adapter_begin_745e4425",
     "file": "src/engine/row/adapter.rs",
-    "line": 887,
+    "line": 930,
     "decision": "match mode {\n            crate::vm::row::TRANSACTION_MODE_IMMEDIATE => pager.begin_immediate(),\n            crate::vm::row::TRANSACTION_MODE_EXCLUSIVE => pager.begin_exclusive(),\n            _ => Ok(()),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21172,7 +21212,7 @@
   {
     "id": "engine_row_adapter_set_journal_mode_931d7438",
     "file": "src/engine/row/adapter.rs",
-    "line": 919,
+    "line": 962,
     "decision": "mode == JOURNAL_MODE_WAL",
     "conditions": 1,
     "vectors_required": 2,
@@ -21182,7 +21222,7 @@
   {
     "id": "engine_row_adapter_journal_mode_2edc4dea",
     "file": "src/engine/row/adapter.rs",
-    "line": 932,
+    "line": 975,
     "decision": "match writer.borrow().journal_mode() {\n            JournalMode::Wal => JOURNAL_MODE_WAL,\n            JournalMode::Legacy => JOURNAL_MODE_DELETE,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21192,7 +21232,7 @@
   {
     "id": "engine_row_adapter_set_synchronous_205dc366",
     "file": "src/engine/row/adapter.rs",
-    "line": 944,
+    "line": 987,
     "decision": "let Some(writer) = self.writer.as_ref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21202,7 +21242,7 @@
   {
     "id": "engine_row_adapter_set_synchronous_d6b2ee70",
     "file": "src/engine/row/adapter.rs",
-    "line": 945,
+    "line": 988,
     "decision": "match level {\n                SYNCHRONOUS_OFF => SynchronousMode::Off,\n                SYNCHRONOUS_NORMAL => SynchronousMode::Normal,\n                _ => SynchronousMode::Full,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21212,7 +21252,7 @@
   {
     "id": "engine_row_adapter_wal_autocheckpoint_1ae28184",
     "file": "src/engine/row/adapter.rs",
-    "line": 960,
+    "line": 1003,
     "decision": "let Some(frames) = frames",
     "conditions": 1,
     "vectors_required": 2,
@@ -21222,7 +21262,7 @@
   {
     "id": "engine_row_adapter_wal_checkpoint_a2b174b6",
     "file": "src/engine/row/adapter.rs",
-    "line": 970,
+    "line": 1013,
     "decision": "match mode {\n            CHECKPOINT_FULL => CheckpointMode::Full,\n            CHECKPOINT_RESTART => CheckpointMode::Restart,\n            CHECKPOINT_TRUNCATE => CheckpointMode::Truncate,\n            _ => CheckpointMode::Passive,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21232,7 +21272,7 @@
   {
     "id": "engine_row_adapter_count_index_entries_and_avg_eq_c6c2d2df",
     "file": "src/engine/row/adapter.rs",
-    "line": 1040,
+    "line": 1083,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -21242,7 +21282,7 @@
   {
     "id": "engine_row_adapter_count_index_entries_and_avg_eq_f76da1f3",
     "file": "src/engine/row/adapter.rs",
-    "line": 1043,
+    "line": 1086,
     "decision": "prev_leading.as_ref() != leading.as_ref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -21252,7 +21292,7 @@
   {
     "id": "engine_row_adapter_delete_master_row_8e51437e",
     "file": "src/engine/row/adapter.rs",
-    "line": 1145,
+    "line": 1188,
     "decision": "match e {\n                // The error carries no name (#658); this caller has it.\n                btree::BtreeError::MasterEntryNotFound => {\n                    SchemaStorageError(format!(\"no sqlite_master {kind} named {name}\"))\n                }\n                other => schema_err(other),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -21262,7 +21302,7 @@
   {
     "id": "engine_row_adapter_autoincrement_rowid_c6c2d2df",
     "file": "src/engine/row/adapter.rs",
-    "line": 1208,
+    "line": 1251,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -21272,7 +21312,7 @@
   {
     "id": "engine_row_adapter_autoincrement_rowid_15a637f2",
     "file": "src/engine/row/adapter.rs",
-    "line": 1210,
+    "line": 1253,
     "decision": "let (Some(Value::Text(n)), Some(Value::Integer(seq))) =\n                    (values.first(), values.get(1))",
     "conditions": 1,
     "vectors_required": 2,
@@ -21282,7 +21322,7 @@
   {
     "id": "engine_row_adapter_autoincrement_rowid_892d9090",
     "file": "src/engine/row/adapter.rs",
-    "line": 1213,
+    "line": 1256,
     "decision": "&**n == table",
     "conditions": 1,
     "vectors_required": 2,
@@ -40540,9 +40580,49 @@
     "wildcard_risk": true
   },
   {
+    "id": "schema_short_row_defaults_0beb84d4",
+    "file": "src/schema.rs",
+    "line": 368,
+    "decision": "match c {\n                    ColumnConstraint::Default(\n                        DefaultValue::Literal(e) | DefaultValue::Paren(e),\n                    ) => constant(e),\n                    _ => None,\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "schema_constant_a11169ef",
+    "file": "src/schema.rs",
+    "line": 388,
+    "decision": "match &expr.kind {\n        ExprKind::Literal(literal) => Some(match literal {\n            Literal::Integer(i) => Value::Integer(*i),\n            Literal::Float(x, _) => Value::Real(*x),\n            Literal::Str(s) => Value::Text(s.as_str().into()),\n            Literal::Blob(b) => Value::Blob(b.as_slice().into()),\n            Literal::True => Value::Integer(1),\n            Literal::False => Value::Integer(0),\n            _ => return None,\n        }),\n        ExprKind::Unary { op, expr } => match (op, constant(expr)?) {\n            (UnaryOp::Plus, value) => Some(value),\n            (UnaryOp::Minus, Value::Integer(i)) => i.checked_neg().map(Value::Integer),\n            (UnaryOp::Minus, Value::Real(x)) => Some(Value::Real(-x)),\n            _ => None,\n        },\n        _ => None,\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "schema_constant_0d4512e1",
+    "file": "src/schema.rs",
+    "line": 389,
+    "decision": "match literal {\n            Literal::Integer(i) => Value::Integer(*i),\n            Literal::Float(x, _) => Value::Real(*x),\n            Literal::Str(s) => Value::Text(s.as_str().into()),\n            Literal::Blob(b) => Value::Blob(b.as_slice().into()),\n            Literal::True => Value::Integer(1),\n            Literal::False => Value::Integer(0),\n            _ => return None,\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "schema_constant_b9c346fd",
+    "file": "src/schema.rs",
+    "line": 398,
+    "decision": "match (op, constant(expr)?) {\n            (UnaryOp::Plus, value) => Some(value),\n            (UnaryOp::Minus, Value::Integer(i)) => i.checked_neg().map(Value::Integer),\n            (UnaryOp::Minus, Value::Real(x)) => Some(Value::Real(-x)),\n            _ => None,\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
     "id": "schema_without_rowid_layout_6ddf6a6f",
     "file": "src/schema.rs",
-    "line": 357,
+    "line": 419,
     "decision": "!create.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -40552,7 +40632,7 @@
   {
     "id": "schema_without_rowid_layout_0020c529",
     "file": "src/schema.rs",
-    "line": 369,
+    "line": 431,
     "decision": "!stored.contains(&declared)",
     "conditions": 1,
     "vectors_required": 2,
@@ -52732,7 +52812,7 @@
   {
     "id": "storage_row_btree_check_depth_921635ba",
     "file": "src/storage/row/btree.rs",
-    "line": 72,
+    "line": 73,
     "decision": "depth > MAX_BTREE_DEPTH",
     "conditions": 1,
     "vectors_required": 2,
@@ -52742,7 +52822,7 @@
   {
     "id": "storage_row_btree_deref_32b85bf4",
     "file": "src/storage/row/btree.rs",
-    "line": 107,
+    "line": 108,
     "decision": "match self {\n            #[allow(\n                clippy::indexing_slicing,\n                reason = \"start/len are computed from a validated in-bounds slice at construction (reassemble_payload)\"\n            )]\n            Payload::Local { page, start, len } => &page[*start..start.saturating_add(*len)],\n            Payload::Owned(bytes) => bytes,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -52752,7 +52832,7 @@
   {
     "id": "storage_row_btree_prev_6a466888",
     "file": "src/storage/row/btree.rs",
-    "line": 264,
+    "line": 265,
     "decision": "!self.positioned_reverse",
     "conditions": 1,
     "vectors_required": 2,
@@ -52762,7 +52842,7 @@
   {
     "id": "storage_row_btree_seek_b88484d8",
     "file": "src/storage/row/btree.rs",
-    "line": 324,
+    "line": 325,
     "decision": "visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -52772,7 +52852,7 @@
   {
     "id": "storage_row_btree_seek_32233a2c",
     "file": "src/storage/row/btree.rs",
-    "line": 337,
+    "line": 338,
     "decision": "match page_type {\n                LEAF_TABLE => {\n                    let cell_ptr_base = header_start.saturating_add(8);\n                    // Leaf cells are stored in rowid-ascending order by\n                    // pointer-array index (see the module's ordering\n                    // invariant), so a binary search over `i` decodes only\n                    // O(log n) cells instead of scanning every cell on the\n                    // page — this matters a lot for repeated seeks (e.g. a\n                    // join probing the same small table per outer row).\n                    let mut lo = 0usize;\n                    let mut hi = num_cells;\n                    while lo < hi {\n                        let mid = lo.saturating_add(hi.saturating_sub(lo) / 2);\n                        let cell_start = read_cell_pointer(\n                            &page,\n                            cell_ptr_offset(cell_ptr_base, mid),\n                            page_num,\n                            mid,\n                        )?;\n                        let (rowid, payload_len, tail_start) =\n                            decode_cell_head(&page, cell_start, page_num)?;\n                        match rowid.cmp(&target_rowid) {\n                            std::cmp::Ordering::Equal => {\n                                self.current = Some(CurrentCell {\n                                    page: Rc::clone(&page),\n                                    page_num,\n                                    tail_start,\n                                    payload_len,\n                                });\n                                return Ok(Some(rowid));\n                            }\n                            std::cmp::Ordering::Less => lo = mid.saturating_add(1),\n                            std::cmp::Ordering::Greater => hi = mid,\n                        }\n                    }\n                    return Ok(None);\n                }\n                INTERIOR_TABLE => {\n                    require_interior_header(&page, header_start, page_num)?;\n                    let cell_ptr_base = header_start.saturating_add(12);\n                    let rightmost = read_u32(&page, header_start.saturating_add(8), page_num)?;\n                    // Interior separator keys are ascending by pointer-array\n                    // index too; binary search for the leftmost `i` with\n                    // `target_rowid <= key(i)` (the child to descend into),\n                    // falling back to `rightmost` when none qualifies —\n                    // same semantics as the old early-break linear scan.\n                    let mut lo = 0usize;\n                    let mut hi = num_cells;\n                    let mut next_page = rightmost;\n                    while lo < hi {\n                        let mid = lo.saturating_add(hi.saturating_sub(lo) / 2);\n                        let cell_start = read_cell_pointer(\n                            &page,\n                            cell_ptr_offset(cell_ptr_base, mid),\n                            page_num,\n                            mid,\n                        )?;\n                        let key_bytes = page.get(cell_start.saturating_add(4)..).ok_or({\n                            BtreeError::InvalidCellPointer {\n                                page_num,\n                                index: mid,\n                            }\n                        })?;\n                        let (key, _) = decode_varint(key_bytes)\n                            .map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;\n                        if target_rowid <= rowid_from_varint(key) {\n                            let child = read_u32(&page, cell_start, page_num)?;\n                            next_page = child;\n                            hi = mid;\n                        } else {\n                            lo = mid.saturating_add(1);\n                        }\n                    }\n                    page_num = next_page;\n                }\n                other => {\n                    return Err(BtreeError::UnexpectedPageType {\n                        page_num,\n                        page_type: other,\n                    })\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -52782,7 +52862,7 @@
   {
     "id": "storage_row_btree_seek_3d6017f2",
     "file": "src/storage/row/btree.rs",
-    "line": 348,
+    "line": 349,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -52792,7 +52872,7 @@
   {
     "id": "storage_row_btree_seek_4353196a",
     "file": "src/storage/row/btree.rs",
-    "line": 358,
+    "line": 359,
     "decision": "match rowid.cmp(&target_rowid) {\n                            std::cmp::Ordering::Equal => {\n                                self.current = Some(CurrentCell {\n                                    page: Rc::clone(&page),\n                                    page_num,\n                                    tail_start,\n                                    payload_len,\n                                });\n                                return Ok(Some(rowid));\n                            }\n                            std::cmp::Ordering::Less => lo = mid.saturating_add(1),\n                            std::cmp::Ordering::Greater => hi = mid,\n                        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -52802,7 +52882,7 @@
   {
     "id": "storage_row_btree_seek_3d6017f2_2",
     "file": "src/storage/row/btree.rs",
-    "line": 386,
+    "line": 387,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -52812,7 +52892,7 @@
   {
     "id": "storage_row_btree_seek_5757c39d",
     "file": "src/storage/row/btree.rs",
-    "line": 402,
+    "line": 403,
     "decision": "target_rowid <= rowid_from_varint(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -52822,7 +52902,7 @@
   {
     "id": "storage_row_btree_seek_ge_3d6017f2",
     "file": "src/storage/row/btree.rs",
-    "line": 451,
+    "line": 452,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -52832,7 +52912,7 @@
   {
     "id": "storage_row_btree_seek_ge_7d8613b7",
     "file": "src/storage/row/btree.rs",
-    "line": 455,
+    "line": 456,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -52842,7 +52922,7 @@
   {
     "id": "storage_row_btree_seek_ge_571dac9e",
     "file": "src/storage/row/btree.rs",
-    "line": 468,
+    "line": 469,
     "decision": "key >= target",
     "conditions": 1,
     "vectors_required": 2,
@@ -52852,7 +52932,7 @@
   {
     "id": "storage_row_btree_seek_ge_f05caacc",
     "file": "src/storage/row/btree.rs",
-    "line": 474,
+    "line": 475,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -52862,7 +52942,7 @@
   {
     "id": "storage_row_btree_seek_ge_f933deeb",
     "file": "src/storage/row/btree.rs",
-    "line": 478,
+    "line": 479,
     "decision": "lo < num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -52872,7 +52952,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_b7ea1cc4",
     "file": "src/storage/row/btree.rs",
-    "line": 501,
+    "line": 502,
     "decision": "lo > hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -52882,7 +52962,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_2abe9a94",
     "file": "src/storage/row/btree.rs",
-    "line": 513,
+    "line": 514,
     "decision": "let Some(rowid) = cur",
     "conditions": 1,
     "vectors_required": 2,
@@ -52892,7 +52972,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_b5c3f0a3",
     "file": "src/storage/row/btree.rs",
-    "line": 514,
+    "line": 515,
     "decision": "rowid > to_signed",
     "conditions": 1,
     "vectors_required": 2,
@@ -52902,7 +52982,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_657955eb",
     "file": "src/storage/row/btree.rs",
-    "line": 517,
+    "line": 518,
     "decision": "!f(rowid_to_varint(rowid), self)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -52912,7 +52992,7 @@
   {
     "id": "storage_row_btree_read_page_d01b0d15",
     "file": "src/storage/row/btree.rs",
-    "line": 538,
+    "line": 539,
     "decision": "self.pages_visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -52922,7 +53002,7 @@
   {
     "id": "storage_row_btree_push_page_abf4041c",
     "file": "src/storage/row/btree.rs",
-    "line": 558,
+    "line": 559,
     "decision": "match page_type {\n            LEAF_TABLE => false,\n            INTERIOR_TABLE => true,\n            other => {\n                return Err(BtreeError::UnexpectedPageType {\n                    page_num,\n                    page_type: other,\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -52932,7 +53012,7 @@
   {
     "id": "storage_row_btree_push_page_7d8613b7",
     "file": "src/storage/row/btree.rs",
-    "line": 568,
+    "line": 569,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -52942,7 +53022,7 @@
   {
     "id": "storage_row_btree_push_page_7d8613b7_2",
     "file": "src/storage/row/btree.rs",
-    "line": 572,
+    "line": 573,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -52952,7 +53032,7 @@
   {
     "id": "storage_row_btree_push_page_fb38977a",
     "file": "src/storage/row/btree.rs",
-    "line": 585,
+    "line": 586,
     "decision": "reverse",
     "conditions": 1,
     "vectors_required": 2,
@@ -52962,7 +53042,7 @@
   {
     "id": "storage_row_btree_advance_5f10a4b0",
     "file": "src/storage/row/btree.rs",
-    "line": 599,
+    "line": 600,
     "decision": "match self.stack.len() {\n                0 => {\n                    self.current = None;\n                    return Ok(None);\n                }\n                n => n.saturating_sub(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -52972,7 +53052,7 @@
   {
     "id": "storage_row_btree_advance_f05caacc",
     "file": "src/storage/row/btree.rs",
-    "line": 617,
+    "line": 618,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -52982,7 +53062,7 @@
   {
     "id": "storage_row_btree_advance_1f53ae14",
     "file": "src/storage/row/btree.rs",
-    "line": 618,
+    "line": 619,
     "decision": "next_cell >= num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -52992,7 +53072,7 @@
   {
     "id": "storage_row_btree_advance_c7a8b5b5",
     "file": "src/storage/row/btree.rs",
-    "line": 626,
+    "line": 627,
     "decision": "next_cell < num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -53002,7 +53082,7 @@
   {
     "id": "storage_row_btree_advance_ac3d3aaf",
     "file": "src/storage/row/btree.rs",
-    "line": 630,
+    "line": 631,
     "decision": "!rightmost_done",
     "conditions": 1,
     "vectors_required": 2,
@@ -53012,7 +53092,7 @@
   {
     "id": "storage_row_btree_advance_rev_5f10a4b0",
     "file": "src/storage/row/btree.rs",
-    "line": 657,
+    "line": 658,
     "decision": "match self.stack.len() {\n                0 => {\n                    self.current = None;\n                    return Ok(None);\n                }\n                n => n.saturating_sub(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -53022,7 +53102,7 @@
   {
     "id": "storage_row_btree_advance_rev_f05caacc",
     "file": "src/storage/row/btree.rs",
-    "line": 669,
+    "line": 670,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -53032,7 +53112,7 @@
   {
     "id": "storage_row_btree_advance_rev_21fb2e6a",
     "file": "src/storage/row/btree.rs",
-    "line": 670,
+    "line": 671,
     "decision": "next_cell == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53042,7 +53122,7 @@
   {
     "id": "storage_row_btree_advance_rev_ac3d3aaf",
     "file": "src/storage/row/btree.rs",
-    "line": 679,
+    "line": 680,
     "decision": "!rightmost_done",
     "conditions": 1,
     "vectors_required": 2,
@@ -53052,7 +53132,7 @@
   {
     "id": "storage_row_btree_advance_rev_f467dfc9",
     "file": "src/storage/row/btree.rs",
-    "line": 682,
+    "line": 683,
     "decision": "next_cell > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53062,7 +53142,7 @@
   {
     "id": "storage_row_btree_local_payload_size_u64_53403e33",
     "file": "src/storage/row/btree.rs",
-    "line": 781,
+    "line": 782,
     "decision": "is_index",
     "conditions": 1,
     "vectors_required": 2,
@@ -53072,7 +53152,7 @@
   {
     "id": "storage_row_btree_local_payload_size_u64_df8a15f9",
     "file": "src/storage/row/btree.rs",
-    "line": 786,
+    "line": 787,
     "decision": "payload_len <= max_local",
     "conditions": 1,
     "vectors_required": 2,
@@ -53082,7 +53162,7 @@
   {
     "id": "storage_row_btree_local_payload_size_u64_93c702c8",
     "file": "src/storage/row/btree.rs",
-    "line": 797,
+    "line": 798,
     "decision": "k <= max_local",
     "conditions": 1,
     "vectors_required": 2,
@@ -53092,7 +53172,7 @@
   {
     "id": "storage_row_btree_first_overflow_page_19a1ec7a",
     "file": "src/storage/row/btree.rs",
-    "line": 818,
+    "line": 819,
     "decision": "(local_size as u64) < payload_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -53102,7 +53182,7 @@
   {
     "id": "storage_row_btree_free_overflow_chain_1ac5105e",
     "file": "src/storage/row/btree.rs",
-    "line": 842,
+    "line": 843,
     "decision": "overflow_page != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53112,7 +53192,7 @@
   {
     "id": "storage_row_btree_free_overflow_chain_77e19db4",
     "file": "src/storage/row/btree.rs",
-    "line": 844,
+    "line": 845,
     "decision": "*visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -53122,7 +53202,7 @@
   {
     "id": "storage_row_btree_free_overflow_chain_88267fcc",
     "file": "src/storage/row/btree.rs",
-    "line": 849,
+    "line": 850,
     "decision": "!seen.insert(overflow_page)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53132,7 +53212,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_b3a61eaa",
     "file": "src/storage/row/btree.rs",
-    "line": 877,
+    "line": 878,
     "decision": "payload_len > MAX_PAYLOAD_LEN",
     "conditions": 1,
     "vectors_required": 2,
@@ -53142,7 +53222,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_5562a55e",
     "file": "src/storage/row/btree.rs",
-    "line": 890,
+    "line": 891,
     "decision": "local_size as u64 == payload_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -53152,7 +53232,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_36eb150b",
     "file": "src/storage/row/btree.rs",
-    "line": 926,
+    "line": 927,
     "decision": "remaining > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53162,7 +53242,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_60fc8c45",
     "file": "src/storage/row/btree.rs",
-    "line": 927,
+    "line": 928,
     "decision": "overflow_page == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53172,7 +53252,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_4d58f08c",
     "file": "src/storage/row/btree.rs",
-    "line": 930,
+    "line": 931,
     "decision": "!visited_overflow_pages.insert(overflow_page)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53182,7 +53262,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_736e2d4a",
     "file": "src/storage/row/btree.rs",
-    "line": 937,
+    "line": 938,
     "decision": "hops > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -53192,7 +53272,7 @@
   {
     "id": "storage_row_btree_find_leaf_page_b88484d8",
     "file": "src/storage/row/btree.rs",
-    "line": 979,
+    "line": 980,
     "decision": "visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -53202,7 +53282,7 @@
   {
     "id": "storage_row_btree_find_leaf_page_f4615865",
     "file": "src/storage/row/btree.rs",
-    "line": 989,
+    "line": 990,
     "decision": "page_type == LEAF_TABLE",
     "conditions": 1,
     "vectors_required": 2,
@@ -53212,7 +53292,7 @@
   {
     "id": "storage_row_btree_find_leaf_page_f94b61a9",
     "file": "src/storage/row/btree.rs",
-    "line": 991,
+    "line": 992,
     "decision": "page_type == INTERIOR_TABLE",
     "conditions": 1,
     "vectors_required": 2,
@@ -53222,7 +53302,7 @@
   {
     "id": "storage_row_btree_interior_child_for_324cf0cc",
     "file": "src/storage/row/btree.rs",
-    "line": 1023,
+    "line": 1024,
     "decision": "rowid <= rowid_from_varint(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53232,7 +53312,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_77e19db4",
     "file": "src/storage/row/btree.rs",
-    "line": 1065,
+    "line": 1066,
     "decision": "*visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -53242,7 +53322,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_8003990a",
     "file": "src/storage/row/btree.rs",
-    "line": 1075,
+    "line": 1076,
     "decision": "match page_type {\n        LEAF_TABLE => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            let ptr_base = header_start.saturating_add(8);\n            for i in 0..num_cells {\n                let ptr_off = cell_ptr_offset(ptr_base, i);\n                let cell_start = read_cell_pointer(&buf, ptr_off, page_num, i)?;\n                let (_, payload_len, tail_start) = decode_cell_head(&buf, cell_start, page_num)?;\n                if let Some(overflow_page) = first_overflow_page(\n                    &buf,\n                    tail_start,\n                    payload_len,\n                    usable_size,\n                    page_num,\n                    false,\n                )? {\n                    free_overflow_chain(pager, page_num, overflow_page, visited)?;\n                }\n            }\n        }\n        INTERIOR_TABLE => {\n            let (entries, rightmost) = collect_interior_entries(&buf, header_start, page_num)?;\n            for (child, _) in &entries {\n                free_btree_pages_inner(pager, *child, usable_size, encoding, visited, child_depth)?;\n            }\n            free_btree_pages_inner(\n                pager,\n                rightmost,\n                usable_size,\n                encoding,\n                visited,\n                child_depth,\n            )?;\n        }\n        t if t == index::LEAF_INDEX => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            let ptr_base = header_start.saturating_add(8);\n            for i in 0..num_cells {\n                let ptr_off = cell_ptr_offset(ptr_base, i);\n                let cell_start = read_cell_pointer(&buf, ptr_off, page_num, i)?;\n                let (payload_len, tail_start) =\n                    index::decode_payload_len(&buf, cell_start, page_num)?;\n                if let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?\n                {\n                    free_overflow_chain(pager, page_num, overflow_page, visited)?;\n                }\n            }\n        }\n        t if t == index::INTERIOR_INDEX => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            let ptr_base = header_start.saturating_add(12);\n            for i in 0..num_cells {\n                let ptr_off = cell_ptr_offset(ptr_base, i);\n                let cell_start = read_cell_pointer(&buf, ptr_off, page_num, i)?;\n                let value_start = cell_start.saturating_add(4);\n                let (payload_len, tail_start) =\n                    index::decode_payload_len(&buf, value_start, page_num)?;\n                if let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?\n                {\n                    free_overflow_chain(pager, page_num, overflow_page, visited)?;\n                }\n            }\n            let (entries, rightmost) = index::collect_index_interior_entries(\n                &*pager,\n                &buf,\n                header_start,\n                page_num,\n                usable_size,\n                encoding,\n            )?;\n            for (child, _, _) in &entries {\n                free_btree_pages_inner(pager, *child, usable_size, encoding, visited, child_depth)?;\n            }\n            free_btree_pages_inner(\n                pager,\n                rightmost,\n                usable_size,\n                encoding,\n                visited,\n                child_depth,\n            )?;\n        }\n        _ => {\n            return Err(BtreeError::UnexpectedPageType {\n                page_num,\n                page_type,\n            })\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -53252,7 +53332,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_ff42831d",
     "file": "src/storage/row/btree.rs",
-    "line": 1109,
+    "line": 1110,
     "decision": "t == index::LEAF_INDEX",
     "conditions": 1,
     "vectors_required": 2,
@@ -53262,7 +53342,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_a108a089",
     "file": "src/storage/row/btree.rs",
-    "line": 1124,
+    "line": 1125,
     "decision": "t == index::INTERIOR_INDEX",
     "conditions": 1,
     "vectors_required": 2,
@@ -53272,7 +53352,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_adcff356",
     "file": "src/storage/row/btree.rs",
-    "line": 1083,
+    "line": 1084,
     "decision": "let Some(overflow_page) = first_overflow_page(\n                    &buf,\n                    tail_start,\n                    payload_len,\n                    usable_size,\n                    page_num,\n                    false,\n                )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -53282,7 +53362,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_86369887",
     "file": "src/storage/row/btree.rs",
-    "line": 1117,
+    "line": 1118,
     "decision": "let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -53292,7 +53372,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_86369887_2",
     "file": "src/storage/row/btree.rs",
-    "line": 1133,
+    "line": 1134,
     "decision": "let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -53302,7 +53382,7 @@
   {
     "id": "storage_row_btree_count_table_rows_inner_77e19db4",
     "file": "src/storage/row/btree.rs",
-    "line": 1195,
+    "line": 1196,
     "decision": "*visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -53312,7 +53392,7 @@
   {
     "id": "storage_row_btree_count_table_rows_inner_1faeb488",
     "file": "src/storage/row/btree.rs",
-    "line": 1205,
+    "line": 1206,
     "decision": "match page_type {\n        LEAF_TABLE => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            #[allow(\n                clippy::cast_possible_wrap,\n                reason = \"num_cells is a page's cell count, always <= u16::MAX by file-format construction\"\n            )]\n            let num_cells = num_cells as i64;\n            *total = total.saturating_add(num_cells);\n        }\n        INTERIOR_TABLE => {\n            let (entries, rightmost) = collect_interior_entries(&buf, header_start, page_num)?;\n            for (child, _) in &entries {\n                count_table_rows_inner(source, *child, visited, total, depth.saturating_add(1))?;\n            }\n            count_table_rows_inner(source, rightmost, visited, total, depth.saturating_add(1))?;\n        }\n        _ => {\n            return Err(BtreeError::UnexpectedPageType {\n                page_num,\n                page_type,\n            })\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -53322,7 +53402,7 @@
   {
     "id": "storage_row_btree_collect_leaf_cells_af513832",
     "file": "src/storage/row/btree.rs",
-    "line": 1254,
+    "line": 1255,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -53332,7 +53412,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_ae549b74",
     "file": "src/storage/row/btree.rs",
-    "line": 1285,
+    "line": 1286,
     "decision": "cell_rowid == rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -53342,7 +53422,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_56d3df42",
     "file": "src/storage/row/btree.rs",
-    "line": 1288,
+    "line": 1289,
     "decision": "cell_rowid > rowid && insert_pos == num_cells",
     "conditions": 2,
     "vectors_required": 3,
@@ -53352,7 +53432,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_af513832",
     "file": "src/storage/row/btree.rs",
-    "line": 1295,
+    "line": 1296,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -53362,7 +53442,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_c3fa768c",
     "file": "src/storage/row/btree.rs",
-    "line": 1296,
+    "line": 1297,
     "decision": "cell_end > buf.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -53372,7 +53452,7 @@
   {
     "id": "storage_row_btree_find_leaf_cell_f5b401b0",
     "file": "src/storage/row/btree.rs",
-    "line": 1322,
+    "line": 1323,
     "decision": "cell_rowid != rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -53382,7 +53462,7 @@
   {
     "id": "storage_row_btree_find_leaf_cell_19a1ec7a",
     "file": "src/storage/row/btree.rs",
-    "line": 1326,
+    "line": 1327,
     "decision": "(local_size as u64) < payload_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -53392,7 +53472,7 @@
   {
     "id": "storage_row_btree_write_page_common_9f97d939",
     "file": "src/storage/row/btree.rs",
-    "line": 1471,
+    "line": 1472,
     "decision": "needed > usable",
     "conditions": 1,
     "vectors_required": 2,
@@ -53402,7 +53482,7 @@
   {
     "id": "storage_row_btree_write_page_common_3b40d643",
     "file": "src/storage/row/btree.rs",
-    "line": 1500,
+    "line": 1501,
     "decision": "*off >= 65536",
     "conditions": 1,
     "vectors_required": 2,
@@ -53412,7 +53492,7 @@
   {
     "id": "storage_row_btree_write_page_common_0794c5c8",
     "file": "src/storage/row/btree.rs",
-    "line": 1519,
+    "line": 1520,
     "decision": "content_end >= 65536",
     "conditions": 1,
     "vectors_required": 2,
@@ -53422,7 +53502,7 @@
   {
     "id": "storage_row_btree_read_content_start_a5b1bbc4",
     "file": "src/storage/row/btree.rs",
-    "line": 1576,
+    "line": 1577,
     "decision": "v == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53432,7 +53512,7 @@
   {
     "id": "storage_row_btree_write_content_start_4730eeed",
     "file": "src/storage/row/btree.rs",
-    "line": 1585,
+    "line": 1586,
     "decision": "value >= 65536",
     "conditions": 1,
     "vectors_required": 2,
@@ -53442,7 +53522,7 @@
   {
     "id": "storage_row_btree_walk_freeblocks_1108b805",
     "file": "src/storage/row/btree.rs",
-    "line": 1632,
+    "line": 1633,
     "decision": "off != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53452,7 +53532,7 @@
   {
     "id": "storage_row_btree_walk_freeblocks_907647a7",
     "file": "src/storage/row/btree.rs",
-    "line": 1634,
+    "line": 1635,
     "decision": "n > MAX_FREEBLOCKS",
     "conditions": 1,
     "vectors_required": 2,
@@ -53462,7 +53542,7 @@
   {
     "id": "storage_row_btree_add_freeblock_d839bf34",
     "file": "src/storage/row/btree.rs",
-    "line": 1678,
+    "line": 1679,
     "decision": "insert_pos > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53472,7 +53552,7 @@
   {
     "id": "storage_row_btree_add_freeblock_7486b092",
     "file": "src/storage/row/btree.rs",
-    "line": 1679,
+    "line": 1680,
     "decision": "let Some(&(prev_off, prev_size)) = blocks.get(insert_pos.saturating_sub(1))",
     "conditions": 1,
     "vectors_required": 2,
@@ -53482,7 +53562,7 @@
   {
     "id": "storage_row_btree_add_freeblock_fb958b9e",
     "file": "src/storage/row/btree.rs",
-    "line": 1680,
+    "line": 1681,
     "decision": "prev_off.saturating_add(prev_size) == new_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -53492,7 +53572,7 @@
   {
     "id": "storage_row_btree_add_freeblock_dec9e257",
     "file": "src/storage/row/btree.rs",
-    "line": 1688,
+    "line": 1689,
     "decision": "let Some(&(next_off, next_size)) = blocks.get(insert_pos)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53502,7 +53582,7 @@
   {
     "id": "storage_row_btree_add_freeblock_fa929836",
     "file": "src/storage/row/btree.rs",
-    "line": 1689,
+    "line": 1690,
     "decision": "new_start.saturating_add(new_size) == next_off",
     "conditions": 1,
     "vectors_required": 2,
@@ -53512,7 +53592,7 @@
   {
     "id": "storage_row_btree_splice_insert_cell_76dceda3",
     "file": "src/storage/row/btree.rs",
-    "line": 1720,
+    "line": 1721,
     "decision": "content_start < ptr_end || content_start.saturating_sub(ptr_end) < needed",
     "conditions": 2,
     "vectors_required": 3,
@@ -53522,7 +53602,7 @@
   {
     "id": "storage_row_btree_replace_leaf_cell_same_len_cc800d69",
     "file": "src/storage/row/btree.rs",
-    "line": 1773,
+    "line": 1774,
     "decision": "cell_end.saturating_sub(cell_start) != new_cell.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -53532,7 +53612,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_2567997a",
     "file": "src/storage/row/btree.rs",
-    "line": 1789,
+    "line": 1790,
     "decision": "index >= num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -53542,7 +53622,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_93677d86",
     "file": "src/storage/row/btree.rs",
-    "line": 1797,
+    "line": 1798,
     "decision": "has_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -53552,7 +53632,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_af513832",
     "file": "src/storage/row/btree.rs",
-    "line": 1807,
+    "line": 1808,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -53562,7 +53642,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_5498646f",
     "file": "src/storage/row/btree.rs",
-    "line": 1819,
+    "line": 1820,
     "decision": "let Some(slice) = buf.get_mut(cell_start..cell_end)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53572,7 +53652,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_b992bc34",
     "file": "src/storage/row/btree.rs",
-    "line": 1824,
+    "line": 1825,
     "decision": "cell_start == content_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -53582,7 +53662,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_a3c31294",
     "file": "src/storage/row/btree.rs",
-    "line": 1827,
+    "line": 1828,
     "decision": "let Some(pos) = blocks.iter().position(|&(o, _)| o == new_content_start)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53592,7 +53672,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_7975dbd9",
     "file": "src/storage/row/btree.rs",
-    "line": 1833,
+    "line": 1834,
     "decision": "cell_len < MIN_FREEBLOCK_SIZE",
     "conditions": 1,
     "vectors_required": 2,
@@ -53602,7 +53682,7 @@
   {
     "id": "storage_row_btree_page1_header_start_dec9c314",
     "file": "src/storage/row/btree.rs",
-    "line": 1850,
+    "line": 1851,
     "decision": "page_num == 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -53612,7 +53692,7 @@
   {
     "id": "storage_row_btree_require_interior_header_2fd27b70",
     "file": "src/storage/row/btree.rs",
-    "line": 1888,
+    "line": 1889,
     "decision": "page.len() < header_start.saturating_add(12)",
     "conditions": 1,
     "vectors_required": 2,
@@ -53622,7 +53702,7 @@
   {
     "id": "storage_row_btree_text_cf9777d8",
     "file": "src/storage/row/btree.rs",
-    "line": 2028,
+    "line": 2029,
     "decision": "match v {\n            Value::Text(s) => s,\n            other => panic!(\"expected text, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -53632,7 +53712,7 @@
   {
     "id": "storage_row_btree_int_50ac411a",
     "file": "src/storage/row/btree.rs",
-    "line": 2035,
+    "line": 2036,
     "decision": "match v {\n            Value::Integer(i) => *i,\n            other => panic!(\"expected integer, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -53642,7 +53722,7 @@
   {
     "id": "storage_row_btree_blob_0fd307c4",
     "file": "src/storage/row/btree.rs",
-    "line": 2042,
+    "line": 2043,
     "decision": "match v {\n            Value::Blob(b) => b,\n            other => panic!(\"expected blob, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -53652,7 +53732,7 @@
   {
     "id": "storage_row_btree_table_multipage_full_scan_matches_oracle_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2082,
+    "line": 2083,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -53662,7 +53742,7 @@
   {
     "id": "storage_row_btree_table_multipage_last_and_prev_walk_descending_rowid_order_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2128,
+    "line": 2129,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -53672,7 +53752,7 @@
   {
     "id": "storage_row_btree_table_multipage_last_matches_full_scans_final_row_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2157,
+    "line": 2158,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -53682,7 +53762,7 @@
   {
     "id": "storage_row_btree_table_single_page_seek_binary_search_on_small_leaf_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2241,
+    "line": 2242,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -53692,7 +53772,7 @@
   {
     "id": "storage_row_btree_sha256_of_8adec907",
     "file": "src/storage/row/btree.rs",
-    "line": 2523,
+    "line": 2524,
     "decision": "msg.len() % 64 != 56",
     "conditions": 1,
     "vectors_required": 2,
@@ -53702,7 +53782,7 @@
   {
     "id": "storage_row_btree_encode_varint_for_test_885fe06a",
     "file": "src/storage/row/btree.rs",
-    "line": 2730,
+    "line": 2731,
     "decision": "value < 0x80",
     "conditions": 1,
     "vectors_required": 2,
@@ -53712,7 +53792,7 @@
   {
     "id": "storage_row_btree_encode_varint_for_test_c6634d1d",
     "file": "src/storage/row/btree.rs",
-    "line": 2738,
+    "line": 2739,
     "decision": "value == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -53722,7 +53802,7 @@
   {
     "id": "storage_row_btree_encode_varint_for_test_832a894a",
     "file": "src/storage/row/btree.rs",
-    "line": 2744,
+    "line": 2745,
     "decision": "i + 1 == chunks.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -53732,7 +53812,7 @@
   {
     "id": "storage_row_btree_local_payload_borrows_from_the_page_instead_of_copying_a3f083e9",
     "file": "src/storage/row/btree.rs",
-    "line": 2836,
+    "line": 2837,
     "decision": "match &row.payload {\n            Payload::Local { page, .. } => {\n                assert!(\n                    Rc::strong_count(page) >= 2,\n                    \"expected the row to share the page's Rc, not hold the only reference\"\n                );\n            }\n            Payload::Owned(_) => panic!(\"expected a borrowed Local payload, got an Owned copy\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54820,9 +54900,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "storage_row_btree_master_short_row_defaults_by_root_1f3a0243",
+    "file": "src/storage/row/btree/master.rs",
+    "line": 255,
+    "decision": "root > SQLITE_MASTER_ROOT_PAGE",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "storage_row_btree_master_table_sql_by_root_c6c2d2df",
     "file": "src/storage/row/btree/master.rs",
-    "line": 258,
+    "line": 276,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -54832,7 +54922,7 @@
   {
     "id": "storage_row_btree_master_table_sql_by_root_0fa45016",
     "file": "src/storage/row/btree/master.rs",
-    "line": 260,
+    "line": 278,
     "decision": "let (Some(Value::Text(kind)), Some(Value::Integer(rootpage)), Some(Value::Text(sql))) =\n            (values.first(), values.get(3), values.get(4))",
     "conditions": 1,
     "vectors_required": 2,
@@ -54842,7 +54932,7 @@
   {
     "id": "storage_row_btree_master_table_sql_by_root_04accee7",
     "file": "src/storage/row/btree/master.rs",
-    "line": 263,
+    "line": 281,
     "decision": "let (\"table\", true) = (kind.as_ref(), *rootpage == i64::from(root))",
     "conditions": 1,
     "vectors_required": 2,
@@ -54852,7 +54942,7 @@
   {
     "id": "storage_row_btree_master_update_sequence_c6c2d2df",
     "file": "src/storage/row/btree/master.rs",
-    "line": 290,
+    "line": 308,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -54862,7 +54952,7 @@
   {
     "id": "storage_row_btree_master_update_sequence_15a637f2",
     "file": "src/storage/row/btree/master.rs",
-    "line": 292,
+    "line": 310,
     "decision": "let (Some(Value::Text(n)), Some(Value::Integer(seq))) = (values.first(), values.get(1))",
     "conditions": 1,
     "vectors_required": 2,
@@ -54872,7 +54962,7 @@
   {
     "id": "storage_row_btree_master_update_sequence_22c6e73d",
     "file": "src/storage/row/btree/master.rs",
-    "line": 293,
+    "line": 311,
     "decision": "n.as_ref() == table_name",
     "conditions": 1,
     "vectors_required": 2,
@@ -54882,7 +54972,7 @@
   {
     "id": "storage_row_btree_master_update_sequence_9298f737",
     "file": "src/storage/row/btree/master.rs",
-    "line": 301,
+    "line": 319,
     "decision": "match existing {\n        None => {\n            let next_rowid = max_rowid(pager, header, seq_root)?\n                .unwrap_or(0)\n                .saturating_add(1);\n            let values = [Value::Text(table_name.into()), Value::Integer(rowid)];\n            let payload = encode_record(&values, header.text_encoding);\n            super::insert_row(pager, header, seq_root, next_rowid, &payload)?;\n        }\n        Some((row_rowid, current_seq)) if rowid > current_seq => {\n            super::delete_row(pager, header, seq_root, row_rowid)?;\n            let values = [Value::Text(table_name.into()), Value::Integer(rowid)];\n            let payload = encode_record(&values, header.text_encoding);\n            super::insert_row(pager, header, seq_root, row_rowid, &payload)?;\n        }\n        Some(_) => {}\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54892,7 +54982,7 @@
   {
     "id": "storage_row_btree_master_update_sequence_6a26faef",
     "file": "src/storage/row/btree/master.rs",
-    "line": 310,
+    "line": 328,
     "decision": "rowid > current_seq",
     "conditions": 1,
     "vectors_required": 2,
@@ -54902,7 +54992,7 @@
   {
     "id": "storage_row_btree_master_ensure_sqlite_stat1_table_0357ec9d",
     "file": "src/storage/row/btree/master.rs",
-    "line": 336,
+    "line": 354,
     "decision": "let Some(existing) = find_master_rootpage(pager, header, \"sqlite_stat1\")?",
     "conditions": 1,
     "vectors_required": 2,
@@ -54912,7 +55002,7 @@
   {
     "id": "storage_row_btree_master_delete_stat1_rows_for_table_c6c2d2df",
     "file": "src/storage/row/btree/master.rs",
-    "line": 375,
+    "line": 393,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -54922,7 +55012,7 @@
   {
     "id": "storage_row_btree_master_delete_stat1_rows_for_table_1c9da291",
     "file": "src/storage/row/btree/master.rs",
-    "line": 377,
+    "line": 395,
     "decision": "let Some(Value::Text(tbl)) = values.first()",
     "conditions": 1,
     "vectors_required": 2,
@@ -54932,7 +55022,7 @@
   {
     "id": "storage_row_btree_master_delete_stat1_rows_for_table_148523ba",
     "file": "src/storage/row/btree/master.rs",
-    "line": 378,
+    "line": 396,
     "decision": "tbl.as_ref() == table_name",
     "conditions": 1,
     "vectors_required": 2,
@@ -54942,7 +55032,7 @@
   {
     "id": "storage_row_btree_master_insert_stat1_row_a968717c",
     "file": "src/storage/row/btree/master.rs",
-    "line": 403,
+    "line": 421,
     "decision": "match idx {\n        Some(name) => Value::Text(name.into()),\n        None => Value::Null,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54952,7 +55042,7 @@
   {
     "id": "storage_row_btree_schema_populate_index_from_table_ordered_c6c2d2df",
     "file": "src/storage/row/btree/schema.rs",
-    "line": 83,
+    "line": 85,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -54962,7 +55052,7 @@
   {
     "id": "storage_row_btree_schema_populate_index_from_table_ordered_b77c9819",
     "file": "src/storage/row/btree/schema.rs",
-    "line": 87,
+    "line": 89,
     "decision": "idx == crate::schema::INDEX_KEY_ROWID",
     "conditions": 1,
     "vectors_required": 2,
@@ -54970,9 +55060,29 @@
     "wildcard_risk": false
   },
   {
+    "id": "storage_row_btree_schema_populate_index_from_table_ordered_cc5b6269",
+    "file": "src/storage/row/btree/schema.rs",
+    "line": 91,
+    "decision": "let Some(value) = values.get(idx)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "storage_row_btree_schema_populate_index_from_table_ordered_baec8963",
+    "file": "src/storage/row/btree/schema.rs",
+    "line": 94,
+    "decision": "match &defaults {\n                        Some(columns) => columns,\n                        None => defaults.insert(super::short_row_defaults_by_root(\n                            &*pager,\n                            header,\n                            table_root_page,\n                        )?),\n                    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "storage_row_btree_schema_populate_index_from_table_covers_existing_rows_c6c2d2df",
     "file": "src/storage/row/btree/schema.rs",
-    "line": 174,
+    "line": 186,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,

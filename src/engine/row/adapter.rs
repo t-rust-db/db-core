@@ -10,7 +10,7 @@
 //! `src/vdbe` file that names the pager — always by full path, never through
 //! an import of the pager module (`tests/unit/layer_isolation.rs`).
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -77,6 +77,29 @@ pub struct TableCursorAdapter {
     /// `Vec`'s capacity via `parse_header_into`'s `clear()` instead of
     /// allocating a fresh one every row (db-core#533).
     entries: RefCell<HeaderEntries>,
+    /// Filled on the first short row (#1086); see [`short_row_default`].
+    defaults: OnceCell<Vec<Value>>,
+}
+
+/// What column `col` of the table rooted at `root` reads in a row too short
+/// to hold it (#1086). The catalog is read at most once per cursor, and not
+/// at all while every row is full.
+fn short_row_default(
+    defaults: &OnceCell<Vec<Value>>,
+    source: &Rc<dyn PageSource>,
+    header: &DatabaseHeader,
+    root: u32,
+    col: usize,
+) -> CursorResult<Value> {
+    let columns = match defaults.get() {
+        Some(columns) => columns,
+        None => {
+            let read =
+                btree::short_row_defaults_by_root(source, header, root).map_err(cursor_err)?;
+            defaults.get_or_init(|| read)
+        }
+    };
+    Ok(columns.get(col).cloned().unwrap_or(Value::Null))
 }
 
 impl TableCursorAdapter {
@@ -95,6 +118,7 @@ impl TableCursorAdapter {
             current_rowid: None,
             payload: RefCell::new(None),
             entries: RefCell::new(Vec::new()),
+            defaults: OnceCell::new(),
         }
     }
 
@@ -167,8 +191,8 @@ impl Cursor for TableCursorAdapter {
         // positioned row via `ensure_cached`, regardless of how many
         // columns a projection reads (db-core#485); only the requested
         // column's body is decoded here. `None` is "no current row"
-        // (db-core#231); a column index past the record's end is
-        // `Some(Null)`, SQLite's short-record rule. A record that doesn't
+        // (db-core#231); a column index past the record's end is the
+        // column's default (db-core#1086), SQLite's short-record rule. A record that doesn't
         // decode is an error, no longer "no current row" (#873).
         if !self.ensure_cached()? {
             return Ok(None);
@@ -185,7 +209,14 @@ impl Cursor for TableCursorAdapter {
                         .map_err(cursor_err)?;
                 Ok(Some(value))
             }
-            None => Ok(Some(Value::Null)),
+            None => short_row_default(
+                &self.defaults,
+                &self.source,
+                &self.header,
+                self.root_page,
+                col,
+            )
+            .map(Some),
         }
     }
 
@@ -658,6 +689,7 @@ pub(crate) struct WithoutRowidCursorAdapter {
     /// For each declared column, its position in the stored record.
     stored_at: Vec<usize>,
     source: Rc<dyn PageSource>,
+    defaults: OnceCell<Vec<Value>>,
 }
 
 impl WithoutRowidCursorAdapter {
@@ -666,6 +698,7 @@ impl WithoutRowidCursorAdapter {
             inner,
             stored_at,
             source,
+            defaults: OnceCell::new(),
         }
     }
 
@@ -714,9 +747,19 @@ impl Cursor for WithoutRowidCursorAdapter {
     }
 
     fn column(&self, col: usize) -> CursorResult<Option<Value>> {
-        // A declared column with no stored position reads NULL, as a
-        // column past a record's end does.
+        // A declared column with no stored position reads NULL. One past a
+        // record's end reads its default (#1086).
         match self.stored_at.get(col) {
+            Some(&at) if self.inner.current.is_some() && at >= self.inner.entries.len() => {
+                short_row_default(
+                    &self.defaults,
+                    &self.source,
+                    &self.inner.header,
+                    self.inner.root_page,
+                    col,
+                )
+                .map(Some)
+            }
             Some(&at) => self.inner.column(at),
             None => Ok(self.inner.current.as_ref().map(|_| Value::Null)),
         }
