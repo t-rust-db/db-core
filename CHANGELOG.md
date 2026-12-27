@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.246.1] - 2026-12-27
+
+### Fixed
+- A column added with `ALTER TABLE ... ADD COLUMN ... DEFAULT` now reads its default in rows written before it was added, instead of `NULL` (#1086).
+
 ## [0.246.0] - 2026-12-27
 
 ### Added
