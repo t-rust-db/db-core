@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.246.0] - 2026-12-27
+
+### Added
+- `RowEngine::run_program` runs a read-only VDBE program built outside db-core.
+
 ## [0.245.1] - 2026-12-27
 
 ### Fixed
