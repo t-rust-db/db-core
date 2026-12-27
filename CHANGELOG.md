@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.245.1] - 2026-12-27
+
+### Fixed
+- A comment after or between statements was rejected as an unrecognized statement.
+
 ## [0.245.0] - 2026-12-27
 
 ### Added
