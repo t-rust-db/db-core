@@ -162,3 +162,29 @@ fn seek_terms_come_from_on_and_where_conjunctions() {
         check(&mut e, sql);
     }
 }
+
+#[test]
+fn arithmetic_probes_and_first_table_seeks() {
+    let (_db, mut e) = seeded("arithmetic");
+    for sql in [
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.id = p.id + 1",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.id = -(1 - p.n * 2)",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.src = p.n / 0",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.num = p.t + 1",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.name = p.n + 1",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.id = 3",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.name = '3'",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.src WHERE j.src = 1",
+        "SELECT j.id, p.id FROM {t} j LEFT JOIN p ON p.id = j.id + 1 WHERE j.src = 2 - 1",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.num = NULL",
+    ] {
+        check(&mut e, sql);
+    }
+    for sql in [
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.id = p.id + 1",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.src = 1",
+    ] {
+        let plan = plan(&e, sql);
+        assert!(plan.contains("SEARCH k AS j"), "{sql}: {plan}");
+    }
+}

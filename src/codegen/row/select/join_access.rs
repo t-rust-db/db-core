@@ -13,6 +13,7 @@ use super::*;
 use crate::codegen::row::index_maintenance::valid_index_root_page;
 use crate::codegen::row::planner::{estimate_index_cost, estimate_scan_cost};
 use crate::codegen::row::{key_index, record_width};
+use crate::parser::ast::UnaryOp;
 use crate::vm::row::affinity_of;
 /// The access strategy #243's join-level planner picked for a table
 /// binding, in place of an unconditional `Rewind`/`Next` full scan --
@@ -52,8 +53,8 @@ pub(super) fn column_belongs_to_binding(
 /// order) -- the safety condition for using `expr` as a join-level index
 /// seek's probe value, since it compiles against cursors that must
 /// already hold a row. Deliberately narrow: only a bare/qualified
-/// column reference or a literal/parameter are recognized; anything
-/// else (a sub-expression, a function call) is rejected rather than
+/// column reference, a literal/parameter and arithmetic over them are
+/// recognized; anything else (a subquery, a function call) is rejected rather than
 /// risk treating a reference to the *current* or a *not-yet-bound*
 /// table as safe.
 pub(super) fn expr_is_safe_join_probe(expr: &Expr, prior_bindings: &[TableBinding]) -> bool {
@@ -62,6 +63,20 @@ pub(super) fn expr_is_safe_join_probe(expr: &Expr, prior_bindings: &[TableBindin
         ExprKind::Column { table, name, .. } => prior_bindings
             .iter()
             .any(|b| column_belongs_to_binding(b, table.as_deref(), name)),
+        ExprKind::Paren(inner) => expr_is_safe_join_probe(inner, prior_bindings),
+        // Arithmetic over safe probes (`a.id + 1`).
+        ExprKind::Unary {
+            op: UnaryOp::Minus,
+            expr,
+        } => expr_is_safe_join_probe(expr, prior_bindings),
+        ExprKind::Binary {
+            op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod,
+            lhs,
+            rhs,
+        } => {
+            expr_is_safe_join_probe(lhs, prior_bindings)
+                && expr_is_safe_join_probe(rhs, prior_bindings)
+        }
         _ => false,
     }
 }
@@ -110,6 +125,7 @@ fn probe_matches_key(probe: &Expr, key: Affinity, prior_bindings: &[TableBinding
             }
         }),
         ExprKind::Literal(_) | ExprKind::Param(_) => operand_matches_column_affinity(probe, key),
+        ExprKind::Paren(inner) => probe_matches_key(inner, key, prior_bindings),
         // Arithmetic yields a number or NULL.
         _ => numeric,
     }
