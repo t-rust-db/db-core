@@ -1,0 +1,218 @@
+// Copyright 2026 Schuberg Philis
+// SPDX-License-Identifier: Apache-2.0
+//! Index seeks on the inner table of a join and of a correlated subquery
+//! (db-core#243, db-core#1088), end to end through
+//! `engine::row::RowEngine`. Every query runs against indexed tables and
+//! unindexed twins holding the same rows, and the two must agree.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "test code fails fast (db-core#230); clippy.toml's allow-*-in-tests does not reach helper fns outside #[test]"
+)]
+
+use std::path::PathBuf;
+
+use db_core::engine::row::RowEngine;
+use db_core::engine::{Cell, Engine};
+
+const FIXTURE: &str = "tests/fixtures/btrees/table_single_page.db";
+
+struct TempDb(PathBuf);
+
+impl Drop for TempDb {
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.0).ok();
+        std::fs::remove_file(format!("{}-journal", self.0.display())).ok();
+    }
+}
+
+/// `p` holds probe values of several types. `k` (indexed) and `s` (not)
+/// hold the same rows: a rowid, a composite index, unique and non-unique
+/// single-column indexes and a `NOCASE` one.
+fn seeded(label: &str) -> (TempDb, RowEngine) {
+    let mut path = std::env::temp_dir();
+    path.push(format!(
+        "db-core-joinseek-{label}-{}.db",
+        std::process::id()
+    ));
+    std::fs::copy(FIXTURE, &path).expect("copy fixture");
+    let db = TempDb(path);
+    let mut e = RowEngine::open(&db.0).expect("open");
+    e.run_query(
+        "CREATE TABLE p(id INTEGER PRIMARY KEY, x, t TEXT, n INTEGER); \
+         CREATE TABLE k(id INTEGER PRIMARY KEY, src INTEGER, kind TEXT, name TEXT UNIQUE, \
+                        num INTEGER UNIQUE, c TEXT COLLATE NOCASE, UNIQUE(src, kind)); \
+         CREATE INDEX k_src ON k(src); \
+         CREATE INDEX k_c ON k(c); \
+         CREATE TABLE s(id INTEGER, src INTEGER, kind TEXT, name TEXT, num INTEGER, \
+                        c TEXT COLLATE NOCASE); \
+         INSERT INTO p(x, t, n) VALUES \
+           (1, '1', 1), (NULL, NULL, NULL), ('2', 'abc', 2), (3.0, '3', 3), \
+           (2.5, 'ABC', 9), ('zz', 'b', 1)",
+    )
+    .expect("create");
+    for (id, src, kind, name, num, c) in [
+        (1, "1", "'a'", "'1'", "1", "'abc'"),
+        (2, "1", "'b'", "'3'", "3", "'b'"),
+        (3, "2", "'a'", "'abc'", "2", "'ABC'"),
+        (4, "NULL", "'a'", "NULL", "NULL", "NULL"),
+        (5, "1", "'c'", "'b'", "9", "'x'"),
+        (6, "3", "NULL", "'q'", "4", "'1'"),
+    ] {
+        for table in ["k", "s"] {
+            e.run_query(&format!(
+                "INSERT INTO {table} VALUES ({id}, {src}, {kind}, {name}, {num}, {c})"
+            ))
+            .expect("insert");
+        }
+    }
+    (db, e)
+}
+
+fn rows(e: &mut RowEngine, sql: &str) -> Vec<Vec<Cell>> {
+    let mut rows = e
+        .run_query(sql)
+        .unwrap_or_else(|err| panic!("{sql}: {err}"))
+        .rows;
+    rows.sort_by_key(|r| format!("{r:?}"));
+    rows
+}
+
+/// `sql` names the inner table `{t}`: it must return the same rows from
+/// the indexed `k` as from its unindexed twin.
+fn check(e: &mut RowEngine, sql: &str) -> usize {
+    let seek = rows(e, &sql.replace("{t}", "k"));
+    let scan = rows(e, &sql.replace("{t}", "s"));
+    assert_eq!(seek, scan, "{sql}");
+    seek.len()
+}
+
+/// The plan for `sql` over the indexed table.
+fn plan(e: &RowEngine, sql: &str) -> String {
+    e.explain_plan(&sql.replace("{t}", "k"))
+        .unwrap_or_else(|err| panic!("{sql}: {err}"))
+        .iter()
+        .map(|r| r.detail.clone())
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+#[test]
+fn every_probe_type_matches_what_a_scan_matches() {
+    let (_db, mut e) = seeded("types");
+    for probe in ["p.x", "p.t", "p.n", "p.id"] {
+        for column in ["id", "src", "name", "num", "c"] {
+            for join in ["JOIN", "LEFT JOIN"] {
+                check(
+                    &mut e,
+                    &format!("SELECT p.id, j.id FROM p {join} {{t}} j ON j.{column} = {probe}"),
+                );
+                check(
+                    &mut e,
+                    &format!("SELECT p.id, j.id FROM p {join} {{t}} j ON {probe} = j.{column}"),
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn inner_table_seeks_a_non_unique_or_composite_index() {
+    let (_db, mut e) = seeded("prefix");
+    let sql = "SELECT p.id, j.id FROM p JOIN {t} j ON j.src = p.n";
+    assert!(plan(&e, sql).ends_with("(src=?)"), "{}", plan(&e, sql));
+    // Three rows of `k` have src = 1, and two rows of `p` have n = 1.
+    assert_eq!(check(&mut e, sql), 8);
+}
+
+#[test]
+fn correlated_subqueries_see_every_index_entry() {
+    let (_db, mut e) = seeded("subquery");
+    for sql in [
+        "SELECT p.id FROM p WHERE EXISTS (SELECT 1 FROM {t} j WHERE j.src = p.n)",
+        "SELECT p.id FROM p WHERE NOT EXISTS (SELECT 1 FROM {t} j WHERE j.src = p.n)",
+        "SELECT p.id, (SELECT j.kind FROM {t} j WHERE j.src = p.n) FROM p",
+        "SELECT p.id FROM p WHERE EXISTS (SELECT 1 FROM {t} j WHERE j.src = p.n AND j.kind = 'c')",
+        "SELECT p.id FROM p WHERE NOT EXISTS (SELECT 1 FROM {t} j WHERE j.src = p.n AND j.num = p.n)",
+        "SELECT p.id, (SELECT j.id FROM {t} j WHERE j.name = p.n) FROM p",
+        "SELECT p.id FROM p WHERE EXISTS (SELECT 1 FROM {t} j WHERE j.id = p.x)",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
+#[test]
+fn seek_terms_come_from_on_and_where_conjunctions() {
+    let (_db, mut e) = seeded("terms");
+    for sql in [
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.src = p.n AND j.kind = 'a'",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.kind <> 'a' AND j.src = p.n",
+        "SELECT p.id, j.id FROM p CROSS JOIN {t} j WHERE j.src = p.n",
+        "SELECT p.id, j.id FROM p, {t} j WHERE p.id > 1 AND p.n = j.src AND j.kind = 'c'",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON j.src = p.n AND j.kind = 'a'",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON j.id = p.id WHERE j.src = p.n",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON j.id = p.id WHERE j.src = 1",
+        "SELECT p.id, j.id FROM p LEFT JOIN {t} j ON p.id > 1 WHERE j.src = p.n",
+        "SELECT p.id, j.id FROM {t} j RIGHT JOIN p ON j.src = p.n WHERE j.id = p.id",
+        "SELECT p.id, j.id, q.id FROM p LEFT JOIN {t} j ON j.src = p.n JOIN p q ON q.id = j.id",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
+#[test]
+fn arithmetic_probes_and_first_table_seeks() {
+    let (_db, mut e) = seeded("arithmetic");
+    for sql in [
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.id = p.id + 1",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.id = -(1 - p.n * 2)",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.src = p.n / 0",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.num = p.t + 1",
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.name = p.n + 1",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.id = 3",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.name = '3'",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.src WHERE j.src = 1",
+        "SELECT j.id, p.id FROM {t} j LEFT JOIN p ON p.id = j.id + 1 WHERE j.src = 2 - 1",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.num = NULL",
+    ] {
+        check(&mut e, sql);
+    }
+    for sql in [
+        "SELECT p.id, j.id FROM p JOIN {t} j ON j.id = p.id + 1",
+        "SELECT j.id, p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.src = 1",
+    ] {
+        let plan = plan(&e, sql);
+        assert!(plan.contains("SEARCH k AS j"), "{sql}: {plan}");
+    }
+}
+
+#[test]
+fn the_plan_names_the_seek_the_program_makes() {
+    let (_db, e) = seeded("plan");
+    for (sql, expected) in [
+        (
+            "SELECT p.id FROM p JOIN {t} j ON j.id = p.n",
+            "SCAN p | SEARCH k AS j USING INTEGER PRIMARY KEY (rowid=?)",
+        ),
+        (
+            "SELECT p.id FROM p CROSS JOIN {t} j WHERE j.name = p.t",
+            "SCAN p | SEARCH k AS j USING INDEX sqlite_autoindex_k_1 (name=?)",
+        ),
+        (
+            "SELECT p.id FROM p LEFT JOIN {t} j ON j.id > 0 WHERE j.id = p.n",
+            "SCAN p | SCAN k AS j",
+        ),
+        // No longer reports a seek on the first table that is not made.
+        (
+            "SELECT p.id FROM {t} j JOIN p ON p.id = j.id WHERE j.num > 2",
+            "SCAN k AS j | SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+        ),
+    ] {
+        assert_eq!(plan(&e, sql), expected, "{sql}");
+    }
+    let full = plan(&e, "SELECT p.id FROM p FULL JOIN {t} j ON j.id = p.n");
+    assert!(!full.contains("SEARCH"), "{full}");
+}

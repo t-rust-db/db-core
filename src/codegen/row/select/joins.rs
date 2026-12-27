@@ -12,8 +12,8 @@ use super::*;
 use crate::codegen::row::index_maintenance::valid_table_root_page;
 
 pub(super) use level::{
-    compile_join_level, compile_join_level_traverse, emit_join_final_row, resolve_join_constraint,
-    LevelCheck, LevelPlan,
+    add_where_terms, compile_join_level, compile_join_level_traverse, emit_join_final_row,
+    resolve_join_constraint, LevelCheck, LevelPlan,
 };
 /// Compiles a joined `select` (#237: `INNER`/plain `JOIN`, `LEFT
 /// [OUTER] JOIN`, `CROSS JOIN`) against `schemas` — one schema per
@@ -451,6 +451,8 @@ where
             plan.null_span = Some((owner_pos, check_pos));
         }
     }
+
+    add_where_terms(&mut levels, select.where_clause.as_ref());
 
     let full_scope = Scope {
         tables: bindings.clone(),

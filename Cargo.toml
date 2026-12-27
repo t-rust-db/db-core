@@ -3,7 +3,7 @@ members = [".", "fuzz/gen", "fuzz/run"]
 
 [package]
 name = "db-core"
-version = "0.246.1"
+version = "0.246.2"
 # The [[bench]] targets below are declared explicitly; `benches/common.rs`
 # is their shared harness module, not a bench of its own.
 autobenches = false
@@ -165,6 +165,11 @@ required-features = ["engine-row"]
 [[test]]
 name = "unit_autoindex"
 path = "tests/unit/autoindex_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_join_seek"
+path = "tests/unit/join_seek_test.rs"
 required-features = ["engine-row"]
 
 [[test]]

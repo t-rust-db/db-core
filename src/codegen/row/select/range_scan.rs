@@ -1740,7 +1740,7 @@ struct ConjunctSeek {
 }
 
 /// The operands of a top-level `AND` chain, left to right.
-fn conjuncts(expr: &Expr) -> Vec<&Expr> {
+pub(in crate::codegen::row) fn conjuncts(expr: &Expr) -> Vec<&Expr> {
     match &expr.kind {
         ExprKind::Binary {
             op: BinaryOp::And,
@@ -2184,7 +2184,7 @@ where
 /// advances and re-enters the loop. A single `SeekIndexEq` is *not* a
 /// substitute: it lands on one entry, and a non-unique index may hold many
 /// equal to `lo`.
-fn emit_bounded_index_walk<B>(
+pub(super) fn emit_bounded_index_walk<B>(
     em: &mut Emitter,
     index_cursor: i32,
     lo_reg: i32,

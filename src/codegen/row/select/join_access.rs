@@ -7,9 +7,14 @@ use super::limit_scan::{
 };
 use super::order_by::strip_collate;
 use super::projection::{emit_dedup_check, joined_result_collations, pack_contiguous};
+pub(in crate::codegen::row) use super::range_scan::conjuncts;
+use super::range_scan::{emit_bounded_index_walk, operand_matches_column_affinity};
 use super::*;
+use crate::codegen::row::index_maintenance::valid_index_root_page;
 use crate::codegen::row::planner::{estimate_index_cost, estimate_scan_cost};
 use crate::codegen::row::{key_index, record_width};
+use crate::parser::ast::UnaryOp;
+use crate::vm::row::affinity_of;
 /// The access strategy #243's join-level planner picked for a table
 /// binding, in place of an unconditional `Rewind`/`Next` full scan --
 /// see [`choose_join_access`].
@@ -19,10 +24,11 @@ pub(in crate::codegen::row) enum JoinAccess {
     /// KEY` alias column): a `SeekRowid` point lookup, generalizing
     /// [`try_compile_rowid_seek`] to a join's inner table.
     Rowid(Expr),
-    /// The `ON` equality's other side is a column with a single-column
-    /// `UNIQUE` index: a `SeekIndexEq` + `IdxRowid` + `SeekRowid` point
-    /// lookup (#243).
-    UniqueIndex { index: IndexSchema, operand: Expr },
+    /// The equality's other side is the leading column of an index
+    /// (unique or not, single-column or composite): a `SeekIndexGE` walk
+    /// over every entry with that key, each followed by a `SeekRowid`
+    /// (#243, db-core#1088).
+    IndexPrefix { index: IndexSchema, operand: Expr },
 }
 
 /// Whether `table`/`name` (a `Column` expression's qualifier and column
@@ -47,8 +53,8 @@ pub(super) fn column_belongs_to_binding(
 /// order) -- the safety condition for using `expr` as a join-level index
 /// seek's probe value, since it compiles against cursors that must
 /// already hold a row. Deliberately narrow: only a bare/qualified
-/// column reference or a literal/parameter are recognized; anything
-/// else (a sub-expression, a function call) is rejected rather than
+/// column reference, a literal/parameter and arithmetic over them are
+/// recognized; anything else (a subquery, a function call) is rejected rather than
 /// risk treating a reference to the *current* or a *not-yet-bound*
 /// table as safe.
 pub(super) fn expr_is_safe_join_probe(expr: &Expr, prior_bindings: &[TableBinding]) -> bool {
@@ -57,76 +63,237 @@ pub(super) fn expr_is_safe_join_probe(expr: &Expr, prior_bindings: &[TableBindin
         ExprKind::Column { table, name, .. } => prior_bindings
             .iter()
             .any(|b| column_belongs_to_binding(b, table.as_deref(), name)),
+        ExprKind::Paren(inner) => expr_is_safe_join_probe(inner, prior_bindings),
+        // Arithmetic over safe probes (`a.id + 1`).
+        ExprKind::Unary {
+            op: UnaryOp::Minus,
+            expr,
+        } => expr_is_safe_join_probe(expr, prior_bindings),
+        ExprKind::Binary {
+            op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod,
+            lhs,
+            rhs,
+        } => {
+            expr_is_safe_join_probe(lhs, prior_bindings)
+                && expr_is_safe_join_probe(rhs, prior_bindings)
+        }
         _ => false,
     }
 }
 
-/// Picks an index/rowid seek for join level `level` out of `on_expr` (a
-/// single top-level `binding.column = <safe probe>` equality -- anything
-/// else, including `AND`-compound `ON` clauses, falls back to the
-/// ordinary `Rewind`/`Next` scan per #243's bounded scope, matching
-/// [`try_compile_rowid_seek`]'s own narrowness), or `None` to keep the
-/// full scan. Only a `UNIQUE` single-column index (or the rowid) is
-/// considered -- a non-unique index could match more than one row, which
-/// this seek-once codegen shape can't express (see the module doc's
-/// LEFT JOIN "matched" flag: it assumes at most one inner-side match).
-///
-/// #461/spec 011/Req 4: a structurally-available `UniqueIndex` pick is
-/// additionally vetoed back to `None` (full scan) when `binding.stats`
-/// (`ANALYZE` data, #461) says that index's `avg_eq` is no cheaper than
-/// a full scan -- e.g. a `UNIQUE` index over mostly-NULL/skewed data.
-/// `binding.stats` is empty whenever no caller has threaded real
-/// `planner::load_stats` output through this codegen path (including
-/// every call before #461), and an empty `Stats`' cost estimates are
-/// both `u64::MAX` for scan and index alike, so the veto condition
-/// (`index cost > scan cost`) is never true and the structural pick
-/// survives unchanged -- this is what keeps every pre-#461 caller (and
-/// any caller that hasn't wired live stats through yet) byte-for-byte
-/// unaffected. A `Rowid` pick is never vetoed: a rowid seek is O(1)
-/// regardless of statistics, matching real SQLite's own unconditional
-/// preference for it.
-pub(in crate::codegen::row) fn choose_join_access(
+/// The declared affinity and collation of a column of one of `bindings`
+/// (the rowid and its aliases are integers), or `None` if `expr` is not
+/// such a column.
+fn binding_column(expr: &Expr, bindings: &[TableBinding]) -> Option<(Affinity, Collation)> {
+    let ExprKind::Column { table, name, .. } = &expr.kind else {
+        return None;
+    };
+    bindings.iter().find_map(|b| {
+        if table.as_deref().is_some_and(|t| !b.matches_qualifier(t)) {
+            return None;
+        }
+        match column_index(&b.schema, name) {
+            Some(i) => Some((
+                b.schema
+                    .column_types
+                    .get(i)
+                    .map_or(Affinity::Blob, |ty| affinity_of(ty)),
+                b.schema
+                    .column_collations
+                    .get(i)
+                    .copied()
+                    .unwrap_or(Collation::Binary),
+            )),
+            None => is_rowid_reference(&b.schema, expr)
+                .then_some((Affinity::Integer, Collation::Binary)),
+        }
+    })
+}
+
+/// Whether an index keyed on a column of affinity `key` can be searched
+/// with `probe`'s raw value: false when the comparison would convert
+/// the *stored* values (a number compared with a TEXT column) or would
+/// need the probe converted first (db-core#1088).
+fn probe_matches_key(probe: &Expr, key: Affinity, prior_bindings: &[TableBinding]) -> bool {
+    let numeric = matches!(key, Affinity::Integer | Affinity::Real | Affinity::Numeric);
+    match &probe.kind {
+        ExprKind::Column { .. } => binding_column(probe, prior_bindings).is_some_and(|(p, _)| {
+            if numeric {
+                matches!(p, Affinity::Integer | Affinity::Real | Affinity::Numeric)
+            } else {
+                matches!(p, Affinity::Text | Affinity::Blob)
+            }
+        }),
+        ExprKind::Literal(_) | ExprKind::Param(_) => operand_matches_column_affinity(probe, key),
+        ExprKind::Paren(inner) => probe_matches_key(inner, key, prior_bindings),
+        // Arithmetic yields a number or NULL.
+        _ => numeric,
+    }
+}
+
+/// The equality `term`, split into `binding`'s own column and the other
+/// side, when the other side can be evaluated from `prior_bindings`
+/// alone. Also returns the collation the comparison uses: the left
+/// column's, else the right's.
+fn seek_sides(
     binding: &TableBinding,
-    on_expr: &Expr,
+    term: &Expr,
     prior_bindings: &[TableBinding],
-) -> Option<JoinAccess> {
-    let (lhs, rhs) = top_level_equality_operands(on_expr)?;
-    let (this_side, other_side) = if matches!(&lhs.kind, ExprKind::Column { table, name, .. } if column_belongs_to_binding(binding, table.as_deref(), name))
-    {
+) -> Option<(Expr, Expr, Collation)> {
+    let (lhs, rhs) = top_level_equality_operands(term)?;
+    let own = |e: &Expr| {
+        matches!(&e.kind, ExprKind::Column { table, name, .. }
+            if column_belongs_to_binding(binding, table.as_deref(), name)
+                || table.as_deref().is_none_or(|t| binding.matches_qualifier(t))
+                    && is_rowid_reference(&binding.schema, e))
+    };
+    // An unqualified name the binding has resolves to the binding, even
+    // if an earlier (or outer) table has a column of that name too.
+    let probe = |e: &Expr| !own(e) && expr_is_safe_join_probe(e, prior_bindings);
+    let (this_side, other_side) = if own(lhs) && probe(rhs) {
         (lhs, rhs)
-    } else if matches!(&rhs.kind, ExprKind::Column { table, name, .. } if column_belongs_to_binding(binding, table.as_deref(), name))
-    {
+    } else if own(rhs) && probe(lhs) {
         (rhs, lhs)
     } else {
         return None;
     };
-    if !expr_is_safe_join_probe(other_side, prior_bindings) {
-        return None;
-    }
-    if is_rowid_reference(&binding.schema, this_side) {
-        return Some(JoinAccess::Rowid(other_side.clone()));
-    }
-    let ExprKind::Column { name, .. } = &this_side.kind else {
-        return None;
+    let collation_on = |e: &Expr| {
+        binding_column(e, std::slice::from_ref(binding))
+            .filter(|_| std::ptr::eq(e, this_side))
+            .or_else(|| binding_column(e, prior_bindings))
+            .map(|(_, c)| c)
     };
-    let index = binding.schema.indexes.iter().find(|idx| {
-        !idx.has_desc()
-            && idx.unique
-            && idx.columns.len() == 1
-            && idx
-                .columns
-                .first()
-                .is_some_and(|c| c.name.eq_ignore_ascii_case(name))
-    })?;
-    let index_cost = estimate_index_cost(&index.name, &binding.stats);
-    let scan_cost = estimate_scan_cost(&binding.stats);
-    if index_cost.estimated_rows > scan_cost.estimated_rows {
-        return None;
+    let collation = collation_on(lhs)
+        .or_else(|| collation_on(rhs))
+        .unwrap_or(Collation::Binary);
+    Some((this_side.clone(), other_side.clone(), collation))
+}
+
+/// Picks a rowid or index seek for a join level out of `terms`, the
+/// equalities every row of the level must satisfy, or `None` to keep the
+/// full scan. A rowid seek wins, then a single-column `UNIQUE` index,
+/// then any index whose leading column a term names. The seek only has
+/// to yield a superset of the matching rows: the caller re-checks the
+/// level's constraints on each.
+///
+/// #461/spec 011/Req 4: an index pick is vetoed back to a full scan when
+/// `binding.stats` (`ANALYZE` data) says its `avg_eq` is no cheaper than
+/// the scan. Without stats both estimates are `u64::MAX`, so the veto
+/// never fires. A rowid seek is never vetoed.
+pub(in crate::codegen::row) fn choose_join_access(
+    binding: &TableBinding,
+    terms: &[&Expr],
+    prior_bindings: &[TableBinding],
+) -> Option<JoinAccess> {
+    let mut best: Option<(bool, IndexSchema, Expr)> = None;
+    for term in terms {
+        let Some((this_side, other_side, collation)) = seek_sides(binding, term, prior_bindings)
+        else {
+            continue;
+        };
+        if is_rowid_reference(&binding.schema, &this_side) {
+            return Some(JoinAccess::Rowid(other_side));
+        }
+        let ExprKind::Column { name, .. } = &this_side.kind else {
+            continue;
+        };
+        let Some((key, _)) = binding_column(&this_side, std::slice::from_ref(binding)) else {
+            continue;
+        };
+        // The index b-trees are ordered BINARY (#298).
+        if collation != Collation::Binary || !probe_matches_key(&other_side, key, prior_bindings) {
+            continue;
+        }
+        for index in &binding.schema.indexes {
+            let leads = index.columns.first().is_some_and(|c| {
+                c.name.eq_ignore_ascii_case(name) && c.collation == Collation::Binary
+            });
+            if index.has_desc() || !leads {
+                continue;
+            }
+            let index_cost = estimate_index_cost(&index.name, &binding.stats);
+            if index_cost.estimated_rows > estimate_scan_cost(&binding.stats).estimated_rows {
+                continue;
+            }
+            let single_unique = index.unique && index.columns.len() == 1;
+            if best.as_ref().is_none_or(|(u, ..)| single_unique && !u) {
+                best = Some((single_unique, index.clone(), other_side.clone()));
+            }
+        }
     }
-    Some(JoinAccess::UniqueIndex {
-        index: index.clone(),
-        operand: other_side.clone(),
-    })
+    best.map(|(_, index, operand)| JoinAccess::IndexPrefix { index, operand })
+}
+
+/// Emits `access`'s seek on `cursor` with the probe in `value_reg`, and
+/// `body` for each row it positions: at most one for a rowid, one per
+/// index entry otherwise. `body` receives the label to jump to for the
+/// next candidate. No (further) candidate jumps to `miss` or falls
+/// through, so the caller places `miss` right after.
+#[allow(clippy::too_many_arguments)]
+pub(in crate::codegen::row) fn emit_seek<B>(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    access: &JoinAccess,
+    database: i32,
+    cursor: i32,
+    value_reg: i32,
+    miss: Label,
+    body: B,
+) -> Result<(), CodegenError>
+where
+    B: FnOnce(&mut Emitter, &mut RegAlloc, Label) -> Result<(), CodegenError>,
+{
+    match access {
+        JoinAccess::Rowid(_) => {
+            // `MustBeInt` rewrites its register, so work on a copy; a
+            // NULL, fraction or non-numeric probe matches no rowid.
+            let rowid_reg = reg.alloc();
+            em.emit(Instruction::new(Opcode::Copy, value_reg, rowid_reg, 0));
+            let int_addr = em.emit(Instruction::new(Opcode::MustBeInt, rowid_reg, 0, 0));
+            em.patch_p2(int_addr, miss);
+            let seek_addr = em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, rowid_reg));
+            em.patch_p2(seek_addr, miss);
+            body(em, reg, miss)
+        }
+        JoinAccess::IndexPrefix { index, .. } => {
+            let index_cursor = reg.alloc_cursor();
+            let root_page = valid_index_root_page(index)?;
+            let mut open_instr =
+                Instruction::new(Opcode::OpenRead, index_cursor, root_page, database);
+            open_instr.p5 = 1;
+            em.emit(open_instr);
+            emit_bounded_index_walk(
+                em,
+                index_cursor,
+                value_reg,
+                value_reg,
+                Collation::Binary,
+                miss,
+                |em, row_skip| {
+                    let rowid_reg = reg.alloc();
+                    em.emit(Instruction::new(
+                        Opcode::IdxRowid,
+                        index_cursor,
+                        rowid_reg,
+                        0,
+                    ));
+                    let seek_addr =
+                        em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, rowid_reg));
+                    em.patch_p2(seek_addr, row_skip);
+                    body(em, reg, row_skip)
+                },
+            )
+        }
+    }
+}
+
+impl JoinAccess {
+    /// The expression whose value is sought.
+    pub(in crate::codegen::row) fn operand(&self) -> &Expr {
+        match self {
+            JoinAccess::Rowid(operand) | JoinAccess::IndexPrefix { operand, .. } => operand,
+        }
+    }
 }
 
 /// #545: a transient automatic index for a join level whose nested-loop
@@ -156,32 +323,26 @@ pub(in crate::codegen::row) struct AutoIndexProbe {
 /// is byte-for-byte unaffected" guarantee [`choose_join_access`] makes).
 pub(in crate::codegen::row) fn choose_auto_index_probe(
     binding: &TableBinding,
-    on_expr: &Expr,
+    terms: &[&Expr],
     prior_bindings: &[TableBinding],
 ) -> Option<AutoIndexProbe> {
     if !crate::codegen::row::planner::is_automatic_index_worthwhile(&binding.stats) {
         return None;
     }
-    let (lhs, rhs) = top_level_equality_operands(on_expr)?;
-    let (this_side, other_side) = if matches!(&lhs.kind, ExprKind::Column { table, name, .. } if column_belongs_to_binding(binding, table.as_deref(), name))
-    {
-        (lhs, rhs)
-    } else if matches!(&rhs.kind, ExprKind::Column { table, name, .. } if column_belongs_to_binding(binding, table.as_deref(), name))
-    {
-        (rhs, lhs)
-    } else {
-        return None;
-    };
-    if !expr_is_safe_join_probe(other_side, prior_bindings) {
-        return None;
-    }
-    let ExprKind::Column { name, .. } = &this_side.kind else {
-        return None;
-    };
-    let key_column = column_index(&binding.schema, name)?;
-    Some(AutoIndexProbe {
-        probe: other_side.clone(),
-        key_column,
+    terms.iter().find_map(|term| {
+        let (this_side, other_side, collation) = seek_sides(binding, term, prior_bindings)?;
+        let ExprKind::Column { name, .. } = &this_side.kind else {
+            return None;
+        };
+        let key_column = column_index(&binding.schema, name)?;
+        let (key, key_collation) = binding_column(&this_side, std::slice::from_ref(binding))?;
+        // The ephemeral index is keyed under the column's own collation.
+        let usable =
+            collation == key_collation && probe_matches_key(&other_side, key, prior_bindings);
+        usable.then_some(AutoIndexProbe {
+            probe: other_side,
+            key_column,
+        })
     })
 }
 
@@ -1074,7 +1235,7 @@ mod tests {
         };
         let t1b = binding(t1, None);
         let on_expr = eq(col(Some("t1"), "rowid"), col(Some("t0"), "id"));
-        let result = choose_join_access(&t1b, &on_expr, &[t0]);
+        let result = choose_join_access(&t1b, &[&on_expr], &[t0]);
         assert!(matches!(result, Some(JoinAccess::Rowid(_))));
     }
 
@@ -1083,7 +1244,7 @@ mod tests {
         let t0 = binding(schema("t0", &["id"], vec![]), None);
         let t1b = binding(schema("t1", &["id"], vec![]), None);
         let on_expr = col(Some("t1"), "id");
-        assert!(choose_join_access(&t1b, &on_expr, &[t0]).is_none());
+        assert!(choose_join_access(&t1b, &[&on_expr], &[t0]).is_none());
     }
 
     #[test]
@@ -1091,7 +1252,7 @@ mod tests {
         let t0 = binding(schema("t0", &["id"], vec![]), None);
         let t1b = binding(schema("t1", &["id"], vec![]), None);
         let on_expr = eq(col(Some("other"), "x"), col(Some("t0"), "id"));
-        assert!(choose_join_access(&t1b, &on_expr, &[t0]).is_none());
+        assert!(choose_join_access(&t1b, &[&on_expr], &[t0]).is_none());
     }
 
     #[test]
@@ -1100,7 +1261,7 @@ mod tests {
         let t1b = binding(schema("t1", &["id"], vec![]), None);
         // Other side references t1 itself (not-yet-bound), unsafe.
         let on_expr = eq(col(Some("t1"), "id"), col(Some("t1"), "id"));
-        assert!(choose_join_access(&t1b, &on_expr, &[t0]).is_none());
+        assert!(choose_join_access(&t1b, &[&on_expr], &[t0]).is_none());
     }
 
     #[test]
@@ -1108,7 +1269,7 @@ mod tests {
         let t0 = binding(schema("t0", &["id"], vec![]), None);
         let t1b = binding(schema("t1", &["other"], vec![]), None);
         let on_expr = eq(col(Some("t1"), "other"), col(Some("t0"), "id"));
-        assert!(choose_join_access(&t1b, &on_expr, &[t0]).is_none());
+        assert!(choose_join_access(&t1b, &[&on_expr], &[t0]).is_none());
     }
 
     #[test]
@@ -1117,8 +1278,8 @@ mod tests {
         let idx = unique_index("idx_key", "key");
         let t1b = binding(schema("t1", &["id", "key"], vec![idx]), None);
         let on_expr = eq(col(Some("t1"), "key"), col(Some("t0"), "id"));
-        let result = choose_join_access(&t1b, &on_expr, &[t0]);
-        assert!(matches!(result, Some(JoinAccess::UniqueIndex { .. })));
+        let result = choose_join_access(&t1b, &[&on_expr], &[t0]);
+        assert!(matches!(result, Some(JoinAccess::IndexPrefix { .. })));
     }
 
     #[test]
@@ -1134,7 +1295,7 @@ mod tests {
         let mut t1b = binding(t1_schema, None);
         t1b.stats = stats;
         let on_expr = eq(col(Some("t1"), "key"), col(Some("t0"), "id"));
-        assert!(choose_join_access(&t1b, &on_expr, &[t0]).is_none());
+        assert!(choose_join_access(&t1b, &[&on_expr], &[t0]).is_none());
     }
 
     #[test]
@@ -1149,7 +1310,7 @@ mod tests {
         );
         // lhs belongs to prior t0, rhs belongs to t1 -> swapped branch.
         let on_expr = eq(col(Some("t0"), "id"), col(Some("t1"), "rowid"));
-        let result = choose_join_access(&t1b, &on_expr, &[t0]);
+        let result = choose_join_access(&t1b, &[&on_expr], &[t0]);
         assert!(matches!(result, Some(JoinAccess::Rowid(_))));
     }
 
@@ -1159,7 +1320,7 @@ mod tests {
         let t1b = binding(schema("t1", &["key"], vec![]), None);
         let on_expr = eq(col(Some("t1"), "key"), col(Some("t0"), "id"));
         // No stats at all -> not worthwhile.
-        assert!(choose_auto_index_probe(&t1b, &on_expr, &[t0]).is_none());
+        assert!(choose_auto_index_probe(&t1b, &[&on_expr], &[t0]).is_none());
     }
 
     #[test]
@@ -1169,7 +1330,7 @@ mod tests {
         let mut t1b = binding(schema("t1", &["id", "key"], vec![]), None);
         t1b.stats = stats;
         let on_expr = eq(col(Some("t1"), "key"), col(Some("t0"), "id"));
-        let probe = choose_auto_index_probe(&t1b, &on_expr, &[t0]);
+        let probe = choose_auto_index_probe(&t1b, &[&on_expr], &[t0]);
         assert!(probe.is_some());
         assert_eq!(probe.unwrap().key_column, 1);
     }
@@ -1180,7 +1341,7 @@ mod tests {
         let mut t1b = binding(schema("t1", &["id"], vec![]), None);
         t1b.stats = stats;
         let on_expr = col(Some("t1"), "id");
-        assert!(choose_auto_index_probe(&t1b, &on_expr, &[]).is_none());
+        assert!(choose_auto_index_probe(&t1b, &[&on_expr], &[]).is_none());
     }
 
     #[test]
@@ -1189,7 +1350,7 @@ mod tests {
         let mut t1b = binding(schema("t1", &["id"], vec![]), None);
         t1b.stats = stats;
         let on_expr = eq(col(Some("other"), "x"), col(Some("other2"), "y"));
-        assert!(choose_auto_index_probe(&t1b, &on_expr, &[]).is_none());
+        assert!(choose_auto_index_probe(&t1b, &[&on_expr], &[]).is_none());
     }
 
     #[test]
@@ -1198,7 +1359,7 @@ mod tests {
         let mut t1b = binding(schema("t1", &["id"], vec![]), None);
         t1b.stats = stats;
         let on_expr = eq(col(Some("t1"), "id"), col(Some("t1"), "id"));
-        assert!(choose_auto_index_probe(&t1b, &on_expr, &[]).is_none());
+        assert!(choose_auto_index_probe(&t1b, &[&on_expr], &[]).is_none());
     }
 
     #[test]

@@ -6,15 +6,13 @@
 use super::from_clause::resolve_subquery_schema;
 use super::{select_id, HoistedSubquery};
 use crate::codegen::row::expr::{compile_cond, compile_value};
-use crate::codegen::row::index_maintenance::valid_index_root_page;
-use crate::codegen::row::select::join_access::{choose_join_access, JoinAccess};
+use crate::codegen::row::select::join_access::{choose_join_access, conjuncts, emit_seek};
 use crate::codegen::row::select::{
     compile_grouped_scan, select_has_aggregate, try_compile_index_only_count,
     try_compile_index_only_sum, CodegenError, ScanCursors,
 };
 use crate::codegen::row::{CondTargets, Emitter, NullTarget, RegAlloc, Scope, Target};
 use crate::parser::ast::{Expr, ResultColumn, Select};
-use crate::value::Collation;
 use crate::vm::row::{Instruction, Opcode, P4};
 
 /// A subquery's single projected result-column expression — scalar
@@ -204,74 +202,36 @@ pub(crate) fn compile_scalar_subquery(
     // equality).
     let seek_access = subselect.where_clause.as_ref().and_then(|where_expr| {
         let sub_binding = sub_scope.tables.first()?;
-        choose_join_access(sub_binding, where_expr, &outer_scope.tables)
+        choose_join_access(sub_binding, &conjuncts(where_expr), &outer_scope.tables)
     });
 
     if let Some(access) = seek_access {
-        let value_reg = match &access {
-            JoinAccess::Rowid(operand) | JoinAccess::UniqueIndex { operand, .. } => {
-                compile_value(em, reg, outer_scope, operand)?
-            }
-        };
-        // A NULL probe value can never equal anything (SQL's `NULL =
-        // x` is unknown, not true) — `SeekRowid`/`SeekIndexEq` require
-        // an actual key, so this must be checked explicitly rather
-        // than let it reach either opcode as a malformed target.
-        let null_addr = em.emit(Instruction::new(Opcode::IsNull, value_reg, 0, 0));
-        em.patch_p2(null_addr, end_label);
-        match access {
-            JoinAccess::Rowid(_) => {
-                let seek_addr = em.emit(Instruction::new(
-                    Opcode::SeekRowid,
-                    sub_cursor,
-                    0,
-                    value_reg,
-                ));
-                em.patch_p2(seek_addr, end_label);
-            }
-            JoinAccess::UniqueIndex { index, .. } => {
-                let index_cursor = reg.alloc_cursor();
-                let root_page = valid_index_root_page(&index)?;
-                let mut open_instr = Instruction::new(
-                    Opcode::OpenRead,
-                    index_cursor,
-                    root_page,
-                    schema.database_p3(),
-                );
-                open_instr.p5 = 1;
-                em.emit(open_instr);
-                let leading_collation = index
-                    .columns
-                    .first()
-                    .map_or(Collation::Binary, |c| c.collation);
-                let seek_instr = Instruction::with_p4(
-                    Opcode::SeekIndexEq,
-                    index_cursor,
-                    0,
-                    value_reg,
-                    P4::SeekKey(vec![leading_collation]),
-                );
-                let seek_addr = em.emit(seek_instr);
-                em.patch_p2(seek_addr, end_label);
-                let rowid_reg = reg.alloc();
-                em.emit(Instruction::new(
-                    Opcode::IdxRowid,
-                    index_cursor,
-                    rowid_reg,
-                    0,
-                ));
-                let table_seek_addr = em.emit(Instruction::new(
-                    Opcode::SeekRowid,
-                    sub_cursor,
-                    0,
-                    rowid_reg,
-                ));
-                em.patch_p2(table_seek_addr, end_label);
-            }
-        }
-        let v = compile_value(em, reg, &sub_scope, col_expr)?;
-        em.emit(Instruction::new(Opcode::Copy, v, dest, 0));
-        em.goto(end_label);
+        let value_reg = compile_value(em, reg, outer_scope, access.operand())?;
+        emit_seek(
+            em,
+            reg,
+            &access,
+            schema.database_p3(),
+            sub_cursor,
+            value_reg,
+            end_label,
+            |em, reg, skip| {
+                // The seek only narrows the search: `WHERE` decides.
+                if let Some(where_expr) = &subselect.where_clause {
+                    compile_cond(
+                        em,
+                        reg,
+                        &sub_scope,
+                        where_expr,
+                        CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                    )?;
+                }
+                let v = compile_value(em, reg, &sub_scope, col_expr)?;
+                em.emit(Instruction::new(Opcode::Copy, v, dest, 0));
+                em.goto(end_label);
+                Ok(())
+            },
+        )?;
         em.place(end_label);
         return Ok(dest);
     }
@@ -345,22 +305,12 @@ pub(crate) fn compile_exists(
 
     let seek_access = subselect.where_clause.as_ref().and_then(|where_expr| {
         let sub_binding = sub_scope.tables.first()?;
-        choose_join_access(sub_binding, where_expr, &outer_scope.tables)
+        choose_join_access(sub_binding, &conjuncts(where_expr), &outer_scope.tables)
     });
 
     if let Some(access) = seek_access {
         let not_found = em.new_label();
-        let value_reg = match &access {
-            JoinAccess::Rowid(operand) | JoinAccess::UniqueIndex { operand, .. } => {
-                compile_value(em, reg, outer_scope, operand)?
-            }
-        };
-        // A NULL probe value can never equal anything (SQL's `NULL =
-        // x` is unknown, not true) — `SeekRowid`/`SeekIndexEq` require
-        // an actual key, so this must be checked explicitly rather
-        // than let it reach either opcode as a malformed target.
-        let null_addr = em.emit(Instruction::new(Opcode::IsNull, value_reg, 0, 0));
-        em.patch_p2(null_addr, not_found);
+        let value_reg = compile_value(em, reg, outer_scope, access.operand())?;
         // #940: a table, or a FROM-subquery materialized.
         super::open_subquery_source(
             em,
@@ -370,43 +320,28 @@ pub(crate) fn compile_exists(
             &outer_scope.catalog,
             sub_cursor,
         )?;
-        match access {
-            JoinAccess::Rowid(_) => {
-                let seek_addr = em.emit(Instruction::new(
-                    Opcode::SeekRowid,
-                    sub_cursor,
-                    0,
-                    value_reg,
-                ));
-                em.patch_p2(seek_addr, not_found);
-            }
-            JoinAccess::UniqueIndex { index, .. } => {
-                let index_cursor = reg.alloc_cursor();
-                let root_page = valid_index_root_page(&index)?;
-                let mut open_instr = Instruction::new(
-                    Opcode::OpenRead,
-                    index_cursor,
-                    root_page,
-                    schema.database_p3(),
-                );
-                open_instr.p5 = 1;
-                em.emit(open_instr);
-                let leading_collation = index
-                    .columns
-                    .first()
-                    .map_or(Collation::Binary, |c| c.collation);
-                let seek_instr = Instruction::with_p4(
-                    Opcode::SeekIndexEq,
-                    index_cursor,
-                    0,
-                    value_reg,
-                    P4::SeekKey(vec![leading_collation]),
-                );
-                let seek_addr = em.emit(seek_instr);
-                em.patch_p2(seek_addr, not_found);
-            }
-        }
-        em.goto(t_label);
+        emit_seek(
+            em,
+            reg,
+            &access,
+            schema.database_p3(),
+            sub_cursor,
+            value_reg,
+            not_found,
+            |em, reg, skip| {
+                if let Some(where_expr) = &subselect.where_clause {
+                    compile_cond(
+                        em,
+                        reg,
+                        &sub_scope,
+                        where_expr,
+                        CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                    )?;
+                }
+                em.goto(t_label);
+                Ok(())
+            },
+        )?;
         em.place(not_found);
         if let Target::Jump(fl) = exists_false {
             em.goto(fl);
@@ -825,6 +760,7 @@ mod tests {
     use crate::codegen::row::select::compile_select_with_catalog;
     use crate::codegen::row::{IndexSchema, IndexedColumn, TableSchema};
     use crate::parser::row::{parse_select, ParseOutcome};
+    use crate::value::Collation;
 
     fn table(name: &str, root_page: u32, columns: &[&str], sql: &str) -> TableSchema {
         TableSchema {
@@ -919,7 +855,7 @@ mod tests {
         )
         .unwrap();
         let ops = opcodes(&program);
-        assert!(ops.contains(&Opcode::SeekIndexEq));
+        assert!(ops.contains(&Opcode::SeekIndexGE));
         assert!(ops.contains(&Opcode::IdxRowid));
         assert!(ops.contains(&Opcode::SeekRowid));
     }
@@ -1035,7 +971,7 @@ mod tests {
         )
         .unwrap();
         let ops = opcodes(&program);
-        assert!(ops.contains(&Opcode::SeekIndexEq));
+        assert!(ops.contains(&Opcode::SeekIndexGE));
     }
 
     #[test]
