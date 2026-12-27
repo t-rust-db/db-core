@@ -40300,19 +40300,29 @@
     "wildcard_risk": false
   },
   {
-    "id": "parser_row_tokenizer_split_statements_2bd6b76b",
+    "id": "parser_row_tokenizer_split_statements_9842d175",
     "file": "src/parser/row/tokenizer.rs",
-    "line": 1372,
-    "decision": "match tok.kind {\n            TokenKind::Semicolon => {\n                // Offsets come from this same `sql` (and `tokenize` refused\n                // anything the `u32` cannot address), so the slices below\n                // always hit; `\"\"` is the total-slicing fallback only.\n                let end = tok.span.offset as usize;\n                push_trimmed(&mut statements, sql.get(start..end).unwrap_or(\"\"));\n                start = (tok.span.offset as usize).saturating_add(tok.span.len as usize);\n            }\n            TokenKind::Eof => {\n                push_trimmed(&mut statements, sql.get(start..).unwrap_or(\"\"));\n            }\n            _ => {}\n        }",
+    "line": 1374,
+    "decision": "match tok.kind {\n            TokenKind::Semicolon | TokenKind::Eof => {\n                // Offsets come from this same `sql` (and `tokenize` refused\n                // anything the `u32` cannot address), so the slice below\n                // always hits; `\"\"` is the total-slicing fallback only.\n                if let Some(start) = start.take() {\n                    let end = tok.span.offset as usize;\n                    push_trimmed(&mut statements, sql.get(start..end).unwrap_or(\"\"));\n                }\n            }\n            _ => {\n                start.get_or_insert(tok.span.offset as usize);\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": true
   },
   {
+    "id": "parser_row_tokenizer_split_statements_a209755d",
+    "file": "src/parser/row/tokenizer.rs",
+    "line": 1379,
+    "decision": "let Some(start) = start.take()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "parser_row_tokenizer_push_trimmed_8dd1a885",
     "file": "src/parser/row/tokenizer.rs",
-    "line": 1392,
+    "line": 1394,
     "decision": "!trimmed.is_empty()",
     "conditions": 1,
     "vectors_required": 2,

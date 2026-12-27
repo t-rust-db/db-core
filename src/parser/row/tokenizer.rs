@@ -1362,26 +1362,28 @@ pub fn ends_with_semicolon(sql: &str) -> bool {
     matches!(last_real, Some(tok) if tok.kind == TokenKind::Semicolon)
 }
 
-/// Empty statements (a bare `;`, leading/trailing whitespace-only) are
-/// dropped, matching `sqlite3`'s own script handling.
+/// Empty statements (a bare `;`, whitespace or comments only) are
+/// dropped, matching `sqlite3`'s own script handling. Each statement
+/// starts at its first token, so a comment before it is not part of it.
 pub fn split_statements(sql: &str) -> Vec<String> {
     let tokens = Tokenizer::tokenize(sql);
     let mut statements = Vec::new();
-    let mut start = 0usize;
+    // Where the current statement's first token begins, if it has one.
+    let mut start = None;
     for tok in &tokens {
         match tok.kind {
-            TokenKind::Semicolon => {
+            TokenKind::Semicolon | TokenKind::Eof => {
                 // Offsets come from this same `sql` (and `tokenize` refused
-                // anything the `u32` cannot address), so the slices below
-                // always hit; `""` is the total-slicing fallback only.
-                let end = tok.span.offset as usize;
-                push_trimmed(&mut statements, sql.get(start..end).unwrap_or(""));
-                start = (tok.span.offset as usize).saturating_add(tok.span.len as usize);
+                // anything the `u32` cannot address), so the slice below
+                // always hits; `""` is the total-slicing fallback only.
+                if let Some(start) = start.take() {
+                    let end = tok.span.offset as usize;
+                    push_trimmed(&mut statements, sql.get(start..end).unwrap_or(""));
+                }
             }
-            TokenKind::Eof => {
-                push_trimmed(&mut statements, sql.get(start..).unwrap_or(""));
+            _ => {
+                start.get_or_insert(tok.span.offset as usize);
             }
-            _ => {}
         }
     }
     statements
@@ -1491,6 +1493,13 @@ mod tests {
                 "SELECT 1".to_string()
             ]
         );
+    }
+
+    #[test]
+    fn split_statements_drops_comments_around_statements() {
+        let stmts = split_statements("SELECT 1; -- a\n/* b */ SELECT 2; /* c */");
+        assert_eq!(stmts, vec!["SELECT 1", "SELECT 2"]);
+        assert!(split_statements("-- only a comment").is_empty());
     }
 
     #[test]
