@@ -367,6 +367,7 @@ where
                 cursor,
                 value_reg,
                 miss,
+                &binding.schema,
                 true,
                 |em, reg, row_skip| {
                     emit_level_row(

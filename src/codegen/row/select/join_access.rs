@@ -230,9 +230,12 @@ pub(in crate::codegen::row) fn choose_join_access(
 /// next candidate. No (further) candidate jumps to `miss` or falls
 /// through, so the caller places `miss` right after.
 ///
-/// `open_once` keeps an index cursor open across the passes of an
-/// enclosing loop. Only a join may: a subquery of a `DML` statement runs
-/// between writes to the index it reads.
+/// `body` reads from the index instead of seeking the table when the entry
+/// holds every column of `schema` it reads ([`read_from_index`]).
+///
+/// `open_once` keeps the index cursor open across the passes of an enclosing
+/// loop. Only a join may: a subquery of a `DML` statement runs between
+/// writes to the index it reads.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::codegen::row) fn emit_seek<B>(
     em: &mut Emitter,
@@ -242,6 +245,7 @@ pub(in crate::codegen::row) fn emit_seek<B>(
     cursor: i32,
     value_reg: i32,
     miss: Label,
+    schema: &TableSchema,
     open_once: bool,
     body: B,
 ) -> Result<(), CodegenError>
@@ -284,7 +288,7 @@ where
                 miss,
                 |em, row_skip| {
                     let rowid_reg = reg.alloc();
-                    em.emit(Instruction::new(
+                    let rowid_addr = em.emit(Instruction::new(
                         Opcode::IdxRowid,
                         index_cursor,
                         rowid_reg,
@@ -293,11 +297,125 @@ where
                     let seek_addr =
                         em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, rowid_reg));
                     em.patch_p2(seek_addr, row_skip);
-                    body(em, reg, row_skip)
+                    body(em, reg, row_skip)?;
+                    let keys = key_positions(schema, index);
+                    if read_from_index(em, seek_addr, cursor, index_cursor, &keys) {
+                        em.erase(rowid_addr);
+                        em.erase(seek_addr);
+                    }
+                    Ok(())
                 },
             )
         }
     }
+}
+
+/// For each column of `schema`, where `index`'s entry holds it.
+fn key_positions(schema: &TableSchema, index: &IndexSchema) -> Vec<Option<i32>> {
+    let mut positions = vec![None; schema.columns.len()];
+    for (at, key) in (0..).zip(&index.columns) {
+        if let Some(slot) = column_index(schema, &key.name).and_then(|i| positions.get_mut(i)) {
+            *slot = Some(at);
+        }
+    }
+    positions
+}
+
+/// Redirects every read of `table_cursor` after `seek_addr` to
+/// `index_cursor`, as sqlite3's `sqlite3WhereEnd` does, and says whether
+/// it could: only when each use of the table cursor is a `Rowid`, or a
+/// `Column` that `keys` places in the index entry. Otherwise nothing is
+/// changed.
+///
+/// An opcode whose `P1` is a register that happens to equal the cursor
+/// number is not in the list of cursor opcodes, so it is left alone.
+fn read_from_index(
+    em: &mut Emitter,
+    seek_addr: usize,
+    table_cursor: i32,
+    index_cursor: i32,
+    keys: &[Option<i32>],
+) -> bool {
+    let body = seek_addr.saturating_add(1);
+    let position = |column: i32| {
+        usize::try_from(column)
+            .ok()
+            .and_then(|i| keys.get(i).copied().flatten())
+    };
+    let every_use_is_covered = em.emitted_from(body).all(|(_, instr)| {
+        if instr.opcode == Opcode::OpenDup && instr.p2 == table_cursor {
+            return false;
+        }
+        if instr.p1 != table_cursor || !takes_cursor(instr.opcode) {
+            return true;
+        }
+        match instr.opcode {
+            Opcode::Rowid => true,
+            Opcode::Column => position(instr.p2).is_some(),
+            _ => false,
+        }
+    });
+    if !every_use_is_covered {
+        return false;
+    }
+    for (_, instr) in em.emitted_from(body) {
+        if instr.p1 != table_cursor {
+            continue;
+        }
+        match instr.opcode {
+            Opcode::Rowid => {
+                instr.opcode = Opcode::IdxRowid;
+                instr.p1 = index_cursor;
+            }
+            Opcode::Column => {
+                if let Some(at) = position(instr.p2) {
+                    instr.p1 = index_cursor;
+                    instr.p2 = at;
+                }
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
+/// Whether `opcode`'s `P1` names a cursor.
+fn takes_cursor(opcode: Opcode) -> bool {
+    matches!(
+        opcode,
+        Opcode::OpenRead
+            | Opcode::OpenWrite
+            | Opcode::OpenEphemeral
+            | Opcode::OpenDup
+            | Opcode::OpenPseudo
+            | Opcode::Rewind
+            | Opcode::Last
+            | Opcode::Next
+            | Opcode::Column
+            | Opcode::Rowid
+            | Opcode::SeekRowid
+            | Opcode::NullRow
+            | Opcode::Sequence
+            | Opcode::Found
+            | Opcode::NoConflict
+            | Opcode::Delete
+            | Opcode::Insert
+            | Opcode::Update
+            | Opcode::NewRowid
+            | Opcode::Count
+            | Opcode::IdxInsert
+            | Opcode::IdxDelete
+            | Opcode::IdxLE
+            | Opcode::IdxRowid
+            | Opcode::IdxCompareGT
+            | Opcode::IdxCompareGE
+            | Opcode::IdxRewind
+            | Opcode::IdxLast
+            | Opcode::IdxNext
+            | Opcode::IdxPrev
+            | Opcode::SeekIndexEq
+            | Opcode::SeekIndexGE
+    )
 }
 
 impl JoinAccess {
@@ -697,21 +815,65 @@ fn column_or_expr_target(expr: &Expr, scope: &Scope) -> Result<JoinOrderTarget, 
     }
 }
 
+/// Which columns of the flat joined row the sorted pass 2 reads: the bare
+/// result columns and the `ORDER BY` offsets. `None` for `*`/`table.*`,
+/// which read whole tables. Computed values are not listed: pass 1
+/// evaluates them against the joined row itself.
+fn sorted_columns_read(
+    select: &Select,
+    scope: &Scope,
+    order_by_plans: &[JoinOrderPlan],
+) -> Result<Option<Vec<bool>>, CodegenError> {
+    let mut read = vec![false; joined_column_offset(scope, scope.tables.len())?];
+    let mut offsets = Vec::new();
+    for col in &select.columns {
+        let ResultColumn::Expr { expr, .. } = col else {
+            return Ok(None);
+        };
+        if let ExprKind::Column { table, name, .. } = &strip_collate(expr).kind {
+            let (binding_idx, local_idx) = resolve_scope_column(scope, table.as_deref(), name)?;
+            offsets.push(joined_column_offset(scope, binding_idx)?.saturating_add(local_idx));
+        }
+    }
+    offsets.extend(order_by_plans.iter().filter_map(|plan| match plan.target {
+        JoinOrderTarget::Offset(offset) => Some(offset),
+        JoinOrderTarget::Expr(_) => None,
+    }));
+    for offset in offsets {
+        if let Some(slot) = read.get_mut(offset) {
+            *slot = true;
+        }
+    }
+    Ok(Some(read))
+}
+
 /// Reads every column of every `scope.tables` binding (in order,
 /// `*`-dedup notwithstanding) into a contiguous register run — the flat
 /// row [`compile_joined_sorted_scan`]'s pass 1 buffers into the sorter.
 /// Returns `None` (no registers allocated) only when `scope` has no
 /// tables at all — not reachable from a real `FROM` clause, but kept
-/// total rather than panicking.
+/// total rather than panicking. A column `read` says nobody reads is a
+/// `NULL`, so the others keep their offsets and an index holding the
+/// columns read covers its table ([`read_from_index`]).
 pub(super) fn emit_full_joined_row(
     em: &mut Emitter,
     reg: &mut RegAlloc,
     scope: &Scope,
+    read: Option<&[bool]>,
 ) -> Result<Option<i32>, CodegenError> {
     let mut first: Option<i32> = None;
+    let mut offset = 0_usize;
     for binding in &scope.tables {
         for idx in 0..joined_width(&binding.schema) {
-            let r = emit_join_column(em, reg, binding, idx)?;
+            let wanted = read.is_none_or(|read| read.get(offset).copied().unwrap_or(true));
+            offset = offset.saturating_add(1);
+            let r = if wanted {
+                emit_join_column(em, reg, binding, idx)?
+            } else {
+                let r = reg.alloc();
+                em.emit(Instruction::new(Opcode::Null, 0, r, 0));
+                r
+            };
             if first.is_none() {
                 first = Some(r);
             }
@@ -861,6 +1023,7 @@ where
     let mut null_mask = vec![false; exec_bindings.len()];
     let mut matched_regs: Vec<Option<i32>> = vec![None; exec_bindings.len()];
     let mut computed = None;
+    let read = sorted_columns_read(select, full_scope, order_by_plans)?;
     compile_join_level_for_sort(
         em,
         reg,
@@ -877,6 +1040,7 @@ where
         order_by_plans,
         sort_cursor,
         sorter_open_addr,
+        read.as_deref(),
         Some(&mut computed),
     )?;
 
@@ -1059,6 +1223,7 @@ pub(super) fn compile_join_level_for_sort(
     order_by_plans: &[JoinOrderPlan],
     sort_cursor: i32,
     sorter_open_addr: usize,
+    read: Option<&[bool]>,
     mut computed: Option<&mut Option<Vec<usize>>>,
 ) -> Result<(), CodegenError> {
     super::joins::compile_join_level_traverse(
@@ -1084,7 +1249,7 @@ pub(super) fn compile_join_level_for_sort(
                     CondTargets::null_is_false(Target::Fallthrough, Target::Jump(row_skip)),
                 )?;
             }
-            let Some(first) = emit_full_joined_row(em, reg, scope)? else {
+            let Some(first) = emit_full_joined_row(em, reg, scope, read)? else {
                 em.place(row_skip);
                 return Ok(());
             };

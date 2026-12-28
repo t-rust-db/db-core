@@ -459,7 +459,7 @@ fn emit_full_join_sort_row(
             CondTargets::null_is_false(Target::Fallthrough, Target::Jump(row_skip)),
         )?;
     }
-    let Some(first) = emit_full_joined_row(em, reg, scope)? else {
+    let Some(first) = emit_full_joined_row(em, reg, scope, None)? else {
         em.place(row_skip);
         return Ok(());
     };
