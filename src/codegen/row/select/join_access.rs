@@ -422,6 +422,15 @@ pub(super) fn emit_join_column(
     Ok(r)
 }
 
+/// The fields one table takes in the flat joined row: its columns, then
+/// the rowid where no column holds it, at the index
+/// [`virtual_rowid_index`](super::super::expr::cond::virtual_rowid_index)
+/// gives a `rowid` reference.
+pub(super) fn joined_width(schema: &TableSchema) -> usize {
+    let columns = schema.columns.len();
+    columns.saturating_add(usize::from(is_rowid_field(schema, columns)))
+}
+
 /// The absolute column offset of `scope.tables[binding_idx]`'s own
 /// column block within the flat, all-tables-concatenated row
 /// [`compile_joined_sorted_scan`]'s pass 1 buffers into the sorter (every
@@ -443,7 +452,7 @@ pub(super) fn joined_column_offset(
                 scope.tables.len()
             ),
         })?;
-    Ok(prior.iter().map(|b| b.schema.columns.len()).sum())
+    Ok(prior.iter().map(|b| joined_width(&b.schema)).sum())
 }
 
 /// Resolves `table`/`name` (a bare, possibly-qualified column reference)
@@ -688,7 +697,7 @@ pub(super) fn emit_full_joined_row(
 ) -> Result<Option<i32>, CodegenError> {
     let mut first: Option<i32> = None;
     for binding in &scope.tables {
-        for idx in 0..binding.schema.columns.len() {
+        for idx in 0..joined_width(&binding.schema) {
             let r = emit_join_column(em, reg, binding, idx)?;
             if first.is_none() {
                 first = Some(r);

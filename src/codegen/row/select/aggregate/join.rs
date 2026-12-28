@@ -1,8 +1,8 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
 use super::super::join_access::{
-    compile_join_level_for_sort, joined_column_offset, named_result_column, resolve_scope_column,
-    JoinOrderPlan, NamedColumn,
+    compile_join_level_for_sort, joined_column_offset, joined_width, named_result_column,
+    resolve_scope_column, JoinOrderPlan, NamedColumn,
 };
 use super::super::joins::LevelPlan;
 use super::super::limit_scan::{
@@ -659,7 +659,8 @@ fn joined_record_schema(full_scope: &Scope, extra: &[String]) -> TableSchema {
     let mut column_collations = Vec::new();
     for binding in &full_scope.tables {
         let schema = &binding.schema;
-        for idx in 0..schema.columns.len() {
+        // The virtual rowid slot has no declared type or collation.
+        for idx in 0..joined_width(schema) {
             columns.push(record_column_name(columns.len()));
             column_types.push(schema.column_types.get(idx).cloned().unwrap_or_default());
             column_collations.push(
