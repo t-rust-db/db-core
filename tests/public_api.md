@@ -1353,6 +1353,7 @@ pub fn db_core::functions::glob_match(&str, &str) -> bool
 pub fn db_core::functions::like_match(&str, &str, core::option::Option<char>) -> bool
 pub fn db_core::functions::like_match_exact(&str, &str) -> bool
 pub fn db_core::functions::prepare_error(&str, usize) -> core::option::Option<alloc::string::String>
+pub fn db_core::functions::register(&'static str, usize, bool, fn(&[db_core::value::Value]) -> core::result::Result<db_core::value::Value, db_core::functions::FunctionError>) -> core::result::Result<(), db_core::functions::FunctionError>
 pub fn db_core::functions::trigram_key([u8; 3]) -> i64
 pub fn db_core::functions::trigrams(&str) -> impl core::iter::traits::iterator::Iterator<Item = [u8; 3]> + '_
 pub mod db_core::json_path

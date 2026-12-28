@@ -48,10 +48,13 @@ pub(crate) mod date_trunc;
 // `pub(crate)` for the column dialect's TIMESTAMP entry points and names
 // (#1046): the engine rewrites calls to them and reads the column units.
 pub(crate) mod datetime;
+pub(crate) mod extension;
 pub(crate) mod fp;
 mod json;
 mod math;
 mod text;
+
+pub use extension::register;
 
 /// The ways a scalar function call can fail to evaluate.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1723,7 +1726,8 @@ pub fn prepare_error(name: &str, arity: usize) -> Option<String> {
         return None;
     }
     let lower = name.to_ascii_lowercase();
-    Some(if SCALAR_FUNCTION_NAMES.contains(&lower.as_str()) {
+    let known = SCALAR_FUNCTION_NAMES.contains(&lower.as_str()) || extension::has_name(&lower);
+    Some(if known {
         format!("wrong number of arguments to function {lower}()")
     } else {
         format!("no such function: {name}")
@@ -1738,6 +1742,7 @@ fn lookup(name: &str, arity: usize) -> Option<ScalarFn> {
         .or_else(|| math::lookup(&lower, arity))
         .or_else(|| datetime::lookup(&lower, arity))
         .or_else(|| json::lookup(&lower, arity))
+        .or_else(|| extension::lookup(&lower, arity))
 }
 
 /// The functions ported from sqlite-rs (#64, #68, #90) and #307's.
@@ -1800,6 +1805,12 @@ pub(crate) fn column_cast_fn(head: &str) -> Option<&'static str> {
 /// as for `date_trunc`/`__date_trunc`.
 #[cfg(feature = "parser-column")]
 pub(crate) fn is_known_column_scalar(name: &str, arity: usize) -> bool {
+    is_builtin_column_scalar(name, arity) || extension::exists(name, arity)
+}
+
+/// [`is_known_column_scalar`] without the registered extensions.
+#[cfg(feature = "parser-column")]
+fn is_builtin_column_scalar(name: &str, arity: usize) -> bool {
     match name.to_ascii_lowercase().as_str() {
         // #307/#651/#839: JSON, logfmt, regexp.
         "json_extract" | "json_extract_string" => arity == 2,

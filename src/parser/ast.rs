@@ -741,6 +741,17 @@ pub enum FunctionArgs {
     List(Vec<Expr>),
 }
 
+impl FunctionArgs {
+    /// The number of arguments; `f(*)` has none.
+    #[cfg(feature = "codegen-row")]
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Star => 0,
+            Self::List(list) => list.len(),
+        }
+    }
+}
+
 /// A literal value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
