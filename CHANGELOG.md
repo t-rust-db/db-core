@@ -4,6 +4,13 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.247.1] - 2026-12-28
+
+### Fixed
+- `rowid` in a sorted or grouped join no longer returns another column's value on tables without an `INTEGER PRIMARY KEY`.
+- `IS` and `IS NOT` now apply column affinity and collation.
+- An unqualified `USING`/`NATURAL` join column is accepted under inner and left joins.
+
 ## [0.247.0] - 2026-12-28
 
 ### Added
