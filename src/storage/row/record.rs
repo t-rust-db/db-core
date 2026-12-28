@@ -27,6 +27,9 @@ mod varint;
 // The value model is db-core's (ADR 0010, t-rust-db/db-core#83): the b-tree
 // decodes straight into the type `crate::vm::row` executes over.
 pub use crate::value::{compare_text, Collation, TextEncoding, Value};
+pub(crate) use decode::compare_record;
+#[cfg(feature = "engine-row")]
+pub(crate) use decode::compare_serial_value;
 #[cfg(feature = "engine-row")]
 pub(crate) use decode::parse_header_checked_into;
 pub use decode::{
