@@ -694,3 +694,8 @@ required-features = ["engine-row"]
 name = "unit_compound_subquery"
 path = "tests/unit/compound_subquery_test.rs"
 required-features = ["engine-row"]
+
+[[test]]
+name = "unit_in_subquery_null"
+path = "tests/unit/in_subquery_null_test.rs"
+required-features = ["engine-row"]

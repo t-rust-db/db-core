@@ -106,11 +106,20 @@ pub(crate) fn select_id(select: &Select) -> usize {
 /// What a hoisted (materialized-once-before-the-scan) WHERE-clause
 /// subquery (#306) precomputed, stashed in [`Scope::hoisted`]: a scalar
 /// subquery's already-populated result register, or an uncorrelated
-/// `IN`-subquery's already-built ephemeral membership index's cursor.
+/// `IN`-subquery's already-built ephemeral membership index's cursor,
+/// with the register holding 1 once that set got a row (`None` when it
+/// cannot be empty, as for a literal list).
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum HoistedSubquery {
     Scalar { reg: i32 },
-    In { eph_cursor: i32 },
+    In(HoistedSet),
+}
+
+/// The ephemeral set of a hoisted `IN`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HoistedSet {
+    pub(crate) eph_cursor: i32,
+    pub(crate) nonempty: Option<i32>,
 }
 
 /// A correlated scalar subquery memoized against a single outer column

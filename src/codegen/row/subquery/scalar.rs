@@ -4,14 +4,14 @@
 //! `super`'s module doc.
 
 use super::from_clause::resolve_subquery_schema;
-use super::{select_id, HoistedSubquery};
+use super::{select_id, HoistedSet, HoistedSubquery};
 use crate::codegen::row::expr::{compile_cond, compile_value};
 use crate::codegen::row::select::join_access::{choose_join_access, conjuncts, emit_seek};
 use crate::codegen::row::select::{
     compile_grouped_scan, select_has_aggregate, try_compile_index_only_count,
     try_compile_index_only_sum, CodegenError, ScanCursors,
 };
-use crate::codegen::row::{CondTargets, Emitter, NullTarget, RegAlloc, Scope, Target};
+use crate::codegen::row::{CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target};
 use crate::parser::ast::{CompoundOp, Expr, ExprKind, Literal, OrderingTerm, ResultColumn, Select};
 use crate::parser::Span;
 use crate::vm::row::{Instruction, Opcode, P4};
@@ -163,6 +163,7 @@ fn materialize_compound_in_set(
     outer_scope: &Scope,
     subselect: &Select,
     columns: usize,
+    nonempty: i32,
 ) -> Result<i32, CodegenError> {
     let rows = materialize_compound_expression(em, reg, outer_scope, subselect, Some(columns))?;
     let eph_cursor = reg.alloc_cursor();
@@ -172,6 +173,7 @@ fn materialize_compound_in_set(
     em.patch_p2(rewind_addr, scan_end);
     let loop_start = em.new_label();
     em.place(loop_start);
+    em.emit(Instruction::new(Opcode::Integer, 1, nonempty, 0));
     let first = reg.peek();
     for column in 0..columns {
         let value = reg.alloc();
@@ -560,15 +562,12 @@ pub(crate) fn compile_exists(
 /// materializes the subquery's single result column into a fresh
 /// ephemeral index (the same `OpenEphemeral`/`IdxInsert`/`Found`
 /// machinery `DISTINCT` uses), then tests `expr`'s value for membership.
-/// Known simplification: a NULL `expr` always routes to the unknown
-/// (`on_null`) continuation, rather than SQLite's more precise rule
-/// that `NULL IN (<empty subquery result>)` is definitely false — this
-/// matches the literal-list `IN` form's own documented NULL-handling
-/// shape in this compiler.
+/// Three-valued as in sqlite3 (db-core#1104): false for an empty result
+/// even when `expr` is NULL, else unknown for a NULL `expr` or for a miss
+/// against a result that holds a NULL.
 ///
 /// A strict N=1 case of [`compile_in_subquery_multi`] — this is a thin
-/// wrapper over it with a one-element LHS tuple, so both forms share the
-/// exact same ephemeral-index/`Found` codegen.
+/// wrapper over it with a one-element LHS tuple.
 ///
 /// #306: if this subquery was hoisted (materialized once, before the
 /// enclosing scan's `Rewind`, because it's uncorrelated — see
@@ -585,8 +584,7 @@ pub(crate) fn compile_in_subquery(
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
-    let Some(HoistedSubquery::In { eph_cursor }) =
-        outer_scope.hoisted.get(&select_id(subselect)).copied()
+    let Some(HoistedSubquery::In(set)) = outer_scope.hoisted.get(&select_id(subselect)).copied()
     else {
         return compile_in_subquery_multi(
             em,
@@ -599,7 +597,7 @@ pub(crate) fn compile_in_subquery(
         );
     };
 
-    emit_hoisted_in_probe(em, reg, outer_scope, lhs, eph_cursor, negated, targets)
+    emit_hoisted_in_probe(em, reg, outer_scope, lhs, set, negated, targets)
 }
 
 /// Tests `lhs` for membership in the already-materialized ephemeral set
@@ -610,10 +608,14 @@ pub(crate) fn emit_hoisted_in_probe(
     reg: &mut RegAlloc,
     outer_scope: &Scope,
     lhs: &Expr,
-    eph_cursor: i32,
+    set: HoistedSet,
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
+    let HoistedSet {
+        eph_cursor,
+        nonempty,
+    } = set;
     let l = compile_value(em, reg, outer_scope, lhs)?;
 
     let (true_label, true_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_true);
@@ -628,12 +630,14 @@ pub(crate) fn emit_hoisted_in_probe(
         NullTarget::False => false_label,
     };
 
+    let lhs_null = em.new_label();
+    let miss = em.new_label();
     let null_addr = em.emit(Instruction::new(Opcode::IsNull, l, 0, 0));
-    em.patch_p2(null_addr, null_label);
+    em.patch_p2(null_addr, lhs_null);
     // db-core#527, mirroring sqlite3's own `Filter`/`FilterAdd` pair
     // ahead of its `NotFound` probe: a bloom-filter miss means `l` is
     // definitely not in the materialized subquery result, so control
-    // jumps straight to `notfound_label`, skipping the `Found` lookup.
+    // jumps straight to the miss path, skipping the `Found` lookup.
     let filter_addr = em.emit(Instruction::with_p4(
         Opcode::Filter,
         eph_cursor,
@@ -641,7 +645,7 @@ pub(crate) fn emit_hoisted_in_probe(
         l,
         P4::Int(1),
     ));
-    em.patch_p2(filter_addr, notfound_label);
+    em.patch_p2(filter_addr, miss);
     let found_addr = em.emit(Instruction::with_p4(
         Opcode::Found,
         eph_cursor,
@@ -650,7 +654,26 @@ pub(crate) fn emit_hoisted_in_probe(
         P4::Int(1),
     ));
     em.patch_p2(found_addr, found_label);
+    // db-core#1104: a miss against a set holding a NULL is unknown.
+    em.place(miss);
+    let null_key = reg.alloc();
+    em.emit(Instruction::new(Opcode::Null, 0, null_key, 0));
+    let has_null = em.emit(Instruction::with_p4(
+        Opcode::Found,
+        eph_cursor,
+        0,
+        null_key,
+        P4::Int(1),
+    ));
+    em.patch_p2(has_null, null_label);
     em.goto(notfound_label);
+    // A NULL `lhs` is unknown, except against an empty set.
+    em.place(lhs_null);
+    if let Some(nonempty) = nonempty {
+        let empty = em.emit(Instruction::new(Opcode::IfNot, nonempty, 0, 0));
+        em.patch_p2(empty, notfound_label);
+    }
+    em.goto(null_label);
 
     if false_is_new {
         em.place(false_label);
@@ -704,9 +727,12 @@ pub(super) fn materialize_in_subquery_index(
     reg: &mut RegAlloc,
     outer_scope: &Scope,
     subselect: &Select,
-) -> Result<i32, CodegenError> {
+) -> Result<(i32, i32), CodegenError> {
+    let nonempty = reg.alloc();
+    em.emit(Instruction::new(Opcode::Integer, 0, nonempty, 0));
     if !subselect.compound.is_empty() {
-        return materialize_compound_in_set(em, reg, outer_scope, subselect, 1);
+        let eph_cursor = materialize_compound_in_set(em, reg, outer_scope, subselect, 1, nonempty)?;
+        return Ok((eph_cursor, nonempty));
     }
     let catalog = outer_scope.catalog.clone();
     let resolved = resolve_subquery_schema(subselect, &catalog)?;
@@ -750,6 +776,7 @@ pub(super) fn materialize_in_subquery_index(
         )?;
     }
     let v = compile_value(em, reg, &sub_scope, col_expr)?;
+    em.emit(Instruction::new(Opcode::Integer, 1, nonempty, 0));
     em.emit(Instruction::with_p4(
         Opcode::FilterAdd,
         eph_cursor,
@@ -768,20 +795,20 @@ pub(super) fn materialize_in_subquery_index(
     let next_addr = em.emit(Instruction::new(Opcode::Next, sub_cursor, 0, 0));
     em.patch_p2(next_addr, loop_start);
     em.place(scan_end);
-    Ok(eph_cursor)
+    Ok((eph_cursor, nonempty))
 }
 
 /// Compiles `(a, b, ...) IN (SELECT ...)`/`... NOT IN (SELECT ...)`
-/// (#251): the multi-column generalization of [`compile_in_subquery`].
-/// Materializes the subquery's N projected columns into a fresh
-/// ephemeral index keyed on all N (`Found`/`IdxInsert`'s `P4::Int`
-/// key-column-count, already N-column-capable — see
-/// `vdbe/cursor.rs::found`/`idx_insert`), then tests the LHS tuple's N
-/// values for membership the same way. Requires the LHS tuple and the
-/// subquery's projection to compile into contiguous register ranges
-/// (`compile_contiguous`) and to have matching arity. NULL handling
-/// mirrors [`compile_in_subquery`]: any NULL component in the LHS tuple
-/// routes to the unknown (`on_null`) continuation.
+/// (#251), and every `IN (SELECT ...)` that was not hoisted: the
+/// subquery's rows are compared one by one with the left-hand values,
+/// stopping at the first match.
+///
+/// Three-valued as in sqlite3 (db-core#1104): true if a row is equal in
+/// every column, else unknown if some row differs from the left-hand
+/// values only where either side is NULL, else false (so an empty result
+/// is false even for NULL values). Requires the LHS tuple and the
+/// projection to compile into contiguous register ranges
+/// (`compile_contiguous`) and to have matching arity.
 pub(crate) fn compile_in_subquery_multi(
     em: &mut Emitter,
     reg: &mut RegAlloc,
@@ -800,7 +827,30 @@ pub(crate) fn compile_in_subquery_multi(
             "multi-column IN's left-hand tuple",
         )
     };
-    let (l_first, l_count, eph_cursor) = if subselect.compound.is_empty() {
+
+    let (true_label, true_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_true);
+    let (false_label, false_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_false);
+    let (found_label, notfound_label) = if negated {
+        (false_label, true_label)
+    } else {
+        (true_label, false_label)
+    };
+    let null_label = match targets.on_null {
+        NullTarget::True => true_label,
+        NullTarget::False => false_label,
+    };
+    let unknown = reg.alloc();
+    em.emit(Instruction::new(Opcode::Integer, 0, unknown, 0));
+    let scan_end = em.new_label();
+    let loop_start = em.new_label();
+    let next_row = em.new_label();
+    let exits = RowExits {
+        unknown,
+        found_label,
+        next_row,
+    };
+
+    let sub_cursor = if subselect.compound.is_empty() {
         let catalog = outer_scope.catalog.clone();
         let resolved = resolve_subquery_schema(subselect, &catalog)?;
         let Some(schema) = resolved else {
@@ -822,11 +872,7 @@ pub(crate) fn compile_in_subquery_multi(
         let sub_scope = Scope::single(&schema, sub_cursor)
             .with_catalog(catalog)
             .with_outer(outer_scope.clone());
-
         let (l_first, l_count) = lhs(em, reg)?;
-
-        let eph_cursor = reg.alloc_cursor();
-        em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
 
         // #940: a table, or a FROM-subquery materialized.
         super::open_subquery_source(
@@ -837,92 +883,55 @@ pub(crate) fn compile_in_subquery_multi(
             &outer_scope.catalog,
             sub_cursor,
         )?;
-        let scan_end = em.new_label();
         let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, sub_cursor, 0, 0));
         em.patch_p2(rewind_addr, scan_end);
-        let loop_start = em.new_label();
         em.place(loop_start);
-
-        let skip = em.new_label();
         if let Some(where_expr) = &subselect.where_clause {
             compile_cond(
                 em,
                 reg,
                 &sub_scope,
                 where_expr,
-                CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                CondTargets::null_is_false(Target::Fallthrough, Target::Jump(next_row)),
             )?;
         }
-        let (v_first, v_count) = compile_contiguous(
+        let (v_first, _) = compile_contiguous(
             em,
             reg,
             &sub_scope,
             col_exprs.iter().copied(),
             "multi-column IN's subquery projection",
         )?;
-        em.emit(Instruction::with_p4(
-            Opcode::FilterAdd,
-            eph_cursor,
-            0,
-            v_first,
-            P4::Int(v_count.into()),
-        ));
-        em.emit(Instruction::with_p4(
-            Opcode::IdxInsert,
-            eph_cursor,
-            v_first,
-            0,
-            P4::Int(v_count.into()),
-        ));
-        em.place(skip);
-        let next_addr = em.emit(Instruction::new(Opcode::Next, sub_cursor, 0, 0));
-        em.patch_p2(next_addr, loop_start);
-        em.place(scan_end);
-
-        (l_first, l_count, eph_cursor)
+        emit_row_match(em, reg, l_first, v_first, l_count, exits);
+        sub_cursor
     } else {
         let (l_first, l_count) = lhs(em, reg)?;
-        let eph_cursor =
-            materialize_compound_in_set(em, reg, outer_scope, subselect, lhs_exprs.len())?;
-        (l_first, l_count, eph_cursor)
+        let rows = materialize_compound_expression(
+            em,
+            reg,
+            outer_scope,
+            subselect,
+            Some(lhs_exprs.len()),
+        )?;
+        let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, rows, 0, 0));
+        em.patch_p2(rewind_addr, scan_end);
+        em.place(loop_start);
+        let v_first = reg.peek();
+        for column in 0..l_count {
+            let value = reg.alloc();
+            em.emit(Instruction::new(Opcode::Column, rows, column, value));
+        }
+        emit_row_match(em, reg, l_first, v_first, l_count, exits);
+        rows
     };
 
-    let (true_label, true_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_true);
-    let (false_label, false_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_false);
-    let (found_label, notfound_label) = if negated {
-        (false_label, true_label)
-    } else {
-        (true_label, false_label)
-    };
-    let null_label = match targets.on_null {
-        NullTarget::True => true_label,
-        NullTarget::False => false_label,
-    };
-
-    for i in 0..l_count {
-        let r = l_first.saturating_add(i);
-        let null_addr = em.emit(Instruction::new(Opcode::IsNull, r, 0, 0));
-        em.patch_p2(null_addr, null_label);
-    }
-    // db-core#527: bloom pre-filter ahead of `Found`, same shape as
-    // `compile_in_subquery`'s single-column probe.
-    let filter_addr = em.emit(Instruction::with_p4(
-        Opcode::Filter,
-        eph_cursor,
-        0,
-        l_first,
-        P4::Int(l_count.into()),
-    ));
-    em.patch_p2(filter_addr, notfound_label);
-    let found_addr = em.emit(Instruction::with_p4(
-        Opcode::Found,
-        eph_cursor,
-        0,
-        l_first,
-        P4::Int(l_count.into()),
-    ));
-    em.patch_p2(found_addr, found_label);
-    em.goto(notfound_label);
+    em.place(next_row);
+    let next_addr = em.emit(Instruction::new(Opcode::Next, sub_cursor, 0, 0));
+    em.patch_p2(next_addr, loop_start);
+    em.place(scan_end);
+    let definite = em.emit(Instruction::new(Opcode::IfNot, unknown, 0, 0));
+    em.patch_p2(definite, notfound_label);
+    em.goto(null_label);
 
     if false_is_new {
         em.place(false_label);
@@ -931,6 +940,49 @@ pub(crate) fn compile_in_subquery_multi(
         em.place(true_label);
     }
     Ok(())
+}
+
+/// Where [`emit_row_match`] reports a row's outcome.
+#[derive(Clone, Copy)]
+struct RowExits {
+    unknown: i32,
+    found_label: Label,
+    next_row: Label,
+}
+
+/// Compares one subquery row (`count` registers from `v_first`) with the
+/// left-hand values from `l_first`: jumps to `exits.found_label` if every column
+/// is equal, sets `unknown` and falls through if only NULLs keep it from
+/// being decided, and jumps to `next_row` on a definite difference.
+fn emit_row_match(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    l_first: i32,
+    v_first: i32,
+    count: i32,
+    exits: RowExits,
+) {
+    let row_null = reg.alloc();
+    em.emit(Instruction::new(Opcode::Integer, 0, row_null, 0));
+    for i in 0..count {
+        let l = l_first.saturating_add(i);
+        let v = v_first.saturating_add(i);
+        let null = em.new_label();
+        let next_column = em.new_label();
+        for r in [l, v] {
+            let addr = em.emit(Instruction::new(Opcode::IsNull, r, 0, 0));
+            em.patch_p2(addr, null);
+        }
+        let equal = em.emit(Instruction::new(Opcode::Eq, l, 0, v));
+        em.patch_p2(equal, next_column);
+        em.goto(exits.next_row);
+        em.place(null);
+        em.emit(Instruction::new(Opcode::Integer, 1, row_null, 0));
+        em.place(next_column);
+    }
+    let matched = em.emit(Instruction::new(Opcode::IfNot, row_null, 0, 0));
+    em.patch_p2(matched, exits.found_label);
+    em.emit(Instruction::new(Opcode::Integer, 1, exits.unknown, 0));
 }
 
 #[cfg(test)]
@@ -1183,8 +1235,10 @@ mod tests {
         )
         .unwrap();
         let ops = opcodes(&program);
-        assert!(ops.contains(&Opcode::Found));
+        // db-core#1104: compared row by row, no set is built.
+        assert!(ops.contains(&Opcode::Eq));
         assert!(ops.contains(&Opcode::Rewind));
+        assert!(!ops.contains(&Opcode::IdxInsert));
     }
 
     #[test]
@@ -1196,8 +1250,8 @@ mod tests {
         )
         .unwrap();
         let ops = opcodes(&program);
-        assert!(ops.contains(&Opcode::IdxInsert));
-        assert!(ops.contains(&Opcode::Found));
+        assert_eq!(ops.iter().filter(|op| **op == Opcode::Eq).count(), 2);
+        assert!(!ops.contains(&Opcode::IdxInsert));
     }
 
     #[test]

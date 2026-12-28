@@ -379,10 +379,8 @@ pub(crate) fn compile_cond(
             negated,
         } => {
             // #915: a long integer-literal list hoisted into a set.
-            if let Some(HoistedSubquery::In { eph_cursor }) =
-                scope.hoisted.get(&in_list_id(expr)).copied()
-            {
-                return emit_hoisted_in_probe(em, reg, scope, inner, eph_cursor, *negated, targets);
+            if let Some(HoistedSubquery::In(set)) = scope.hoisted.get(&in_list_id(expr)).copied() {
+                return emit_hoisted_in_probe(em, reg, scope, inner, set, *negated, targets);
             }
             if list.is_empty() {
                 // `x IN ()` is always false, even for a NULL `x` — an
