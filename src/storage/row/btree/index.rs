@@ -30,7 +30,9 @@ use super::{
     BtreeError, Payload, MAX_PAGES_VISITED,
 };
 use crate::storage::row::pager::Pager;
-use crate::storage::row::record::{decode_record, decode_varint, TextEncoding, Value};
+use crate::storage::row::record::{
+    compare_record, decode_record, decode_varint, TextEncoding, Value,
+};
 use crate::storage::row::vfs::PageSource;
 
 #[path = "index/index_delete.rs"]
@@ -224,8 +226,9 @@ impl<P: PageSource> IndexCursor<P> {
             } else {
                 self.decode_leaf_entry(top, mid)?
             };
-            let key = decode_record(&row.payload, encoding)?;
-            if compare_keys_by(&key, target, &self.desc) != Ordering::Less {
+            let ordering =
+                compare_record(&row.payload, target, &self.desc, encoding, compare_values)?;
+            if ordering != Ordering::Less {
                 hi = mid;
             } else {
                 lo = mid.saturating_add(1);
@@ -915,6 +918,50 @@ pub(super) fn write_index_interior_page(
 #[allow(clippy::arithmetic_side_effects)]
 mod tests {
     use super::*;
+
+    /// Comparing a record where it lies orders as decoding it first does.
+    #[test]
+    fn compare_record_agrees_with_decoding_the_key() {
+        use crate::storage::row::record::{compare_record, encode_record};
+
+        let values = [
+            Value::Null,
+            Value::Integer(-1),
+            Value::Integer(7),
+            Value::Real(7.0),
+            Value::Real(7.5),
+            Value::Text("".into()),
+            Value::Text("kind".into()),
+            Value::Text("kindé".into()),
+            Value::Blob(vec![0u8].into()),
+        ];
+        let mut keys: Vec<Vec<Value>> = vec![Vec::new()];
+        for a in &values {
+            keys.push(vec![a.clone()]);
+            for b in &values {
+                keys.push(vec![a.clone(), b.clone()]);
+            }
+        }
+        for encoding in [
+            TextEncoding::Utf8,
+            TextEncoding::Utf16Le,
+            TextEncoding::Utf16Be,
+        ] {
+            for desc in [&[][..], &[true, false], &[false, true]] {
+                for key in &keys {
+                    let payload = encode_record(key, encoding);
+                    for target in &keys {
+                        assert_eq!(
+                            compare_record(&payload, target, desc, encoding, compare_values)
+                                .unwrap(),
+                            compare_keys_by(key, target, desc),
+                            "{key:?} against {target:?}, desc {desc:?}, {encoding:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn split_median_by_bytes_balances_by_size() {
