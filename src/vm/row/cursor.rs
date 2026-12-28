@@ -685,8 +685,9 @@ impl Cursor for EphemeralTableCursor {
 pub const MAX_EPHEMERAL_ROWS: usize = 1_000_000;
 
 /// Folds `values` under `collations` the way sqlite-rs does before
-/// encoding an ephemeral-index or auto-index key, so NOCASE/RTRIM keys
-/// compare equal by byte comparison of the encoded record (#134).
+/// encoding an ephemeral-index or auto-index key, so keys that compare
+/// equal encode to the same bytes (#134): NOCASE/RTRIM text is folded,
+/// and a REAL equal to an integer becomes that INTEGER (#1101).
 pub fn normalize_key_values(values: &[Value], collations: &[Collation]) -> Vec<Value> {
     values
         .iter()
@@ -700,9 +701,20 @@ pub fn normalize_key_values(values: &[Value], collations: &[Collation]) -> Vec<V
                 Value::Text(Rc::from(s.to_ascii_lowercase().as_str()))
             }
             (Value::Text(s), Collation::RTrim) => Value::Text(Rc::from(s.trim_end_matches(' '))),
+            (Value::Real(r), _) => real_as_int(*r).map_or_else(|| v.clone(), Value::Integer),
             _ => v.clone(),
         })
         .collect()
+}
+
+/// The integer a REAL compares equal to, if any: the same window
+/// `compare_int_real` accepts, so `2^53 + 1` never matches `2^53`.
+fn real_as_int(r: f64) -> Option<i64> {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0)
+        .contains(&r)
+        .then_some(r as i64)
+        .filter(|i| *i as f64 == r)
 }
 
 fn encode_key(values: &[Value], collations: &[Collation]) -> Vec<u8> {
@@ -713,7 +725,7 @@ fn encode_key(values: &[Value], collations: &[Collation]) -> Vec<u8> {
 }
 
 /// The key `EphemeralIndexCursor` last touched: either the untouched
-/// `i64` from the #527 single-integer-column fast path, or the encoded,
+/// `i64` from the #527 single-numeric-column fast path, or the encoded,
 /// collation-normalized record `encode_key` produces for every other
 /// key shape.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -732,10 +744,11 @@ enum EphKey {
 /// map. Any other shape (multi-column or non-integer) falls back to the
 /// encoded path.
 fn fast_int_key(key: &[Value]) -> Option<i64> {
-    let [Value::Integer(i)] = key else {
-        return None;
-    };
-    Some(*i)
+    match key {
+        [Value::Integer(i)] => Some(*i),
+        [Value::Real(r)] => real_as_int(*r),
+        _ => None,
+    }
 }
 
 /// #527: bit width of `EphemeralIndexCursor`'s bloom pre-filter -- 65536
@@ -956,7 +969,7 @@ impl Cursor for EphemeralIndexCursor {
                 }
                 return Ok(true);
             }
-            let encoded = encode_record(key, TextEncoding::Utf8);
+            let encoded = encode_key(key, &[]);
             self.entries.remove(&encoded);
             if self.last_key.as_ref() == Some(&EphKey::Encoded(encoded)) {
                 self.last_key = None;
@@ -1264,12 +1277,7 @@ fn hash_key_value<H: std::hash::Hasher>(h: &mut H, value: &Value, collation: Col
             h.write_i64(*i);
         }
         Value::Real(r) => {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-            // Same window `compare_int_real` accepts: an in-range real
-            // whose truncation round-trips exactly equals that integer.
-            let as_int = (*r >= -9_223_372_036_854_775_808.0 && *r < 9_223_372_036_854_775_808.0)
-                .then_some(*r as i64)
-                .filter(|i| *i as f64 == *r);
+            let as_int = real_as_int(*r);
             match as_int {
                 Some(i) => {
                     h.write_u8(1);
