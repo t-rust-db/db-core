@@ -239,3 +239,27 @@ fn a_buffered_join_keeps_the_rowid_no_column_holds() {
         check(&mut e, sql);
     }
 }
+
+/// `IS` compares two values as `=` does, under their affinity and
+/// collation.
+#[test]
+fn is_compares_under_affinity_and_collation() {
+    let (_db, mut e) = seeded("is_compare");
+    e.run_query(
+        "CREATE TABLE v(b TEXT, c REAL, a INTEGER, n TEXT COLLATE NOCASE); \
+         INSERT INTO v VALUES ('1', 1, 1, '1'), ('a', 'a', 'a', 'A'), ('2.0', 2, 2, NULL), \
+         (NULL, NULL, 3, 'x')",
+    )
+    .expect("create");
+    for sql in [
+        "SELECT a FROM v WHERE b IS c",
+        "SELECT a FROM v WHERE b IS NOT a",
+        "SELECT a FROM v WHERE n IS 'a'",
+        "SELECT a FROM v WHERE 'A' IS b COLLATE NOCASE",
+        "SELECT a, b IS c, n IS NOT b FROM v",
+        "SELECT x.a, y.a FROM v x JOIN v y ON x.b IS y.c",
+        "SELECT a, CASE b WHEN c THEN 1 ELSE 0 END, CASE n WHEN 'a' THEN 1 ELSE 0 END FROM v",
+    ] {
+        check(&mut e, sql);
+    }
+}
