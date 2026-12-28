@@ -8432,7 +8432,7 @@
   {
     "id": "codegen_row_select_entry_with_one_row_sources_1c7260db",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 675,
+    "line": 674,
     "decision": "!first_needs && !select.compound.iter().any(arm_needs)",
     "conditions": 2,
     "vectors_required": 3,
@@ -8442,7 +8442,7 @@
   {
     "id": "codegen_row_select_entry_with_one_row_sources_b6ef0e1c",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 679,
+    "line": 678,
     "decision": "first_needs",
     "conditions": 1,
     "vectors_required": 2,
@@ -8452,7 +8452,7 @@
   {
     "id": "codegen_row_select_entry_with_one_row_sources_b9f94113",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 683,
+    "line": 682,
     "decision": "arm_needs(arm)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8462,7 +8462,7 @@
   {
     "id": "codegen_row_select_entry_arm_column_count_a85b9c65",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 758,
+    "line": 757,
     "decision": "match (joined, select.from.as_ref()) {\n        (Some(tables), Some(from)) => {\n            select_result_column_count_joined(select, tables, &arm_table_refs(from))\n        }\n        _ => Ok(select_result_column_count(select, schema)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8472,7 +8472,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_4cace95b",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 785,
+    "line": 784,
     "decision": "first.compound.len() != arm_schemas.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8482,7 +8482,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_019ff538",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 805,
+    "line": 804,
     "decision": "match (&first_joined, first.from.as_ref()) {\n            (Some(tables), Some(from)) => crate::codegen::row::subquery::subquery_output_columns(\n                first,\n                &arm_table_refs(from),\n                tables,\n            ),\n            _ => output_column_names(first, first_schema),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8492,7 +8492,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_5960c2d2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 831,
+    "line": 830,
     "decision": "found != expected",
     "conditions": 1,
     "vectors_required": 2,
@@ -8502,7 +8502,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_d2aa294d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 849,
+    "line": 865,
     "decision": "has_union",
     "conditions": 1,
     "vectors_required": 2,
@@ -8512,7 +8512,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_b4e9f863",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 853,
+    "line": 883,
     "decision": "match &first.limit {\n        Some(_) => compile_limit_setup(\n            em,\n            reg,\n            &Scope::single(&output_schema, pseudo_cursor),\n            first,\n        )?,\n        None => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8522,7 +8522,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_eab8fb93",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 868,
+    "line": 898,
     "decision": "needs_sort",
     "conditions": 1,
     "vectors_required": 2,
@@ -8532,7 +8532,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_eab8fb93_2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 878,
+    "line": 913,
     "decision": "needs_sort",
     "conditions": 1,
     "vectors_required": 2,
@@ -8542,7 +8542,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_e48311df",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 884,
+    "line": 919,
     "decision": "let (false, Some(addr)) = (sort_keys_patched, sorter_open_addr)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8552,8 +8552,8 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_8a231f40",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 891,
-    "decision": "match &plan.target {\n                                OrderByTarget::Column(index) => *index,\n                                OrderByTarget::Expr(_) => 0,\n                            }",
+    "line": 926,
+    "decision": "match &plan.target {\n                            OrderByTarget::Column(index) => *index,\n                            OrderByTarget::Expr(_) => 0,\n                        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -8562,7 +8562,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_197bdeb6",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 919,
+    "line": 954,
     "decision": "let Some(limit) = &limit_state",
     "conditions": 1,
     "vectors_required": 2,
@@ -8570,10 +8570,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_entry_compile_select_compound_scan_d2aa294d_2",
+    "id": "codegen_row_select_entry_compile_select_compound_scan_4bfe471d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 931,
-    "decision": "has_union",
+    "line": 967,
+    "decision": "deduplicating.get()",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -8582,7 +8582,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_3e84740d",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 957,
+    "line": 996,
     "decision": "let Some(tables) = joined",
     "conditions": 1,
     "vectors_required": 2,
@@ -8592,17 +8592,27 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_f4ba9651",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 984,
-    "decision": "match select.from.as_ref().map(|from| &from.first.kind) {\n            Some(TableRefKind::Subquery(subquery)) => {\n                crate::codegen::row::subquery::materialize_from_subquery(\n                    em,\n                    reg,\n                    subquery,\n                    catalog,\n                    cursors.table,\n                )?;\n            }\n            _ => {\n                let root_page = valid_table_root_page(schema)?;\n                em.emit(Instruction::new(\n                    Opcode::OpenRead,\n                    cursors.table,\n                    root_page,\n                    schema.database_p3(),\n                ));\n            }\n        }",
+    "line": 1022,
+    "decision": "match select.from.as_ref().map(|from| &from.first.kind) {\n                Some(TableRefKind::Subquery(subquery)) => {\n                    crate::codegen::row::subquery::materialize_from_subquery(\n                        em,\n                        reg,\n                        subquery,\n                        catalog,\n                        cursors.table,\n                    )?;\n                }\n                _ => {\n                    let root_page = valid_table_root_page(schema)?;\n                    em.emit(Instruction::new(\n                        Opcode::OpenRead,\n                        cursors.table,\n                        root_page,\n                        schema.database_p3(),\n                    ));\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": true
   },
   {
+    "id": "codegen_row_select_entry_compile_select_compound_scan_8e87fd0e",
+    "file": "src/codegen/row/select/entry.rs",
+    "line": 1056,
+    "decision": "last_union == Some(arm_index)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_select_entry_compile_select_compound_scan_eab8fb93_3",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 1049,
+    "line": 1098,
     "decision": "needs_sort",
     "conditions": 1,
     "vectors_required": 2,
@@ -8612,7 +8622,7 @@
   {
     "id": "codegen_row_select_entry_compile_select_compound_scan_197bdeb6_2",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 1070,
+    "line": 1119,
     "decision": "let Some(limit) = &limit_state",
     "conditions": 1,
     "vectors_required": 2,
@@ -8622,7 +8632,7 @@
   {
     "id": "codegen_row_select_entry_parsed_dff52814",
     "file": "src/codegen/row/select/entry.rs",
-    "line": 1111,
+    "line": 1253,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(s) => *s,\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72020,10 +72030,20 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_cursor_normalize_key_values_b78e5484",
+    "id": "vm_row_cursor_normalize_key_values_d1cb2ef8",
     "file": "src/vm/row/cursor.rs",
-    "line": 698,
-    "decision": "match (v, collation) {\n            (Value::Text(s), Collation::NoCase) => {\n                Value::Text(Rc::from(s.to_ascii_lowercase().as_str()))\n            }\n            (Value::Text(s), Collation::RTrim) => Value::Text(Rc::from(s.trim_end_matches(' '))),\n            _ => v.clone(),\n        }",
+    "line": 699,
+    "decision": "match (v, collation) {\n            (Value::Text(s), Collation::NoCase) => {\n                Value::Text(Rc::from(s.to_ascii_lowercase().as_str()))\n            }\n            (Value::Text(s), Collation::RTrim) => Value::Text(Rc::from(s.trim_end_matches(' '))),\n            (Value::Real(r), _) => real_as_int(*r).map_or_else(|| v.clone(), Value::Integer),\n            _ => v.clone(),\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "vm_row_cursor_fast_int_key_06ac03f5",
+    "file": "src/vm/row/cursor.rs",
+    "line": 747,
+    "decision": "match key {\n        [Value::Integer(i)] => Some(*i),\n        [Value::Real(r)] => real_as_int(*r),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -72032,7 +72052,7 @@
   {
     "id": "vm_row_cursor_bloom_set_adad5581",
     "file": "src/vm/row/cursor.rs",
-    "line": 796,
+    "line": 809,
     "decision": "let Some(word) = bits.get_mut(bit >> WORD_SHIFT)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72042,7 +72062,7 @@
   {
     "id": "vm_row_cursor_column_194f113c",
     "file": "src/vm/row/cursor.rs",
-    "line": 886,
+    "line": 899,
     "decision": "match self.last_key.as_ref()? {\n                EphKey::Int(i) => self.int_entries.get(i)?,\n                EphKey::Encoded(k) => self.entries.get(k)?,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72052,7 +72072,7 @@
   {
     "id": "vm_row_cursor_found_d445b24b",
     "file": "src/vm/row/cursor.rs",
-    "line": 900,
+    "line": 913,
     "decision": "let Some(i) = fast_int_key(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72062,7 +72082,7 @@
   {
     "id": "vm_row_cursor_ephemeral_idx_insert_d445b24b",
     "file": "src/vm/row/cursor.rs",
-    "line": 917,
+    "line": 930,
     "decision": "let Some(i) = fast_int_key(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72072,7 +72092,7 @@
   {
     "id": "vm_row_cursor_ephemeral_idx_insert_1d6450e4",
     "file": "src/vm/row/cursor.rs",
-    "line": 918,
+    "line": 931,
     "decision": "!self.int_entries.contains_key(&i) && self.len() >= MAX_EPHEMERAL_ROWS",
     "conditions": 2,
     "vectors_required": 3,
@@ -72082,7 +72102,7 @@
   {
     "id": "vm_row_cursor_ephemeral_idx_insert_91321b7c",
     "file": "src/vm/row/cursor.rs",
-    "line": 926,
+    "line": 939,
     "decision": "!self.entries.contains_key(&encoded) && self.len() >= MAX_EPHEMERAL_ROWS",
     "conditions": 2,
     "vectors_required": 3,
@@ -72092,7 +72112,7 @@
   {
     "id": "vm_row_cursor_filter_add_05e6794a",
     "file": "src/vm/row/cursor.rs",
-    "line": 935,
+    "line": 948,
     "decision": "match fast_int_key(key) {\n            Some(i) => bloom_hash_int(i),\n            None => bloom_hash_bytes(&encode_key(key, collations)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72102,7 +72122,7 @@
   {
     "id": "vm_row_cursor_filter_maybe_present_05e6794a",
     "file": "src/vm/row/cursor.rs",
-    "line": 943,
+    "line": 956,
     "decision": "match fast_int_key(key) {\n            Some(i) => bloom_hash_int(i),\n            None => bloom_hash_bytes(&encode_key(key, collations)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72112,7 +72132,7 @@
   {
     "id": "vm_row_cursor_idx_delete_d445b24b",
     "file": "src/vm/row/cursor.rs",
-    "line": 952,
+    "line": 965,
     "decision": "let Some(i) = fast_int_key(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72122,7 +72142,7 @@
   {
     "id": "vm_row_cursor_idx_delete_fcf3bd9e",
     "file": "src/vm/row/cursor.rs",
-    "line": 954,
+    "line": 967,
     "decision": "self.last_key.as_ref() == Some(&EphKey::Int(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -72132,7 +72152,7 @@
   {
     "id": "vm_row_cursor_idx_delete_9d65f4a3",
     "file": "src/vm/row/cursor.rs",
-    "line": 961,
+    "line": 974,
     "decision": "self.last_key.as_ref() == Some(&EphKey::Encoded(encoded))",
     "conditions": 1,
     "vectors_required": 2,
@@ -72142,7 +72162,7 @@
   {
     "id": "vm_row_cursor_delete_2ddebd97",
     "file": "src/vm/row/cursor.rs",
-    "line": 970,
+    "line": 983,
     "decision": "match self.last_key.take() {\n                Some(EphKey::Int(i)) => {\n                    self.int_entries.remove(&i);\n                }\n                Some(EphKey::Encoded(k)) => {\n                    self.entries.remove(&k);\n                }\n                None => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72152,7 +72172,7 @@
   {
     "id": "vm_row_cursor_compare_key_2c1f6b93",
     "file": "src/vm/row/cursor.rs",
-    "line": 1048,
+    "line": 1061,
     "decision": "match (a, b) {\n        (Value::Null, Value::Null) => Ordering::Equal,\n        (Value::Null, _) => {\n            if key.nulls_first {\n                Ordering::Less\n            } else {\n                Ordering::Greater\n            }\n        }\n        (_, Value::Null) => {\n            if key.nulls_first {\n                Ordering::Greater\n            } else {\n                Ordering::Less\n            }\n        }\n        _ => {\n            let ord = super::compare::compare(a, b, key.collation);\n            if key.descending {\n                ord.reverse()\n            } else {\n                ord\n            }\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72162,7 +72182,7 @@
   {
     "id": "vm_row_cursor_compare_key_f720b6c9",
     "file": "src/vm/row/cursor.rs",
-    "line": 1051,
+    "line": 1064,
     "decision": "key.nulls_first",
     "conditions": 1,
     "vectors_required": 2,
@@ -72172,7 +72192,7 @@
   {
     "id": "vm_row_cursor_compare_key_f720b6c9_2",
     "file": "src/vm/row/cursor.rs",
-    "line": 1058,
+    "line": 1071,
     "decision": "key.nulls_first",
     "conditions": 1,
     "vectors_required": 2,
@@ -72182,7 +72202,7 @@
   {
     "id": "vm_row_cursor_compare_key_bbe7391d",
     "file": "src/vm/row/cursor.rs",
-    "line": 1066,
+    "line": 1079,
     "decision": "key.descending",
     "conditions": 1,
     "vectors_required": 2,
@@ -72192,7 +72212,7 @@
   {
     "id": "vm_row_cursor_compare_keys_4659ab60",
     "file": "src/vm/row/cursor.rs",
-    "line": 1080,
+    "line": 1093,
     "decision": "ord != std::cmp::Ordering::Equal",
     "conditions": 1,
     "vectors_required": 2,
@@ -72202,7 +72222,7 @@
   {
     "id": "vm_row_cursor_rewind_16751306",
     "file": "src/vm/row/cursor.rs",
-    "line": 1093,
+    "line": 1106,
     "decision": "!self.sorted",
     "conditions": 1,
     "vectors_required": 2,
@@ -72212,7 +72232,7 @@
   {
     "id": "vm_row_cursor_rewind_9f3577d1",
     "file": "src/vm/row/cursor.rs",
-    "line": 1099,
+    "line": 1112,
     "decision": "self.buffer.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72222,7 +72242,7 @@
   {
     "id": "vm_row_cursor_next_c55efdb7",
     "file": "src/vm/row/cursor.rs",
-    "line": 1111,
+    "line": 1124,
     "decision": "next < self.buffer.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72232,7 +72252,7 @@
   {
     "id": "vm_row_cursor_sorter_insert_2b7178a7",
     "file": "src/vm/row/cursor.rs",
-    "line": 1146,
+    "line": 1159,
     "decision": "let Some(bound) = self.bound",
     "conditions": 1,
     "vectors_required": 2,
@@ -72242,7 +72262,7 @@
   {
     "id": "vm_row_cursor_sorter_insert_e2e03c4c",
     "file": "src/vm/row/cursor.rs",
-    "line": 1147,
+    "line": 1160,
     "decision": "self.buffer.len() > bound",
     "conditions": 1,
     "vectors_required": 2,
@@ -72250,10 +72270,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_cursor_hash_key_value_29b254f7",
+    "id": "vm_row_cursor_hash_key_value_c0ad2d31",
     "file": "src/vm/row/cursor.rs",
-    "line": 1260,
-    "decision": "match value {\n        Value::Null => h.write_u8(0),\n        Value::Integer(i) => {\n            h.write_u8(1);\n            h.write_i64(*i);\n        }\n        Value::Real(r) => {\n            #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]\n            // Same window `compare_int_real` accepts: an in-range real\n            // whose truncation round-trips exactly equals that integer.\n            let as_int = (*r >= -9_223_372_036_854_775_808.0 && *r < 9_223_372_036_854_775_808.0)\n                .then_some(*r as i64)\n                .filter(|i| *i as f64 == *r);\n            match as_int {\n                Some(i) => {\n                    h.write_u8(1);\n                    h.write_i64(i);\n                }\n                None => {\n                    h.write_u8(2);\n                    h.write_u64(if r.is_nan() {\n                        f64::NAN.to_bits()\n                    } else {\n                        r.to_bits()\n                    });\n                }\n            }\n        }\n        Value::Text(s) => {\n            h.write_u8(3);\n            match collation {\n                Collation::Binary => h.write(s.as_bytes()),\n                Collation::NoCase => {\n                    for b in s.bytes() {\n                        h.write_u8(b.to_ascii_lowercase());\n                    }\n                }\n                Collation::RTrim => h.write(s.trim_end_matches(' ').as_bytes()),\n            }\n        }\n        Value::Blob(b) => {\n            h.write_u8(4);\n            h.write(b);\n        }\n    }",
+    "line": 1273,
+    "decision": "match value {\n        Value::Null => h.write_u8(0),\n        Value::Integer(i) => {\n            h.write_u8(1);\n            h.write_i64(*i);\n        }\n        Value::Real(r) => {\n            let as_int = real_as_int(*r);\n            match as_int {\n                Some(i) => {\n                    h.write_u8(1);\n                    h.write_i64(i);\n                }\n                None => {\n                    h.write_u8(2);\n                    h.write_u64(if r.is_nan() {\n                        f64::NAN.to_bits()\n                    } else {\n                        r.to_bits()\n                    });\n                }\n            }\n        }\n        Value::Text(s) => {\n            h.write_u8(3);\n            match collation {\n                Collation::Binary => h.write(s.as_bytes()),\n                Collation::NoCase => {\n                    for b in s.bytes() {\n                        h.write_u8(b.to_ascii_lowercase());\n                    }\n                }\n                Collation::RTrim => h.write(s.trim_end_matches(' ').as_bytes()),\n            }\n        }\n        Value::Blob(b) => {\n            h.write_u8(4);\n            h.write(b);\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -72262,7 +72282,7 @@
   {
     "id": "vm_row_cursor_hash_key_value_c9c09a51",
     "file": "src/vm/row/cursor.rs",
-    "line": 1273,
+    "line": 1281,
     "decision": "match as_int {\n                Some(i) => {\n                    h.write_u8(1);\n                    h.write_i64(i);\n                }\n                None => {\n                    h.write_u8(2);\n                    h.write_u64(if r.is_nan() {\n                        f64::NAN.to_bits()\n                    } else {\n                        r.to_bits()\n                    });\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72272,7 +72292,7 @@
   {
     "id": "vm_row_cursor_hash_key_value_991d96cd",
     "file": "src/vm/row/cursor.rs",
-    "line": 1280,
+    "line": 1288,
     "decision": "r.is_nan()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72282,7 +72302,7 @@
   {
     "id": "vm_row_cursor_hash_key_value_8c042fb0",
     "file": "src/vm/row/cursor.rs",
-    "line": 1290,
+    "line": 1298,
     "decision": "match collation {\n                Collation::Binary => h.write(s.as_bytes()),\n                Collation::NoCase => {\n                    for b in s.bytes() {\n                        h.write_u8(b.to_ascii_lowercase());\n                    }\n                }\n                Collation::RTrim => h.write(s.trim_end_matches(' ').as_bytes()),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72292,7 +72312,7 @@
   {
     "id": "vm_row_cursor_rewind_3cad5db9",
     "file": "src/vm/row/cursor.rs",
-    "line": 1313,
+    "line": 1321,
     "decision": "!self.frozen",
     "conditions": 1,
     "vectors_required": 2,
@@ -72302,7 +72322,7 @@
   {
     "id": "vm_row_cursor_rewind_4659ab60",
     "file": "src/vm/row/cursor.rs",
-    "line": 1319,
+    "line": 1327,
     "decision": "ord != std::cmp::Ordering::Equal",
     "conditions": 1,
     "vectors_required": 2,
@@ -72312,7 +72332,7 @@
   {
     "id": "vm_row_cursor_rewind_6c860d31",
     "file": "src/vm/row/cursor.rs",
-    "line": 1328,
+    "line": 1336,
     "decision": "self.order.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72322,7 +72342,7 @@
   {
     "id": "vm_row_cursor_next_79ed1a0c",
     "file": "src/vm/row/cursor.rs",
-    "line": 1336,
+    "line": 1344,
     "decision": "next < self.order.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72332,7 +72352,7 @@
   {
     "id": "vm_row_cursor_hash_agg_find_5d7fd9e2",
     "file": "src/vm/row/cursor.rs",
-    "line": 1396,
+    "line": 1404,
     "decision": "match self.find_group(hash, &key_values) {\n            Some(idx) => idx,\n            None => {\n                let idx = self.groups.len();\n                self.groups.push(GroupSlot {\n                    row: blob,\n                    key_values,\n                    accumulators: Vec::new(),\n                });\n                self.index.entry(hash).or_default().push(idx);\n                idx\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72342,7 +72362,7 @@
   {
     "id": "vm_row_cursor_hash_agg_step_bcf01a99",
     "file": "src/vm/row/cursor.rs",
-    "line": 1426,
+    "line": 1434,
     "decision": "group.accumulators.len() <= slot",
     "conditions": 1,
     "vectors_required": 2,
@@ -72352,7 +72372,7 @@
   {
     "id": "vm_row_cursor_hash_agg_group_accumulators_dae728d7",
     "file": "src/vm/row/cursor.rs",
-    "line": 1444,
+    "line": 1452,
     "decision": "self.frozen",
     "conditions": 1,
     "vectors_required": 2,
@@ -72362,7 +72382,7 @@
   {
     "id": "vm_row_cursor_auto_index_next_45483803",
     "file": "src/vm/row/cursor.rs",
-    "line": 1570,
+    "line": 1578,
     "decision": "next_pos < len",
     "conditions": 1,
     "vectors_required": 2,
@@ -72372,7 +72392,7 @@
   {
     "id": "vm_row_cursor_rewind_c8cdb147",
     "file": "src/vm/row/cursor.rs",
-    "line": 1617,
+    "line": 1625,
     "decision": "self.entries.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72382,7 +72402,7 @@
   {
     "id": "vm_row_cursor_next_4dc703a2",
     "file": "src/vm/row/cursor.rs",
-    "line": 1629,
+    "line": 1637,
     "decision": "next < self.entries.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -72392,7 +72412,7 @@
   {
     "id": "vm_row_cursor_seek_index_eq_42f4944d",
     "file": "src/vm/row/cursor.rs",
-    "line": 1691,
+    "line": 1699,
     "decision": "match self.entries.get(pos) {\n                Some((k, _))\n                    if compare_keys(k, key, &self.key_cols) == std::cmp::Ordering::Equal =>\n                {\n                    self.pos = Some(pos);\n                    true\n                }\n                _ => {\n                    self.pos = None;\n                    false\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72402,7 +72422,7 @@
   {
     "id": "vm_row_cursor_seek_index_eq_95938265",
     "file": "src/vm/row/cursor.rs",
-    "line": 1693,
+    "line": 1701,
     "decision": "compare_keys(k, key, &self.key_cols) == std::cmp::Ordering::Equal",
     "conditions": 1,
     "vectors_required": 2,
@@ -72412,7 +72432,7 @@
   {
     "id": "vm_row_cursor_seek_index_ge_ee129cdb",
     "file": "src/vm/row/cursor.rs",
-    "line": 1711,
+    "line": 1719,
     "decision": "pos < self.entries.len()",
     "conditions": 1,
     "vectors_required": 2,

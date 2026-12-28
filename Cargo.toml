@@ -684,3 +684,8 @@ debug = "line-tables-only"
 name = "unit_extension_function"
 path = "tests/unit/extension_function_test.rs"
 required-features = ["engine-row", "engine-column"]
+
+[[test]]
+name = "unit_numeric_set_equality"
+path = "tests/unit/numeric_set_equality_test.rs"
+required-features = ["engine-row"]

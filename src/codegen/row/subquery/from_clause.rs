@@ -494,7 +494,7 @@ fn materialize_compound(
         .len()
         .saturating_add(1)
         .saturating_mul(4)
-        .saturating_add(2)
+        .saturating_add(3)
     {
         reg.alloc_cursor();
     }
