@@ -15000,9 +15000,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "codegen_row_subquery_correlation_subquery_hoistable_01b3e0f6",
+    "file": "src/codegen/row/subquery/correlation.rs",
+    "line": 173,
+    "decision": "!subquery.compound.is_empty()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_subquery_correlation_top_level_and_conjuncts_32ed78b7",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 190,
+    "line": 195,
     "decision": "match &expr.kind {\n        ExprKind::Binary {\n            op: BinaryOp::And,\n            lhs,\n            rhs,\n        } => {\n            let mut out = top_level_and_conjuncts(lhs);\n            out.extend(top_level_and_conjuncts(rhs));\n            out\n        }\n        ExprKind::Paren(inner) => top_level_and_conjuncts(inner),\n        _ => vec![expr],\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15012,7 +15022,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_5d8af111",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 223,
+    "line": 228,
     "decision": "match &conjunct.kind {\n        ExprKind::InSubquery { subquery, .. } if subquery_hoistable(subquery, outer_scope) => {\n            let eph_cursor = materialize_in_subquery_index(em, reg, outer_scope, subquery)?;\n            Ok(Some((\n                select_id(subquery),\n                HoistedSubquery::In { eph_cursor },\n            )))\n        }\n        ExprKind::Binary { op, lhs, rhs } if is_comparison_op(*op) => {\n            for side in [lhs.as_ref(), rhs.as_ref()] {\n                if let ExprKind::Subquery(subquery) = &side.kind {\n                    if subquery_hoistable(subquery, outer_scope) {\n                        let dest = compile_scalar_subquery(em, reg, outer_scope, subquery)?;\n                        return Ok(Some((\n                            select_id(subquery),\n                            HoistedSubquery::Scalar { reg: dest },\n                        )));\n                    }\n                }\n            }\n            Ok(None)\n        }\n        // #915: a long `x IN (<integer literals>)` over an integer column\n        // becomes one set built here and a `Found` per row, not a\n        // comparison per member per row (a 1,000-member list over 250k\n        // rows ran past the VM step limit).\n        ExprKind::In { expr, list, .. }\n            if list.len() >= IN_LIST_SET_MIN\n                && list\n                    .iter()\n                    .all(|item| matches!(item.kind, ExprKind::Literal(Literal::Integer(_))))\n                && expr_affinity(outer_scope, expr) == Some(Affinity::Integer) =>\n        {\n            let eph_cursor = materialize_in_literal_set(em, reg, outer_scope, list)?;\n            Ok(Some((\n                in_list_id(conjunct),\n                HoistedSubquery::In { eph_cursor },\n            )))\n        }\n        _ => Ok(None),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -15022,7 +15032,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_16c45122",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 224,
+    "line": 229,
     "decision": "subquery_hoistable(subquery, outer_scope)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15032,7 +15042,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_952d3096",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 231,
+    "line": 236,
     "decision": "is_comparison_op(*op)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15042,7 +15052,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_1ae2d49a",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 250,
+    "line": 255,
     "decision": "list.len() >= IN_LIST_SET_MIN\n                && list\n                    .iter()\n                    .all(|item| matches!(item.kind, ExprKind::Literal(Literal::Integer(_))))\n                && expr_affinity(outer_scope, expr) == Some(Affinity::Integer)",
     "conditions": 3,
     "vectors_required": 4,
@@ -15052,7 +15062,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_b7bae6e4",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 233,
+    "line": 238,
     "decision": "let ExprKind::Subquery(subquery) = &side.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -15062,7 +15072,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_16c45122_2",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 234,
+    "line": 239,
     "decision": "subquery_hoistable(subquery, outer_scope)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15072,7 +15082,7 @@
   {
     "id": "codegen_row_subquery_correlation_hoist_uncorrelated_where_subqueries_d22c2f1a",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 306,
+    "line": 311,
     "decision": "let Some((key, hoisted)) = try_hoist_conjunct(em, reg, outer_scope, conjunct)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -15082,7 +15092,7 @@
   {
     "id": "codegen_row_subquery_correlation_sel_2e123bd1",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 337,
+    "line": 342,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16672,7 +16682,7 @@
   {
     "id": "codegen_row_subquery_scalar_single_result_expr_c879ff44",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 23,
+    "line": 24,
     "decision": "match subselect.columns.as_slice() {\n        [ResultColumn::Expr { expr, .. }] => Ok(expr),\n        _ => Err(CodegenError::Unsupported {\n            reason: \"a scalar/IN subquery must project exactly one expression column\".to_string(),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16682,7 +16692,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_result_exprs_579556fc",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 38,
+    "line": 39,
     "decision": "match c {\n            ResultColumn::Expr { expr, .. } => Ok(expr),\n            _ => Err(CodegenError::Unsupported {\n                reason: \"a multi-column IN subquery's result columns must be plain expressions \\\n                         (no * / table.*)\"\n                    .to_string(),\n            }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16692,8 +16702,78 @@
   {
     "id": "codegen_row_subquery_scalar_compile_contiguous_301bb25e",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 70,
+    "line": 71,
     "decision": "*r != want",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_materialize_compound_expression_a64f6db0",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 97,
+    "decision": "subselect.columns.iter().all(is_expr)\n            && arm.columns.iter().all(is_expr)\n            && arm.columns.len() != subselect.columns.len()",
+    "conditions": 3,
+    "vectors_required": 4,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_materialize_compound_expression_cc3c5578",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 113,
+    "decision": "match columns {\n        Some(expected) if expected != found => Err(CodegenError::Unsupported {\n            reason: format!(\n                \"the subquery must project {expected} column(s), but it projects {found}\"\n            ),\n        }),\n        _ => Ok(cursor),\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_subquery_scalar_materialize_compound_expression_571933c7",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 114,
+    "decision": "expected != found",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_scalar_compound_efe42030",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 129,
+    "decision": "!select.order_by.is_empty() || select.limit.is_some()",
+    "conditions": 2,
+    "vectors_required": 3,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_scalar_compound_3970e1ca",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 140,
+    "decision": "has_union && !ends_in_union",
+    "conditions": 2,
+    "vectors_required": 3,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_materialize_compound_in_set_eba38839",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 187,
+    "decision": "opcode == Opcode::FilterAdd",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_scalar_subquery_75a0d280",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 217,
+    "decision": "!subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -16702,7 +16782,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 90,
+    "line": 229,
     "decision": "!subselect.order_by.is_empty() || subselect.limit.is_some()",
     "conditions": 2,
     "vectors_required": 3,
@@ -16712,7 +16792,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_a854cb38",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 103,
+    "line": 242,
     "decision": "subselect.where_clause.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -16722,7 +16802,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_da51fc79",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 130,
+    "line": 269,
     "decision": "select_has_aggregate(subselect)",
     "conditions": 1,
     "vectors_required": 2,
@@ -16732,7 +16812,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_708a4979",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 156,
+    "line": 295,
     "decision": "try_compile_index_only_count(em, reg, subselect, &schema, cursors, &catalog, &mut sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -16742,7 +16822,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_22c5a5d6",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 160,
+    "line": 299,
     "decision": "try_compile_index_only_sum(em, reg, subselect, &schema, cursors, &mut sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -16752,7 +16832,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_0aa11878",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 208,
+    "line": 347,
     "decision": "let Some(access) = seek_access",
     "conditions": 1,
     "vectors_required": 2,
@@ -16762,7 +16842,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 222,
+    "line": 361,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -16772,8 +16852,18 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_bdd98ba4_2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 247,
+    "line": 386,
     "decision": "let Some(where_expr) = &subselect.where_clause",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_75a0d280",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 428,
+    "decision": "!subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -16782,28 +16872,8 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_5f337291",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 301,
+    "line": 430,
     "decision": "negated",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_subquery_scalar_compile_exists_0aa11878",
-    "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 313,
-    "decision": "let Some(access) = seek_access",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_subquery_scalar_compile_exists_bdd98ba4",
-    "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 336,
-    "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -16812,7 +16882,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_f26d549d",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 350,
+    "line": 441,
     "decision": "let Target::Jump(fl) = exists_false",
     "conditions": 1,
     "vectors_required": 2,
@@ -16822,7 +16892,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 353,
+    "line": 444,
     "decision": "t_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16830,37 +16900,7 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_subquery_scalar_compile_exists_bdd98ba4_2",
-    "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 375,
-    "decision": "let Some(where_expr) = &subselect.where_clause",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_subquery_scalar_compile_exists_f26d549d_2",
-    "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 390,
-    "decision": "let Target::Jump(fl) = exists_false",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f_2",
-    "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 393,
-    "decision": "t_is_new",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_5f337291",
+    "id": "codegen_row_subquery_scalar_compile_exists_5f337291_2",
     "file": "src/codegen/row/subquery/scalar.rs",
     "line": 461,
     "decision": "negated",
@@ -16870,9 +16910,89 @@
     "wildcard_risk": false
   },
   {
+    "id": "codegen_row_subquery_scalar_compile_exists_0aa11878",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 473,
+    "decision": "let Some(access) = seek_access",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_bdd98ba4",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 496,
+    "decision": "let Some(where_expr) = &subselect.where_clause",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_f26d549d_2",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 510,
+    "decision": "let Target::Jump(fl) = exists_false",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f_2",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 513,
+    "decision": "t_is_new",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_bdd98ba4_2",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 535,
+    "decision": "let Some(where_expr) = &subselect.where_clause",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_f26d549d_3",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 550,
+    "decision": "let Target::Jump(fl) = exists_false",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f_3",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 553,
+    "decision": "t_is_new",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_5f337291",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 621,
+    "decision": "negated",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_ce924704",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 466,
+    "line": 626,
     "decision": "match targets.on_null {\n        NullTarget::True => true_label,\n        NullTarget::False => false_label,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16882,7 +17002,7 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_5456fdc6",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 495,
+    "line": 655,
     "decision": "false_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16892,8 +17012,18 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_7d177ee8",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 498,
+    "line": 658,
     "decision": "true_is_new",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_materialize_in_subquery_index_75a0d280",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 708,
+    "decision": "!subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -16902,8 +17032,18 @@
   {
     "id": "codegen_row_subquery_scalar_materialize_in_subquery_index_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 580,
+    "line": 743,
     "decision": "let Some(where_expr) = &subselect.where_clause",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_3aafb071",
+    "file": "src/codegen/row/subquery/scalar.rs",
+    "line": 803,
+    "decision": "subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -16912,7 +17052,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_7fce4a44",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 639,
+    "line": 812,
     "decision": "col_exprs.len() != lhs_exprs.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -16922,7 +17062,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 680,
+    "line": 847,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -16932,7 +17072,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_5f337291",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 717,
+    "line": 892,
     "decision": "negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -16942,7 +17082,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_ce924704",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 722,
+    "line": 897,
     "decision": "match targets.on_null {\n        NullTarget::True => true_label,\n        NullTarget::False => false_label,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16952,7 +17092,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_5456fdc6",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 752,
+    "line": 927,
     "decision": "false_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16962,7 +17102,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_7d177ee8",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 755,
+    "line": 930,
     "decision": "true_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16972,7 +17112,7 @@
   {
     "id": "codegen_row_subquery_scalar_select_61e1dc48",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 789,
+    "line": 964,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(s) => *s,\n            other => panic!(\"failed to parse {sql:?}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16982,7 +17122,7 @@
   {
     "id": "codegen_row_subquery_scalar_scalar_subquery_star_projection_is_unsupported_3350393b",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 928,
+    "line": 1103,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"exactly one expression column\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16992,7 +17132,7 @@
   {
     "id": "codegen_row_subquery_scalar_exists_from_less_is_unsupported_352430e3",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 985,
+    "line": 1160,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"EXISTS (SELECT ...) requires a FROM clause\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17002,7 +17142,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_column_in_subquery_arity_mismatch_is_unsupported_a2b5b755",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1036,
+    "line": 1211,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"left-hand tuple has 2 column(s)\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17012,7 +17152,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_column_in_subquery_star_is_unsupported_a51adcd2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1052,
+    "line": 1227,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"no * / table.*\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17022,7 +17162,7 @@
   {
     "id": "codegen_row_subquery_scalar_sel_2e123bd1",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1085,
+    "line": 1260,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,

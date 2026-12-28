@@ -168,6 +168,11 @@ pub(crate) fn is_comparison_op(op: BinaryOp) -> bool {
 /// (non-joined, single-table) `FROM` this pass can resolve, and it's
 /// not correlated against the enclosing query.
 pub(crate) fn subquery_hoistable(subquery: &Select, outer_scope: &Scope) -> bool {
+    // A compound's arms see only their own tables (#1102), so it is never
+    // correlated: build it once.
+    if !subquery.compound.is_empty() {
+        return true;
+    }
     let Ok(resolved) = resolve_subquery_schema(subquery, &outer_scope.catalog) else {
         return false;
     };

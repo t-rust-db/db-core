@@ -689,3 +689,8 @@ required-features = ["engine-row", "engine-column"]
 name = "unit_numeric_set_equality"
 path = "tests/unit/numeric_set_equality_test.rs"
 required-features = ["engine-row"]
+
+[[test]]
+name = "unit_compound_subquery"
+path = "tests/unit/compound_subquery_test.rs"
+required-features = ["engine-row"]

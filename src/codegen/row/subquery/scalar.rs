@@ -12,7 +12,8 @@ use crate::codegen::row::select::{
     try_compile_index_only_sum, CodegenError, ScanCursors,
 };
 use crate::codegen::row::{CondTargets, Emitter, NullTarget, RegAlloc, Scope, Target};
-use crate::parser::ast::{Expr, ResultColumn, Select};
+use crate::parser::ast::{CompoundOp, Expr, ExprKind, Literal, OrderingTerm, ResultColumn, Select};
+use crate::parser::Span;
 use crate::vm::row::{Instruction, Opcode, P4};
 
 /// A subquery's single projected result-column expression — scalar
@@ -76,6 +77,132 @@ fn compile_contiguous(
     Ok((first, i32::try_from(regs.len()).unwrap_or(0)))
 }
 
+/// Runs every arm of a compound subquery expression into a fresh ephemeral
+/// table and returns its cursor (#1102). `columns`, when the expression
+/// form fixes it, is the number of result columns it needs.
+///
+/// An arm sees only its own tables: an outer reference is refused as an
+/// unknown column, never read as something else.
+fn materialize_compound_expression(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    outer_scope: &Scope,
+    subselect: &Select,
+    columns: Option<usize>,
+) -> Result<i32, CodegenError> {
+    // Bare constant arms are materialized without the compound scan's own
+    // arity check.
+    for arm in &subselect.compound {
+        let is_expr = |column: &ResultColumn| matches!(column, ResultColumn::Expr { .. });
+        if subselect.columns.iter().all(is_expr)
+            && arm.columns.iter().all(is_expr)
+            && arm.columns.len() != subselect.columns.len()
+        {
+            return Err(CodegenError::CompoundColumnMismatch {
+                expected: subselect.columns.len(),
+                found: arm.columns.len(),
+            });
+        }
+    }
+    let cursor = reg.alloc_cursor();
+    reg.enter_expression_source();
+    let materialized =
+        super::materialize_from_subquery(em, reg, subselect, &outer_scope.catalog, cursor);
+    reg.leave_expression_source();
+    let found = materialized?.columns.len();
+    match columns {
+        Some(expected) if expected != found => Err(CodegenError::Unsupported {
+            reason: format!(
+                "the subquery must project {expected} column(s), but it projects {found}"
+            ),
+        }),
+        _ => Ok(cursor),
+    }
+}
+
+/// The compound a scalar subquery reads its one row from, so that it is the
+/// row sqlite3 returns. Without `ORDER BY` or `LIMIT` sqlite3 takes the
+/// first row in arm order, deduplicating nothing; but where `UNION ALL` arms
+/// follow a `UNION` it merges them in sorted order.
+fn scalar_compound(subselect: &Select) -> Select {
+    let mut select = subselect.clone();
+    if !select.order_by.is_empty() || select.limit.is_some() {
+        return select;
+    }
+    let ends_in_union = select
+        .compound
+        .last()
+        .is_some_and(|arm| arm.op == CompoundOp::Union);
+    let has_union = select
+        .compound
+        .iter()
+        .any(|arm| arm.op == CompoundOp::Union);
+    if has_union && !ends_in_union {
+        let span = Span::default();
+        select.order_by.push(OrderingTerm {
+            expr: Expr {
+                kind: ExprKind::Literal(Literal::Integer(1)),
+                span,
+            },
+            desc: None,
+            nulls_last: None,
+        });
+    } else {
+        for arm in &mut select.compound {
+            arm.op = CompoundOp::UnionAll;
+        }
+    }
+    select
+}
+
+/// Fills a fresh ephemeral membership index with every row of a compound
+/// `IN` subquery of `columns` columns, returning its cursor.
+fn materialize_compound_in_set(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    outer_scope: &Scope,
+    subselect: &Select,
+    columns: usize,
+) -> Result<i32, CodegenError> {
+    let rows = materialize_compound_expression(em, reg, outer_scope, subselect, Some(columns))?;
+    let eph_cursor = reg.alloc_cursor();
+    em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
+    let scan_end = em.new_label();
+    let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, rows, 0, 0));
+    em.patch_p2(rewind_addr, scan_end);
+    let loop_start = em.new_label();
+    em.place(loop_start);
+    let first = reg.peek();
+    for column in 0..columns {
+        let value = reg.alloc();
+        em.emit(Instruction::new(
+            Opcode::Column,
+            rows,
+            i32::try_from(column).unwrap_or(i32::MAX),
+            value,
+        ));
+    }
+    let count = i64::try_from(columns).unwrap_or(i64::MAX);
+    for opcode in [Opcode::FilterAdd, Opcode::IdxInsert] {
+        let (p2, p3) = if opcode == Opcode::FilterAdd {
+            (0, first)
+        } else {
+            (first, 0)
+        };
+        em.emit(Instruction::with_p4(
+            opcode,
+            eph_cursor,
+            p2,
+            p3,
+            P4::Int(count),
+        ));
+    }
+    let next_addr = em.emit(Instruction::new(Opcode::Next, rows, 0, 0));
+    em.patch_p2(next_addr, loop_start);
+    em.place(scan_end);
+    Ok(eph_cursor)
+}
+
 /// Compiles a scalar subquery `(SELECT ...)` (#238) into a fresh
 /// register: NULL if the subquery yields zero rows, otherwise its
 /// first result column's value from the *first* row returned (matching
@@ -87,6 +214,18 @@ pub(crate) fn compile_scalar_subquery(
     outer_scope: &Scope,
     subselect: &Select,
 ) -> Result<i32, CodegenError> {
+    if !subselect.compound.is_empty() {
+        let dest = reg.alloc();
+        em.emit(Instruction::new(Opcode::Null, 0, dest, 0));
+        let select = scalar_compound(subselect);
+        let rows = materialize_compound_expression(em, reg, outer_scope, &select, Some(1))?;
+        let end_label = em.new_label();
+        let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, rows, 0, 0));
+        em.patch_p2(rewind_addr, end_label);
+        em.emit(Instruction::new(Opcode::Column, rows, 0, dest));
+        em.place(end_label);
+        return Ok(dest);
+    }
     if !subselect.order_by.is_empty() || subselect.limit.is_some() {
         return Err(CodegenError::Unsupported {
             reason: "ORDER BY/LIMIT in a scalar subquery is not yet supported".to_string(),
@@ -286,6 +425,27 @@ pub(crate) fn compile_exists(
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
+    if !subselect.compound.is_empty() {
+        let rows = materialize_compound_expression(em, reg, outer_scope, subselect, None)?;
+        let (exists_true, exists_false) = if negated {
+            (targets.on_false, targets.on_true)
+        } else {
+            (targets.on_true, targets.on_false)
+        };
+        let (t_label, t_is_new) = crate::codegen::row::expr::ensure_label(em, exists_true);
+        let not_found = em.new_label();
+        let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, rows, 0, 0));
+        em.patch_p2(rewind_addr, not_found);
+        em.goto(t_label);
+        em.place(not_found);
+        if let Target::Jump(fl) = exists_false {
+            em.goto(fl);
+        }
+        if t_is_new {
+            em.place(t_label);
+        }
+        return Ok(());
+    }
     let catalog = outer_scope.catalog.clone();
     let resolved = resolve_subquery_schema(subselect, &catalog)?;
     let Some(schema) = resolved else {
@@ -545,6 +705,9 @@ pub(super) fn materialize_in_subquery_index(
     outer_scope: &Scope,
     subselect: &Select,
 ) -> Result<i32, CodegenError> {
+    if !subselect.compound.is_empty() {
+        return materialize_compound_in_set(em, reg, outer_scope, subselect, 1);
+    }
     let catalog = outer_scope.catalog.clone();
     let resolved = resolve_subquery_schema(subselect, &catalog)?;
     let Some(schema) = resolved else {
@@ -628,89 +791,101 @@ pub(crate) fn compile_in_subquery_multi(
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
-    let catalog = outer_scope.catalog.clone();
-    let resolved = resolve_subquery_schema(subselect, &catalog)?;
-    let Some(schema) = resolved else {
-        return Err(CodegenError::Unsupported {
-            reason: "IN (SELECT ...) requires a FROM clause".to_string(),
-        });
+    let lhs = |em: &mut Emitter, reg: &mut RegAlloc| {
+        compile_contiguous(
+            em,
+            reg,
+            outer_scope,
+            lhs_exprs.iter(),
+            "multi-column IN's left-hand tuple",
+        )
     };
-    let col_exprs = multi_result_exprs(subselect)?;
-    if col_exprs.len() != lhs_exprs.len() {
-        return Err(CodegenError::Unsupported {
-            reason: format!(
+    let (l_first, l_count, eph_cursor) = if subselect.compound.is_empty() {
+        let catalog = outer_scope.catalog.clone();
+        let resolved = resolve_subquery_schema(subselect, &catalog)?;
+        let Some(schema) = resolved else {
+            return Err(CodegenError::Unsupported {
+                reason: "IN (SELECT ...) requires a FROM clause".to_string(),
+            });
+        };
+        let col_exprs = multi_result_exprs(subselect)?;
+        if col_exprs.len() != lhs_exprs.len() {
+            return Err(CodegenError::Unsupported {
+                reason: format!(
                 "multi-column IN: left-hand tuple has {} column(s) but the subquery projects {}",
                 lhs_exprs.len(),
                 col_exprs.len()
             ),
-        });
-    }
-    let sub_cursor = reg.alloc_cursor();
-    let sub_scope = Scope::single(&schema, sub_cursor)
-        .with_catalog(catalog)
-        .with_outer(outer_scope.clone());
+            });
+        }
+        let sub_cursor = reg.alloc_cursor();
+        let sub_scope = Scope::single(&schema, sub_cursor)
+            .with_catalog(catalog)
+            .with_outer(outer_scope.clone());
 
-    let (l_first, l_count) = compile_contiguous(
-        em,
-        reg,
-        outer_scope,
-        lhs_exprs.iter(),
-        "multi-column IN's left-hand tuple",
-    )?;
+        let (l_first, l_count) = lhs(em, reg)?;
 
-    let eph_cursor = reg.alloc_cursor();
-    em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
+        let eph_cursor = reg.alloc_cursor();
+        em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
 
-    // #940: a table, or a FROM-subquery materialized.
-    super::open_subquery_source(
-        em,
-        reg,
-        subselect,
-        &schema,
-        &outer_scope.catalog,
-        sub_cursor,
-    )?;
-    let scan_end = em.new_label();
-    let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, sub_cursor, 0, 0));
-    em.patch_p2(rewind_addr, scan_end);
-    let loop_start = em.new_label();
-    em.place(loop_start);
+        // #940: a table, or a FROM-subquery materialized.
+        super::open_subquery_source(
+            em,
+            reg,
+            subselect,
+            &schema,
+            &outer_scope.catalog,
+            sub_cursor,
+        )?;
+        let scan_end = em.new_label();
+        let rewind_addr = em.emit(Instruction::new(Opcode::Rewind, sub_cursor, 0, 0));
+        em.patch_p2(rewind_addr, scan_end);
+        let loop_start = em.new_label();
+        em.place(loop_start);
 
-    let skip = em.new_label();
-    if let Some(where_expr) = &subselect.where_clause {
-        compile_cond(
+        let skip = em.new_label();
+        if let Some(where_expr) = &subselect.where_clause {
+            compile_cond(
+                em,
+                reg,
+                &sub_scope,
+                where_expr,
+                CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+            )?;
+        }
+        let (v_first, v_count) = compile_contiguous(
             em,
             reg,
             &sub_scope,
-            where_expr,
-            CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+            col_exprs.iter().copied(),
+            "multi-column IN's subquery projection",
         )?;
-    }
-    let (v_first, v_count) = compile_contiguous(
-        em,
-        reg,
-        &sub_scope,
-        col_exprs.iter().copied(),
-        "multi-column IN's subquery projection",
-    )?;
-    em.emit(Instruction::with_p4(
-        Opcode::FilterAdd,
-        eph_cursor,
-        0,
-        v_first,
-        P4::Int(v_count.into()),
-    ));
-    em.emit(Instruction::with_p4(
-        Opcode::IdxInsert,
-        eph_cursor,
-        v_first,
-        0,
-        P4::Int(v_count.into()),
-    ));
-    em.place(skip);
-    let next_addr = em.emit(Instruction::new(Opcode::Next, sub_cursor, 0, 0));
-    em.patch_p2(next_addr, loop_start);
-    em.place(scan_end);
+        em.emit(Instruction::with_p4(
+            Opcode::FilterAdd,
+            eph_cursor,
+            0,
+            v_first,
+            P4::Int(v_count.into()),
+        ));
+        em.emit(Instruction::with_p4(
+            Opcode::IdxInsert,
+            eph_cursor,
+            v_first,
+            0,
+            P4::Int(v_count.into()),
+        ));
+        em.place(skip);
+        let next_addr = em.emit(Instruction::new(Opcode::Next, sub_cursor, 0, 0));
+        em.patch_p2(next_addr, loop_start);
+        em.place(scan_end);
+
+        (l_first, l_count, eph_cursor)
+    } else {
+        let (l_first, l_count) = lhs(em, reg)?;
+        let eph_cursor =
+            materialize_compound_in_set(em, reg, outer_scope, subselect, lhs_exprs.len())?;
+        (l_first, l_count, eph_cursor)
+    };
 
     let (true_label, true_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_true);
     let (false_label, false_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_false);
