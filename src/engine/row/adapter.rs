@@ -29,7 +29,8 @@ use crate::vm::row::{
 use crate::storage::row::btree::{self, IndexCursor, IndexRow, Payload, TableCursor};
 use crate::storage::row::header::{DatabaseHeader, JournalMode, SynchronousMode};
 use crate::storage::row::record::{
-    decode_record, decode_serial_value, parse_header_checked_into, parse_header_into, Value,
+    compare_serial_value, decode_record, decode_serial_value, parse_header_checked_into,
+    parse_header_into, Value,
 };
 use crate::storage::row::vfs::{PageError, PageSource};
 
@@ -379,6 +380,27 @@ impl IndexCursorAdapter {
         }
     }
 
+    /// Column `col` of the current entry against `probe`; `None` when it
+    /// does not decode. Under BINARY nothing is copied out of the entry.
+    fn compare_column(&self, col: usize, probe: &Value, collation: Collation) -> Option<Ordering> {
+        if collation == Collation::Binary {
+            let row = self.current.as_ref()?;
+            if let Some(&(serial_type, offset)) = self.entries.get(col) {
+                return compare_serial_value(
+                    serial_type,
+                    &row.payload,
+                    offset,
+                    self.header.text_encoding,
+                    probe,
+                    |a, b| compare(a, b, Collation::Binary),
+                )
+                .ok();
+            }
+        }
+        let key = self.decode_column(col).ok()??;
+        Some(compare(&key, probe, collation))
+    }
+
     /// sqlite-rs `decode_leading_columns`: the entry's first `probe.len()`
     /// columns compared to `probe` under `collations`, or `None` when the
     /// entry has no trailing rowid column beyond them. Only those leading
@@ -400,8 +422,7 @@ impl IndexCursorAdapter {
             // The header was checked when the cursor was positioned, so a
             // body that still fails to decode (invalid text) has no
             // ordering: report "no entry" rather than a wrong one.
-            let key = self.decode_column(col).ok()??;
-            let mut ordering = compare(&key, p, c);
+            let mut ordering = self.compare_column(col, p, c)?;
             if self.desc.get(col).copied().unwrap_or(false) {
                 ordering = ordering.reverse();
             }

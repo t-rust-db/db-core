@@ -1,5 +1,6 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 use super::error::RecordError;
@@ -307,6 +308,76 @@ fn serial_type_len(serial_type: u64) -> usize {
         // which is `(n - 12) >> 1` either way.
         None => (serial_type.wrapping_sub(12) >> 1) as usize,
     }
+}
+
+/// How the column of serial type `serial_type` at `pos` of `buf` orders
+/// against `other` under `values`, which must order text by its bytes.
+/// UTF-8 text is compared where it lies, so nothing is allocated for it.
+pub(crate) fn compare_serial_value(
+    serial_type: u64,
+    buf: &[u8],
+    pos: usize,
+    encoding: TextEncoding,
+    other: &Value,
+    values: fn(&Value, &Value) -> Ordering,
+) -> Result<Ordering, RecordError> {
+    if let Value::Text(other) = other {
+        if encoding == TextEncoding::Utf8 && serial_type >= 13 && serial_type % 2 == 1 {
+            let bytes = take(buf, pos, serial_type_len(serial_type))?;
+            let text = std::str::from_utf8(bytes).map_err(|_| RecordError::InvalidUtf8)?;
+            return Ok(text.as_bytes().cmp(other.as_bytes()));
+        }
+    }
+    let (value, _) = decode_serial_value(serial_type, buf, pos, encoding)?;
+    Ok(values(&value, other))
+}
+
+/// How the key record `payload` orders against `target`, column `i` reversed
+/// when `desc[i]`; with the shared columns equal, the shorter key is less.
+/// Decodes only up to the first column that differs.
+pub(crate) fn compare_record(
+    payload: &[u8],
+    target: &[Value],
+    desc: &[bool],
+    encoding: TextEncoding,
+    values: fn(&Value, &Value) -> Ordering,
+) -> Result<Ordering, RecordError> {
+    let (header_len, n) = decode_varint_at(payload, 0)?;
+    let header_len = usize::try_from(header_len).unwrap_or(usize::MAX);
+    if header_len < n {
+        return Err(RecordError::HeaderTooShort {
+            declared: header_len,
+            varint_len: n,
+        });
+    }
+    let mut pos = n;
+    let mut body_pos = header_len;
+    let mut columns = 0usize;
+    while pos < header_len {
+        let (serial_type, len) = decode_varint_at(payload, pos)?;
+        if pos.saturating_add(len) > header_len {
+            return Err(RecordError::HeaderOverrun {
+                offset: pos,
+                header_len,
+            });
+        }
+        pos = pos.saturating_add(len);
+        if let Some(other) = target.get(columns) {
+            let ordering =
+                compare_serial_value(serial_type, payload, body_pos, encoding, other, values)?;
+            if !ordering.is_eq() {
+                let reversed = desc.get(columns).copied().unwrap_or(false);
+                return Ok(if reversed {
+                    ordering.reverse()
+                } else {
+                    ordering
+                });
+            }
+        }
+        columns = columns.saturating_add(1);
+        body_pos = body_pos.saturating_add(serial_type_len(serial_type));
+    }
+    Ok(columns.cmp(&target.len()))
 }
 
 /// `decode_varint`, but against `buf` starting at absolute offset `pos`,
