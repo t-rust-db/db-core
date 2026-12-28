@@ -222,6 +222,11 @@ fn check_index_expression(index: &str, expr: &Expr) -> Result<(), CodegenError> 
             {
                 Some("non-deterministic functions")
             }
+            ExprKind::FunctionCall { name, args, .. }
+                if crate::functions::extension::is_non_deterministic(name, args.len()) =>
+            {
+                Some("non-deterministic functions")
+            }
             _ => None,
         };
         if let Some(what) = prohibited {

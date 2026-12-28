@@ -679,3 +679,8 @@ mod_module_files = "deny"
 # without changing codegen, so timings stay comparable (ADR 0015, tier 6).
 [profile.bench]
 debug = "line-tables-only"
+
+[[test]]
+name = "unit_extension_function"
+path = "tests/unit/extension_function_test.rs"
+required-features = ["engine-row", "engine-column"]
