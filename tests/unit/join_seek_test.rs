@@ -217,6 +217,26 @@ fn the_plan_names_the_seek_the_program_makes() {
     assert!(!full.contains("SEARCH"), "{full}");
 }
 
+#[test]
+fn where_terms_tested_before_the_inner_loops() {
+    let (_db, mut e) = seeded("pushdown");
+    for sql in [
+        "SELECT a.id, b.id, c.id FROM {t} a JOIN {t} b ON b.src = a.src JOIN p c ON c.id = b.id \
+         WHERE a.id < b.id AND a.kind <> 'z'",
+        "SELECT p.id, j.id, q.id FROM p JOIN {t} j ON j.src = p.n JOIN p q ON q.id = j.id \
+         WHERE p.n = 1 AND j.kind IN ('a', 'c') AND q.id BETWEEN 1 AND 5",
+        "SELECT p.id, j.id, q.id FROM p LEFT JOIN {t} j ON j.src = p.n JOIN p q ON q.id = p.id \
+         WHERE p.n IS NOT NULL AND j.kind IS NULL",
+        "SELECT a.id, b.id, c.id FROM {t} a JOIN p b ON b.n = a.src LEFT JOIN p c ON c.id = a.id \
+         WHERE a.num > 1 AND b.id > 1 AND c.n IS NULL",
+        "SELECT a.id, b.id FROM {t} a JOIN {t} b ON b.src = a.src WHERE a.rowid > 0 AND a.src = 1",
+        "SELECT p.id, j.id FROM {t} j RIGHT JOIN p ON j.src = p.n JOIN p q ON q.id = p.id \
+         WHERE p.n > 0",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
 /// The sorted and grouped joins buffer rows flat, where a rowid no
 /// column holds needs a slot of its own.
 #[test]
