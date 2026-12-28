@@ -112,6 +112,9 @@ pub(super) fn compile_full_join_two_table(
         vec![std::collections::HashSet::new(); 2];
     let left = std::slice::from_ref(&binding_a);
     let constraint = resolve_join_constraint(join, left, &binding_b, 1, &mut dedup_star)?;
+    if let Some(first) = dedup_star.first_mut() {
+        first.insert(KEEPS_BOTH_SIDES.to_string());
+    }
 
     let full_scope = Scope {
         tables: bindings.clone(),

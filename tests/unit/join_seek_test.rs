@@ -263,3 +263,31 @@ fn is_compares_under_affinity_and_collation() {
         check(&mut e, sql);
     }
 }
+
+/// An unqualified name joined by `USING`/`NATURAL` is one column.
+#[test]
+fn a_using_column_needs_no_qualifier() {
+    let (_db, mut e) = seeded("using");
+    e.run_query(
+        "CREATE TABLE ua(k INTEGER, x INTEGER); CREATE TABLE ub(k INTEGER, y INTEGER); \
+         INSERT INTO ua VALUES (1, 10), (2, 20), (3, 30); \
+         INSERT INTO ub VALUES (1, 100), (1, 101), (3, 300), (4, 400)",
+    )
+    .expect("create");
+    for sql in [
+        "SELECT k, x, y FROM ua JOIN ub USING (k) WHERE k = 1",
+        "SELECT k, y FROM ua LEFT JOIN ub USING (k) ORDER BY k, y",
+        "SELECT k, count(*) FROM ua NATURAL JOIN ub GROUP BY k HAVING k > 0",
+        "SELECT a.k, k FROM ua a JOIN ua b USING (k) JOIN ub c USING (k) WHERE k < 3",
+    ] {
+        check(&mut e, sql);
+    }
+    // sqlite3 coalesces these, which is not supported: refused, not wrong.
+    for sql in [
+        "SELECT k FROM ua RIGHT JOIN ub USING (k)",
+        "SELECT k FROM ua FULL JOIN ub USING (k)",
+        "SELECT k FROM ua JOIN ub USING (k) JOIN ua z ON 1",
+    ] {
+        assert!(e.run_query(sql).is_err(), "{sql}");
+    }
+}
