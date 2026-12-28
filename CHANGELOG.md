@@ -4,6 +4,13 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.248.1] - 2026-12-28
+
+### Fixed
+- `IN` and `DISTINCT` match an integer with an equal real value, and `UNION` removes such duplicates (#1101).
+- A compound `SELECT` used in `IN`, `EXISTS` or as a scalar subquery runs every arm, also in `DELETE` and `UPDATE` (#1102).
+- `IN` and `NOT IN` over a subquery return unknown where sqlite3 does when a NULL is involved (#1104).
+
 ## [0.248.0] - 2026-12-28
 
 ### Changed

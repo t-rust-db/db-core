@@ -9,7 +9,7 @@ use super::from_clause::resolve_subquery_schema;
 use super::scalar::{
     compile_scalar_subquery, materialize_in_literal_set, materialize_in_subquery_index,
 };
-use super::{select_id, HoistedSubquery};
+use super::{select_id, HoistedSet, HoistedSubquery};
 use crate::codegen::row::expr::expr_affinity;
 use crate::codegen::row::select::CodegenError;
 use crate::codegen::row::TableSchema;
@@ -168,6 +168,11 @@ pub(crate) fn is_comparison_op(op: BinaryOp) -> bool {
 /// (non-joined, single-table) `FROM` this pass can resolve, and it's
 /// not correlated against the enclosing query.
 pub(crate) fn subquery_hoistable(subquery: &Select, outer_scope: &Scope) -> bool {
+    // A compound's arms see only their own tables (#1102), so it is never
+    // correlated: build it once.
+    if !subquery.compound.is_empty() {
+        return true;
+    }
     let Ok(resolved) = resolve_subquery_schema(subquery, &outer_scope.catalog) else {
         return false;
     };
@@ -222,10 +227,14 @@ fn try_hoist_conjunct(
 ) -> Result<Option<(usize, HoistedSubquery)>, CodegenError> {
     match &conjunct.kind {
         ExprKind::InSubquery { subquery, .. } if subquery_hoistable(subquery, outer_scope) => {
-            let eph_cursor = materialize_in_subquery_index(em, reg, outer_scope, subquery)?;
+            let (eph_cursor, nonempty) =
+                materialize_in_subquery_index(em, reg, outer_scope, subquery)?;
             Ok(Some((
                 select_id(subquery),
-                HoistedSubquery::In { eph_cursor },
+                HoistedSubquery::In(HoistedSet {
+                    eph_cursor,
+                    nonempty: Some(nonempty),
+                }),
             )))
         }
         ExprKind::Binary { op, lhs, rhs } if is_comparison_op(*op) => {
@@ -256,7 +265,10 @@ fn try_hoist_conjunct(
             let eph_cursor = materialize_in_literal_set(em, reg, outer_scope, list)?;
             Ok(Some((
                 in_list_id(conjunct),
-                HoistedSubquery::In { eph_cursor },
+                HoistedSubquery::In(HoistedSet {
+                    eph_cursor,
+                    nonempty: None,
+                }),
             )))
         }
         _ => Ok(None),
