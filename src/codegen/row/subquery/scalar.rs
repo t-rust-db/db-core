@@ -215,6 +215,8 @@ pub(crate) fn compile_scalar_subquery(
             sub_cursor,
             value_reg,
             end_label,
+            &schema,
+            false,
             |em, reg, skip| {
                 // The seek only narrows the search: `WHERE` decides.
                 if let Some(where_expr) = &subselect.where_clause {
@@ -328,6 +330,8 @@ pub(crate) fn compile_exists(
             sub_cursor,
             value_reg,
             not_found,
+            &schema,
+            false,
             |em, reg, skip| {
                 if let Some(where_expr) = &subselect.where_clause {
                     compile_cond(

@@ -260,6 +260,25 @@ impl Emitter {
         self.instructions.len()
     }
 
+    /// The instructions emitted from `start` on, with their addresses,
+    /// for a rewrite that needs to see the whole of a loop body.
+    pub(crate) fn emitted_from(
+        &mut self,
+        start: usize,
+    ) -> impl Iterator<Item = (usize, &mut Instruction)> {
+        self.instructions.iter_mut().enumerate().skip(start)
+    }
+
+    /// Turns the instruction at `addr` into one that does nothing,
+    /// dropping the jump it had still to be patched with.
+    pub(crate) fn erase(&mut self, addr: usize) {
+        self.patches.retain(|(at, _)| *at != addr);
+        let next = i32::try_from(addr.saturating_add(1)).unwrap_or(i32::MAX);
+        if let Some(instr) = self.instructions.get_mut(addr) {
+            *instr = Instruction::new(Opcode::Goto, 0, next, 0);
+        }
+    }
+
     pub(crate) fn new_label(&mut self) -> Label {
         let label = Label(self.next_label);
         self.next_label = self.next_label.saturating_add(1);

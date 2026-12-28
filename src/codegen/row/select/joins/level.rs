@@ -3,12 +3,80 @@
 use super::super::join_access::{
     choose_auto_index_probe, choose_join_access, emit_join_row, emit_seek,
 };
+use super::super::join_order::referenced_binding_indices;
 use super::super::limit_scan::{emit_limit_guard, emit_offset_guard, LimitState};
 use super::super::projection::{emit_dedup_check, joined_result_collations};
 use super::super::range_scan::conjuncts;
 use super::super::*;
 use super::{join_scope, synthesize_equality_constraint};
-use crate::parser::ast::Join;
+use crate::parser::ast::{BinaryOp, Join};
+
+/// Whether `term` only compares columns, literals and parameters, so it
+/// may be tested before the innermost level: it cannot raise, call a
+/// function or open a subquery.
+fn is_plain(term: &Expr) -> bool {
+    match &term.kind {
+        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => true,
+        ExprKind::Paren(expr)
+        | ExprKind::IsNull { expr, .. }
+        | ExprKind::Collate { expr, .. }
+        | ExprKind::Unary { expr, .. } => is_plain(expr),
+        ExprKind::Binary { op, lhs, rhs } => {
+            matches!(
+                op,
+                BinaryOp::Or
+                    | BinaryOp::And
+                    | BinaryOp::Eq
+                    | BinaryOp::Ne
+                    | BinaryOp::Lt
+                    | BinaryOp::Le
+                    | BinaryOp::Gt
+                    | BinaryOp::Ge
+            ) && is_plain(lhs)
+                && is_plain(rhs)
+        }
+        ExprKind::Is { lhs, rhs, .. } => is_plain(lhs) && is_plain(rhs),
+        ExprKind::Between { expr, lo, hi, .. } => is_plain(expr) && is_plain(lo) && is_plain(hi),
+        ExprKind::In { expr, list, .. } => is_plain(expr) && list.iter().all(is_plain),
+        _ => false,
+    }
+}
+
+/// The execution level at which every column of `term` is first
+/// positioned, or `None` when `term` is not plain or names a column no
+/// binding has (an outer query's, or a bare `rowid`).
+fn ready_level(term: &Expr, bindings: &[TableBinding], pos_of: &[usize]) -> Option<usize> {
+    if !is_plain(term) || !columns_resolve(term, bindings) {
+        return None;
+    }
+    referenced_binding_indices(term, bindings)
+        .into_iter()
+        .filter_map(|i| pos_of.get(i).copied())
+        .max()
+}
+
+/// Whether every column named in a plain `term` belongs to a binding.
+fn columns_resolve(term: &Expr, bindings: &[TableBinding]) -> bool {
+    match &term.kind {
+        ExprKind::Column { .. } => !referenced_binding_indices(term, bindings).is_empty(),
+        ExprKind::Paren(expr)
+        | ExprKind::IsNull { expr, .. }
+        | ExprKind::Collate { expr, .. }
+        | ExprKind::Unary { expr, .. } => columns_resolve(expr, bindings),
+        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {
+            columns_resolve(lhs, bindings) && columns_resolve(rhs, bindings)
+        }
+        ExprKind::Between { expr, lo, hi, .. } => {
+            columns_resolve(expr, bindings)
+                && columns_resolve(lo, bindings)
+                && columns_resolve(hi, bindings)
+        }
+        ExprKind::In { expr, list, .. } => {
+            columns_resolve(expr, bindings) && list.iter().all(|e| columns_resolve(e, bindings))
+        }
+        _ => true,
+    }
+}
 
 /// Resolves one `Join`'s constraint into an `ON`-equivalent `Expr` (or
 /// `None` for an unconditional `CROSS`/no-shared-column `NATURAL` join):
@@ -299,6 +367,8 @@ where
                 cursor,
                 value_reg,
                 miss,
+                &binding.schema,
+                true,
                 |em, reg, row_skip| {
                     emit_level_row(
                         em,
@@ -510,8 +580,8 @@ where
 }
 
 /// One positioned row of `level`: its [`LevelCheck`]s (jumping to
-/// `skip` on the first that fails, marking "matched" otherwise), then the
-/// next level. Every access path ends here, so a seek need only yield a
+/// `skip` on the first that fails, marking "matched" otherwise), the
+/// `WHERE` conjuncts whose columns are complete here, then the next level. Every access path ends here, so a seek need only yield a
 /// superset of the matching rows.
 #[allow(clippy::too_many_arguments)]
 fn emit_level_row<L>(
@@ -554,6 +624,23 @@ where
                         .to_string(),
                 })?;
             em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
+        }
+    }
+    // After the matched registers: a row `WHERE` rejects still matched its
+    // `ON`. The innermost level leaves these to the full `WHERE`.
+    let where_terms = levels.get(level).map_or(&[][..], |plan| &plan.where_terms);
+    if level.saturating_add(1) < exec_bindings.len() {
+        for term in where_terms {
+            if ready_level(term, orig_bindings, pos_of) == Some(level) {
+                let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
+                compile_cond(
+                    em,
+                    reg,
+                    &scope,
+                    term,
+                    CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                )?;
+            }
         }
     }
     compile_join_level_traverse(

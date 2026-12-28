@@ -15,8 +15,13 @@
 
 use std::path::PathBuf;
 
+use db_core::codegen::row::dispatch::compile_statement;
+use db_core::codegen::row::TableSchema;
 use db_core::engine::row::RowEngine;
 use db_core::engine::{Cell, Engine};
+use db_core::schema::{IndexSchema, IndexedColumn};
+use db_core::value::Collation;
+use db_core::vm::row::Opcode;
 
 const FIXTURE: &str = "tests/fixtures/btrees/table_single_page.db";
 
@@ -215,6 +220,120 @@ fn the_plan_names_the_seek_the_program_makes() {
     }
     let full = plan(&e, "SELECT p.id FROM p FULL JOIN {t} j ON j.id = p.n");
     assert!(!full.contains("SEARCH"), "{full}");
+}
+
+#[test]
+fn where_terms_tested_before_the_inner_loops() {
+    let (_db, mut e) = seeded("pushdown");
+    for sql in [
+        "SELECT a.id, b.id, c.id FROM {t} a JOIN {t} b ON b.src = a.src JOIN p c ON c.id = b.id \
+         WHERE a.id < b.id AND a.kind <> 'z'",
+        "SELECT p.id, j.id, q.id FROM p JOIN {t} j ON j.src = p.n JOIN p q ON q.id = j.id \
+         WHERE p.n = 1 AND j.kind IN ('a', 'c') AND q.id BETWEEN 1 AND 5",
+        "SELECT p.id, j.id, q.id FROM p LEFT JOIN {t} j ON j.src = p.n JOIN p q ON q.id = p.id \
+         WHERE p.n IS NOT NULL AND j.kind IS NULL",
+        "SELECT a.id, b.id, c.id FROM {t} a JOIN p b ON b.n = a.src LEFT JOIN p c ON c.id = a.id \
+         WHERE a.num > 1 AND b.id > 1 AND c.n IS NULL",
+        "SELECT a.id, b.id FROM {t} a JOIN {t} b ON b.src = a.src WHERE a.rowid > 0 AND a.src = 1",
+        "SELECT p.id, j.id FROM {t} j RIGHT JOIN p ON j.src = p.n JOIN p q ON q.id = p.id \
+         WHERE p.n > 0",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
+#[test]
+fn a_sorted_join_keeps_every_column_it_reads() {
+    let (_db, mut e) = seeded("sorted");
+    for sql in [
+        "SELECT j.kind, p.id FROM p JOIN {t} j ON j.src = p.n ORDER BY j.num, p.t",
+        "SELECT p.x FROM p JOIN {t} j ON j.src = p.n ORDER BY 1 DESC",
+        "SELECT j.name AS z, p.n + j.id FROM p JOIN {t} j ON j.src = p.n ORDER BY z, p.id + j.id",
+        "SELECT DISTINCT j.src FROM p LEFT JOIN {t} j ON j.src = p.n ORDER BY j.src",
+        "SELECT j.*, p.n FROM p JOIN {t} j ON j.src = p.n ORDER BY p.id",
+        "SELECT (j.c) COLLATE NOCASE, j.id FROM p JOIN {t} j ON j.id = p.id ORDER BY j.kind, 2",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
+#[test]
+fn reads_an_index_covers_match_reads_of_the_table() {
+    let (_db, mut e) = seeded("covering");
+    e.run_query(
+        "CREATE INDEX k_cover ON k(num, c, kind); \
+         CREATE TABLE r(a INTEGER, v REAL, w TEXT); CREATE INDEX r_av ON r(a, v); \
+         INSERT INTO r VALUES (1, 1, 'x'), (2, 2.5, 'y'), (3, 0.0, NULL), (1, NULL, 'z')",
+    )
+    .expect("create");
+    for sql in [
+        "SELECT p.id, j.src, j.id FROM p JOIN {t} j ON j.src = p.n",
+        "SELECT p.id, j.rowid, j.num, j.c, j.kind FROM p JOIN {t} j ON j.num = p.n",
+        "SELECT p.id, j.num, j.name FROM p JOIN {t} j ON j.num = p.n",
+        "SELECT p.id, j.num FROM p LEFT JOIN {t} j ON j.num = p.n ORDER BY j.c, p.id",
+        "SELECT p.id, count(j.kind), min(j.c) FROM p JOIN {t} j ON j.num = p.n GROUP BY p.id",
+        "SELECT p.id, j.num FROM p JOIN {t} j ON j.num = p.n \
+         WHERE EXISTS (SELECT 1 FROM p q WHERE q.n = j.num AND q.t = j.name)",
+        "SELECT p.id, (SELECT q.t FROM p q WHERE q.id = j.id) FROM p JOIN {t} j ON j.num = p.n",
+        "SELECT p.id, j.* FROM p JOIN {t} j ON j.num = p.n",
+    ] {
+        check(&mut e, sql);
+    }
+    let real = rows(
+        &mut e,
+        "SELECT typeof(r.v), r.v, r.a FROM p JOIN r ON r.a = p.n",
+    );
+    assert!(real.len() > 2);
+    assert_eq!(
+        real,
+        rows(
+            &mut e,
+            "SELECT typeof(r.v), r.v, r.a FROM p, r WHERE +r.a = p.n"
+        )
+    );
+}
+
+#[test]
+fn a_covered_table_is_never_sought() {
+    let table = |name: &str, root_page: u32, index: Option<u32>| TableSchema {
+        name: name.to_string(),
+        columns: vec!["a".to_string(), "b".to_string()],
+        column_types: vec![String::new(); 2],
+        root_page,
+        indexes: index
+            .map(|root_page| IndexSchema {
+                name: format!("{name}_a"),
+                unique: false,
+                columns: vec![IndexedColumn {
+                    name: "a".to_string(),
+                    desc: false,
+                    collation: Collation::Binary,
+                }],
+                root_page,
+            })
+            .into_iter()
+            .collect(),
+        sql: format!("CREATE TABLE {name} (a, b)"),
+        ..Default::default()
+    };
+    let schemas = [table("p", 2, None), table("j", 3, Some(4))];
+    let seeks = |sql: &str| {
+        compile_statement(sql, &schemas, &[])
+            .unwrap_or_else(|err| panic!("{sql}: {err}"))
+            .instructions
+            .iter()
+            .filter(|i| i.opcode == Opcode::SeekRowid)
+            .count()
+    };
+    for sql in [
+        "SELECT p.a, j.a FROM p JOIN j ON j.a = p.a",
+        "SELECT p.b, j.rowid FROM p JOIN j ON j.a = p.a ORDER BY j.a",
+        "SELECT p.a FROM p WHERE NOT EXISTS (SELECT 1 FROM j WHERE j.a = p.a)",
+    ] {
+        assert_eq!(seeks(sql), 0, "{sql}");
+    }
+    let uncovered = "SELECT p.a, j.b FROM p JOIN j ON j.a = p.a";
+    assert_eq!(seeks(uncovered), 1, "{uncovered}");
 }
 
 /// The sorted and grouped joins buffer rows flat, where a rowid no

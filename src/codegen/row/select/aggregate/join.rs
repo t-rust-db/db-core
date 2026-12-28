@@ -193,6 +193,7 @@ where
         sort_cursor,
         sorter_open_addr,
         None,
+        None,
     )?;
 
     let sort_addr = em.emit(Instruction::new(Opcode::SorterSort, sort_cursor, 0, 0));

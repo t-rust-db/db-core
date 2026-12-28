@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.248.0] - 2026-12-28
+
+### Changed
+- SQL joins run up to 2.5x faster: `WHERE` comparisons are tested at the first join level that has their columns, an index that holds every column read is used without seeking the table, sorted joins buffer only the columns they read, and a join opens each index cursor once (#1092).
+
 ## [0.247.1] - 2026-12-28
 
 ### Fixed
