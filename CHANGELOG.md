@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.246.3] - 2026-12-28
+
+### Changed
+- Index seeks and index key comparisons no longer allocate: keys are compared from the record bytes, up to the first column that differs. Index-heavy queries run up to 40% faster.
+
 ## [0.246.2] - 2026-12-27
 
 ### Fixed
