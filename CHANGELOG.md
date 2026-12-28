@@ -4,7 +4,7 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
-## [Unreleased]
+## [0.247.0] - 2026-12-28
 
 ### Added
 - `functions::register` lets an extension crate add scalar SQL functions, process-wide, to the row, column and stream engines (#1091).
