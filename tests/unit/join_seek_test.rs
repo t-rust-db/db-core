@@ -237,6 +237,21 @@ fn where_terms_tested_before_the_inner_loops() {
     }
 }
 
+#[test]
+fn a_sorted_join_keeps_every_column_it_reads() {
+    let (_db, mut e) = seeded("sorted");
+    for sql in [
+        "SELECT j.kind, p.id FROM p JOIN {t} j ON j.src = p.n ORDER BY j.num, p.t",
+        "SELECT p.x FROM p JOIN {t} j ON j.src = p.n ORDER BY 1 DESC",
+        "SELECT j.name AS z, p.n + j.id FROM p JOIN {t} j ON j.src = p.n ORDER BY z, p.id + j.id",
+        "SELECT DISTINCT j.src FROM p LEFT JOIN {t} j ON j.src = p.n ORDER BY j.src",
+        "SELECT j.*, p.n FROM p JOIN {t} j ON j.src = p.n ORDER BY p.id",
+        "SELECT (j.c) COLLATE NOCASE, j.id FROM p JOIN {t} j ON j.id = p.id ORDER BY j.kind, 2",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
 /// The sorted and grouped joins buffer rows flat, where a rowid no
 /// column holds needs a slot of its own.
 #[test]
