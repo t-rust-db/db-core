@@ -229,6 +229,10 @@ pub(in crate::codegen::row) fn choose_join_access(
 /// index entry otherwise. `body` receives the label to jump to for the
 /// next candidate. No (further) candidate jumps to `miss` or falls
 /// through, so the caller places `miss` right after.
+///
+/// `open_once` keeps an index cursor open across the passes of an
+/// enclosing loop. Only a join may: a subquery of a `DML` statement runs
+/// between writes to the index it reads.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::codegen::row) fn emit_seek<B>(
     em: &mut Emitter,
@@ -238,6 +242,7 @@ pub(in crate::codegen::row) fn emit_seek<B>(
     cursor: i32,
     value_reg: i32,
     miss: Label,
+    open_once: bool,
     body: B,
 ) -> Result<(), CodegenError>
 where
@@ -261,7 +266,15 @@ where
             let mut open_instr =
                 Instruction::new(Opcode::OpenRead, index_cursor, root_page, database);
             open_instr.p5 = 1;
-            em.emit(open_instr);
+            if open_once {
+                let opened = em.new_label();
+                let once_addr = em.emit(Instruction::new(Opcode::Once, 0, 0, 0));
+                em.patch_p2(once_addr, opened);
+                em.emit(open_instr);
+                em.place(opened);
+            } else {
+                em.emit(open_instr);
+            }
             emit_bounded_index_walk(
                 em,
                 index_cursor,
