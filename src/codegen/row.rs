@@ -824,8 +824,20 @@ impl Scope {
             return Ok(idx);
         }
         let mut found: Option<usize> = None;
+        // A name joined by NATURAL/USING means the left-most table's
+        // column, as in `*`. Not under a RIGHT or FULL join, where
+        // sqlite3 coalesces the two sides.
+        let keeps = self
+            .dedup_star
+            .first()
+            .is_some_and(|s| s.contains(select::KEEPS_BOTH_SIDES));
         for (i, binding) in self.tables.iter().enumerate() {
-            if expr::column_index(&binding.schema, name).is_some() {
+            let merged = !keeps
+                && self
+                    .dedup_star
+                    .get(i)
+                    .is_some_and(|s| s.contains(&name.to_ascii_lowercase()));
+            if !merged && expr::column_index(&binding.schema, name).is_some() {
                 if found.is_some() {
                     return Err(select::CodegenError::AmbiguousColumn {
                         name: name.to_string(),

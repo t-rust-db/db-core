@@ -216,3 +216,78 @@ fn the_plan_names_the_seek_the_program_makes() {
     let full = plan(&e, "SELECT p.id FROM p FULL JOIN {t} j ON j.id = p.n");
     assert!(!full.contains("SEARCH"), "{full}");
 }
+
+/// The sorted and grouped joins buffer rows flat, where a rowid no
+/// column holds needs a slot of its own.
+#[test]
+fn a_buffered_join_keeps_the_rowid_no_column_holds() {
+    let (_db, mut e) = seeded("buffered_rowid");
+    e.run_query(
+        "CREATE TABLE u(a INTEGER, b INTEGER); CREATE TABLE w(k INTEGER); \
+         INSERT INTO u(rowid, a, b) VALUES (7, 1, 10), (8, 2, 20); \
+         INSERT INTO w VALUES (100), (200)",
+    )
+    .expect("create");
+    for sql in [
+        "SELECT u.rowid, w.k FROM u JOIN w ON u.a = 1 ORDER BY w.k",
+        "SELECT w.rowid, u.oid FROM u JOIN w ON u.a = 1 ORDER BY w.k",
+        "SELECT u.a, w.k FROM u JOIN w ON 1 ORDER BY u._rowid_ DESC, w.rowid",
+        "SELECT u.rowid, count(w.rowid), max(u.rowid + w.rowid) FROM u JOIN w ON 1 GROUP BY u.rowid",
+        "SELECT u.rowid, w.rowid, w.k FROM u FULL JOIN w ON u.a = w.k ORDER BY w.k, u.a",
+        "SELECT * FROM u JOIN w ON 1 ORDER BY u.rowid, w.rowid",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
+/// `IS` compares two values as `=` does, under their affinity and
+/// collation.
+#[test]
+fn is_compares_under_affinity_and_collation() {
+    let (_db, mut e) = seeded("is_compare");
+    e.run_query(
+        "CREATE TABLE v(b TEXT, c REAL, a INTEGER, n TEXT COLLATE NOCASE); \
+         INSERT INTO v VALUES ('1', 1, 1, '1'), ('a', 'a', 'a', 'A'), ('2.0', 2, 2, NULL), \
+         (NULL, NULL, 3, 'x')",
+    )
+    .expect("create");
+    for sql in [
+        "SELECT a FROM v WHERE b IS c",
+        "SELECT a FROM v WHERE b IS NOT a",
+        "SELECT a FROM v WHERE n IS 'a'",
+        "SELECT a FROM v WHERE 'A' IS b COLLATE NOCASE",
+        "SELECT a, b IS c, n IS NOT b FROM v",
+        "SELECT x.a, y.a FROM v x JOIN v y ON x.b IS y.c",
+        "SELECT a, CASE b WHEN c THEN 1 ELSE 0 END, CASE n WHEN 'a' THEN 1 ELSE 0 END FROM v",
+    ] {
+        check(&mut e, sql);
+    }
+}
+
+/// An unqualified name joined by `USING`/`NATURAL` is one column.
+#[test]
+fn a_using_column_needs_no_qualifier() {
+    let (_db, mut e) = seeded("using");
+    e.run_query(
+        "CREATE TABLE ua(k INTEGER, x INTEGER); CREATE TABLE ub(k INTEGER, y INTEGER); \
+         INSERT INTO ua VALUES (1, 10), (2, 20), (3, 30); \
+         INSERT INTO ub VALUES (1, 100), (1, 101), (3, 300), (4, 400)",
+    )
+    .expect("create");
+    for sql in [
+        "SELECT k, x, y FROM ua JOIN ub USING (k) WHERE k = 1",
+        "SELECT k, y FROM ua LEFT JOIN ub USING (k) ORDER BY k, y",
+        "SELECT k, count(*) FROM ua NATURAL JOIN ub GROUP BY k HAVING k > 0",
+        "SELECT a.k, k FROM ua a JOIN ua b USING (k) JOIN ub c USING (k) WHERE k < 3",
+    ] {
+        check(&mut e, sql);
+    }
+    // sqlite3 coalesces these, which is not supported: refused, not wrong.
+    for sql in [
+        "SELECT k FROM ua RIGHT JOIN ub USING (k)",
+        "SELECT k FROM ua FULL JOIN ub USING (k)",
+        "SELECT k FROM ua JOIN ub USING (k) JOIN ua z ON 1",
+    ] {
+        assert!(e.run_query(sql).is_err(), "{sql}");
+    }
+}

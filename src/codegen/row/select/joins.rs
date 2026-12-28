@@ -253,6 +253,11 @@ where
         let constraint = resolve_join_constraint(join, left, right, right_idx, &mut dedup_star)?;
         constraints.push(constraint);
     }
+    if from.joins.iter().any(|j| j.op == JoinOp::Right) {
+        if let Some(first) = dedup_star.first_mut() {
+            first.insert(KEEPS_BOTH_SIDES.to_string());
+        }
+    }
 
     // #470/#462 (spec 011): a chain made entirely of `INNER`/`CROSS`
     // joins (already-resolved `NATURAL`/`USING` included) is safe to
