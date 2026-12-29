@@ -426,3 +426,32 @@ fn value_opcodes_refuse_registers_out_of_range() {
         assert!(out_of_range(step_value(&mut vm, &i)), "{i:?}");
     }
 }
+
+#[test]
+fn cursor_ops_refuse_a_wrong_p4_root_page_database_or_position() {
+    let mut vm = vm_with_memory_cursor();
+    assert!(malformed(
+        step_cursor_ops(&mut vm, &instr(Opcode::Window, 0, 1, 0)),
+        "Window"
+    ));
+    // A database other than `main`, with no cursor factory to attach it.
+    for db in [-1, 1] {
+        assert!(matches!(
+            step_cursor_ops(&mut vm, &instr(Opcode::OpenRead, 0, 2, db)),
+            Err(ExecError::AttachedDatabasesUnsupported)
+        ));
+    }
+    // A root page read from a register that holds no page number.
+    vm.set_register(1, Value::Integer(-1)).unwrap();
+    let mut open = instr(Opcode::OpenWrite, 0, 1, 0);
+    open.p5 = crate::vm::row::OPFLAG_P2ISREG;
+    assert!(malformed(step_cursor_ops(&mut vm, &open), "OpenWrite"));
+    // The automatic-index rowid of a cursor that is on no row.
+    assert!(matches!(
+        step_cursor_ops(&mut vm, &instr(Opcode::AutoIndexRowid, 0, 1, 0)),
+        Err(ExecError::NoCurrentRow {
+            opcode: "AutoIndexRowid",
+            ..
+        })
+    ));
+}
