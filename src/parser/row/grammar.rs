@@ -135,6 +135,72 @@ fn one_operand(values: Select) -> Select {
     }
 }
 
+/// Whether `table` is known in its `FROM` clause as `name`.
+fn binds(table: &TableRef, name: &str) -> bool {
+    let bound = match (&table.alias, &table.kind) {
+        (Some(alias), _) => Some(alias),
+        (None, TableRefKind::Name(name)) => Some(name),
+        (None, _) => None,
+    };
+    bound.is_some_and(|b| b.eq_ignore_ascii_case(name))
+}
+
+/// `UPDATE … SET c = e … FROM f WHERE w` as correlated subqueries: each
+/// value is `(SELECT e FROM f WHERE w LIMIT 1)`, and the rows updated are
+/// those where `EXISTS (SELECT 1 FROM f WHERE w)`. sqlite3 likewise takes
+/// one of the matching rows.
+fn correlate_update_from(
+    assignments: &mut [Assignment],
+    where_clause: &mut Option<Expr>,
+    from: &FromClause,
+) {
+    let condition = where_clause.take();
+    let one_row = |value: Expr, limit: Option<Limit>| {
+        let span = value.span;
+        Box::new(Select {
+            with_clause: None,
+            distinct: None,
+            columns: vec![ResultColumn::Expr {
+                expr: value,
+                alias: None,
+            }],
+            from: Some(from.clone()),
+            where_clause: condition.clone(),
+            group_by: Vec::new(),
+            having: None,
+            compound: Vec::new(),
+            order_by: Vec::new(),
+            limit,
+            scope: None,
+            span,
+        })
+    };
+    let integer = |span: Span| Expr {
+        kind: ExprKind::Literal(Literal::Integer(1)),
+        span,
+    };
+    for assignment in assignments.iter_mut() {
+        let span = assignment.value.span;
+        let limit = Limit {
+            limit: integer(span),
+            offset: None,
+        };
+        let value = std::mem::replace(&mut assignment.value, integer(span));
+        assignment.value = Expr {
+            kind: ExprKind::Subquery(one_row(value, Some(limit))),
+            span,
+        };
+    }
+    let span = from.first.span;
+    *where_clause = Some(Expr {
+        kind: ExprKind::Exists {
+            subquery: one_row(integer(span), None),
+            negated: false,
+        },
+        span,
+    });
+}
+
 /// `VALUES (…), (…)` as `SELECT … UNION ALL SELECT …` (#940), for a
 /// `WITH … INSERT … VALUES`: one FROM-less arm per row.
 fn values_as_select(rows: Vec<Vec<Expr>>, span: Span) -> Select {
@@ -605,7 +671,17 @@ impl Parser {
                 .map_or(end, |t| t.span)
         };
 
+        let returning = self.returning_clause()?;
+        let end = if returning.is_empty() {
+            end
+        } else {
+            self.tokens
+                .get(self.pos.saturating_sub(1))
+                .map_or(end, |t| t.span)
+        };
+
         Ok(Insert {
+            returning,
             or_action,
             table,
             columns,
@@ -692,11 +768,32 @@ impl Parser {
             where_clause.iter_mut().for_each(|e| give_ctes(e, outer));
         }
 
+        let returning = self.returning_clause()?;
+        if !returning.is_empty() {
+            end = self
+                .tokens
+                .get(self.pos.saturating_sub(1))
+                .map_or(end, |t| t.span);
+        }
+
         Ok(Delete {
+            returning,
             table,
             where_clause,
             span: join_span(start, end),
         })
+    }
+
+    /// `[ RETURNING result-column { "," result-column } ]`.
+    fn returning_clause(&mut self) -> PResult<Vec<ResultColumn>> {
+        if !self.eat_kw(Keyword::RETURNING) {
+            return Ok(Vec::new());
+        }
+        let mut columns = vec![self.result_column()?];
+        while self.eat_punct(&TokenKind::Comma) {
+            columns.push(self.result_column()?);
+        }
+        Ok(columns)
     }
 
     fn conflict_action(&mut self) -> PResult<ConflictAction> {
@@ -751,11 +848,27 @@ impl Parser {
             assignments.extend(self.assignment()?);
         }
 
+        let from = if self.eat_kw(Keyword::FROM) {
+            let from = self.parse_from_clause()?;
+            if std::iter::once(&from.first)
+                .chain(from.joins.iter().map(|join| &join.table))
+                .any(|t| binds(t, &table))
+            {
+                return self.invalid("the target table may not appear in the FROM clause");
+            }
+            Some(from)
+        } else {
+            None
+        };
+
         let mut where_clause = if self.eat_kw(Keyword::WHERE) {
             Some(self.expr_collated()?)
         } else {
             None
         };
+        if let Some(from) = from {
+            correlate_update_from(&mut assignments, &mut where_clause, &from);
+        }
         if let Some(outer) = &with_clause {
             for assignment in &mut assignments {
                 give_ctes(&mut assignment.value, outer);
@@ -763,11 +876,13 @@ impl Parser {
             where_clause.iter_mut().for_each(|e| give_ctes(e, outer));
         }
 
+        let returning = self.returning_clause()?;
         let end = self
             .tokens
             .get(self.pos.saturating_sub(1))
             .map_or(start, |t| t.span);
         Ok(Update {
+            returning,
             or_action,
             table,
             assignments,

@@ -20,6 +20,8 @@
 //! equality, nothing compound), same fallback to the ordinary scan for
 //! anything else.
 
+use super::returning::emit_returning;
+use super::without_rowid::refuse_returning;
 use crate::codegen::row::expr::{compile_cond, compile_value};
 use crate::codegen::row::index_maintenance::{
     emit_index_key_ops, open_index_cursors, refuse_partial_index, valid_table_root_page,
@@ -56,6 +58,8 @@ pub fn compile_delete_with_catalog(
 
     let mut em = Emitter::new();
     let mut reg = RegAlloc::new();
+
+    em.set_returning(&delete.returning, catalog);
 
     let init_addr = em.emit(Instruction::new(Opcode::Init, 0, 0, 0));
     let body_start = em.new_label();
@@ -109,6 +113,7 @@ pub fn compile_delete_with_catalog(
         ));
         em.patch_p2(seek_addr, end_label);
 
+        emit_returning(&mut em, &mut reg, schema, TABLE_CURSOR)?;
         emit_index_key_ops(
             &mut em,
             &mut reg,
@@ -141,6 +146,7 @@ pub fn compile_delete_with_catalog(
         )?;
     }
 
+    emit_returning(&mut em, &mut reg, schema, TABLE_CURSOR)?;
     emit_index_key_ops(
         &mut em,
         &mut reg,
@@ -171,6 +177,7 @@ fn compile_delete_without_rowid(
 ) -> Result<Program, CodegenError> {
     use super::without_rowid::{emit_two_pass, writable_key};
 
+    refuse_returning(!delete.returning.is_empty())?;
     let key = writable_key(schema, "DELETE")?;
     let mut em = Emitter::new();
     let mut reg = RegAlloc::new();

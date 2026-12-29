@@ -96,6 +96,17 @@ pub(crate) fn key_violation_message(schema: &TableSchema, key: &[usize]) -> Stri
     format!("UNIQUE constraint failed: {}", columns.join(", "))
 }
 
+/// `RETURNING` reads a written row back by rowid, which these tables
+/// do not have.
+pub(crate) fn refuse_returning(has_clause: bool) -> Result<(), CodegenError> {
+    if has_clause {
+        return Err(CodegenError::Unsupported {
+            reason: "RETURNING on a WITHOUT ROWID table is not yet supported".to_string(),
+        });
+    }
+    Ok(())
+}
+
 /// The key columns of the row in `record_reg` -- a record as `MakeRecord`
 /// built it, column affinities applied -- one register each, in key
 /// order. Reading them back out of the record (rather than using the

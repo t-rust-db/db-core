@@ -506,6 +506,14 @@ impl fmt::Display for Literal {
     }
 }
 
+fn write_returning(f: &mut fmt::Formatter<'_>, columns: &[ResultColumn]) -> fmt::Result {
+    for (i, column) in columns.iter().enumerate() {
+        let separator = if i == 0 { " RETURNING " } else { ", " };
+        write!(f, "{separator}{column}")?;
+    }
+    Ok(())
+}
+
 impl fmt::Display for Insert {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "INSERT")?;
@@ -588,7 +596,7 @@ impl fmt::Display for Insert {
                 }
             }
         }
-        Ok(())
+        write_returning(f, &self.returning)
     }
 }
 
@@ -598,7 +606,7 @@ impl fmt::Display for Delete {
         if let Some(w) = &self.where_clause {
             write!(f, " WHERE {w}")?;
         }
-        Ok(())
+        write_returning(f, &self.returning)
     }
 }
 

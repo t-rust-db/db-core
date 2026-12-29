@@ -335,7 +335,7 @@ def writes(indexed):
         step(f"UPDATE t SET s = 'e' WHERE EXISTS (SELECT 1 FROM u WHERE u.{a} = t.{a})")
         step(f"UPDATE t SET n = (SELECT max({a}) FROM u WHERE u.id <= t.id) WHERE id < 4")
         step(f"DELETE FROM t WHERE {a} = 'a'")
-        step(f"INSERT INTO t({a}) SELECT {a} FROM u")
+        step(f"INSERT INTO t({a}) SELECT {a} FROM u ORDER BY id")
         step(f"DELETE FROM t WHERE id > 7 AND {a} NOT IN (SELECT {a} FROM u WHERE {a} IS NOT NULL)")
     for v in ["'1'", "'1.0'", "1.0", "1.5", "'abc'", "x'31'", "' 3 '", "'1e2'", "9223372036854775807", "NULL", "''"]:
         step(f"INSERT INTO t(nc, rt, s, i, r, n, x) VALUES ({v}, {v}, {v}, {v}, {v}, {v}, {v})")

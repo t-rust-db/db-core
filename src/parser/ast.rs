@@ -51,6 +51,8 @@ pub struct Update {
     pub assignments: Vec<Assignment>,
     /// The `WHERE` clause, if given.
     pub where_clause: Option<Expr>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -819,6 +821,8 @@ pub struct Insert {
     /// The `ON CONFLICT` upsert clauses (#696), in source order; empty
     /// when there is none. Only a `VALUES`/`SELECT` source takes them.
     pub upsert: Vec<UpsertClause>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -893,6 +897,8 @@ pub struct Delete {
     pub table: String,
     /// The `WHERE` clause, if given.
     pub where_clause: Option<Expr>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }

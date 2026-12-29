@@ -38,6 +38,7 @@ pub use ddl::{
 };
 pub use dispatch::{compile_statement, leading_keywords, DispatchError};
 pub use names::result_column_names;
+pub(crate) use names::returning_column_names;
 pub use pragma::compile_pragma;
 pub use select::{
     compile_select, compile_select_compound, compile_select_joined, compile_select_with_catalog,
@@ -215,11 +216,31 @@ pub(crate) struct Emitter {
     hoist: bool,
     consts: Vec<Instruction>,
     const_regs: std::collections::HashMap<String, i32>,
+    /// The statement's `RETURNING` clause, read where it writes a row.
+    returning: Option<std::rc::Rc<stmt::returning::Returning>>,
 }
 
 impl Emitter {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    /// Has every row written from here on returned as `columns` say.
+    pub(crate) fn set_returning(
+        &mut self,
+        columns: &[crate::parser::ast::ResultColumn],
+        catalog: &[TableSchema],
+    ) {
+        self.returning = (!columns.is_empty()).then(|| {
+            std::rc::Rc::new(stmt::returning::Returning {
+                columns: columns.to_vec(),
+                catalog: catalog.to_vec(),
+            })
+        });
+    }
+
+    pub(crate) fn returning(&self) -> Option<std::rc::Rc<stmt::returning::Returning>> {
+        self.returning.clone()
     }
 
     /// Turns on constant hoisting (see [`Emitter::hoisted_const`]).

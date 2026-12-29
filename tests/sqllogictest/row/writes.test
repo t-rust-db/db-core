@@ -100,7 +100,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 6,'''''','''  ''','''''','0','-1.5','0',''''''
 
 statement ok
-INSERT INTO t(nc) SELECT nc FROM u
+INSERT INTO t(nc) SELECT nc FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id
@@ -202,7 +202,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 11,'NULL','NULL','NULL','NULL','NULL','NULL','NULL'
 
 statement ok
-INSERT INTO t(rt) SELECT rt FROM u
+INSERT INTO t(rt) SELECT rt FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id
@@ -334,7 +334,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 16,'NULL','NULL','NULL','NULL','NULL','NULL','NULL'
 
 statement ok
-INSERT INTO t(s) SELECT s FROM u
+INSERT INTO t(s) SELECT s FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id
@@ -496,7 +496,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 21,'NULL','NULL','NULL','NULL','NULL','NULL','NULL'
 
 statement ok
-INSERT INTO t(i) SELECT i FROM u
+INSERT INTO t(i) SELECT i FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id
@@ -688,7 +688,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 26,'NULL','NULL','NULL','7','NULL','NULL','NULL'
 
 statement ok
-INSERT INTO t(r) SELECT r FROM u
+INSERT INTO t(r) SELECT r FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id
@@ -910,7 +910,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 31,'NULL','NULL','NULL','NULL','NULL','NULL','NULL'
 
 statement ok
-INSERT INTO t(n) SELECT n FROM u
+INSERT INTO t(n) SELECT n FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id
@@ -1162,7 +1162,7 @@ SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x
 36,'NULL','NULL','NULL','NULL','NULL','NULL','NULL'
 
 statement ok
-INSERT INTO t(x) SELECT x FROM u
+INSERT INTO t(x) SELECT x FROM u ORDER BY id
 
 query nosort
 SELECT id, quote(nc), quote(rt), quote(s), quote(i), quote(r), quote(n), quote(x) FROM t ORDER BY id

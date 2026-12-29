@@ -40,6 +40,7 @@
 //! text is only tokenized/parsed once across however many
 //! INSERT/UPDATE compiles reuse the same schema.
 
+use super::returning::emit_returning_written;
 use crate::codegen::row::expr::{column_index, compile_cond, compile_value, emit_column_read};
 use crate::codegen::row::first_reg;
 use crate::codegen::row::index_maintenance::{
@@ -130,6 +131,7 @@ pub fn compile_update_with_catalog(
     let index_touched = index_touched_flags(schema, &assigned);
 
     let mut em = Emitter::new();
+    em.set_returning(&update.returning, catalog);
     let mut reg = RegAlloc::new();
 
     let init_addr = em.emit(Instruction::new(Opcode::Init, 0, 0, 0));
@@ -455,6 +457,7 @@ fn compile_update_without_rowid(
     schema: &TableSchema,
     catalog: &[TableSchema],
 ) -> Result<Program, CodegenError> {
+    super::without_rowid::refuse_returning(!update.returning.is_empty())?;
     use super::without_rowid::{emit_two_pass, writable_key};
 
     let key = writable_key(schema, "UPDATE")?;
@@ -869,6 +872,8 @@ pub(crate) fn emit_update_row_body(
             Some(index_touched),
         )?;
     }
+
+    emit_returning_written(em, reg, schema, rowid_reg)?;
 
     Ok(())
 }

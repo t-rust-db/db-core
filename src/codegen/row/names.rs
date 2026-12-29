@@ -27,9 +27,12 @@
 //! from.
 
 use crate::parser::ast::{
-    Expr, ExprKind, FromClause, Join, JoinConstraint, ResultColumn, Select, TableRefKind,
+    Expr, ExprKind, FromClause, Join, JoinConstraint, ResultColumn, Select, TableRef, TableRefKind,
 };
-use crate::parser::row::{parse_create_view, ParseOutcome};
+use crate::parser::row::{
+    parse_create_view, parse_delete, parse_insert, parse_update, ParseOutcome,
+};
+use crate::parser::Span;
 use crate::schema::{TableSchema, ViewSchema};
 
 /// The names a rowid can be referenced by.
@@ -80,6 +83,53 @@ pub fn result_column_names(
     views: &[ViewSchema],
 ) -> Vec<String> {
     names(select, sql, schemas, views, &[], Mode::Result, 0)
+}
+
+/// The column names of `sql`'s `RETURNING` clause; empty for a statement
+/// without one.
+pub(crate) fn returning_column_names(
+    sql: &str,
+    schemas: &[TableSchema],
+    views: &[ViewSchema],
+) -> Vec<String> {
+    let (table, columns) = match (parse_insert(sql), parse_update(sql), parse_delete(sql)) {
+        (ParseOutcome::Accepted(i), _, _) => (i.table, i.returning),
+        (_, ParseOutcome::Accepted(u), _) => (u.table, u.returning),
+        (_, _, ParseOutcome::Accepted(d)) => (d.table, d.returning),
+        _ => return Vec::new(),
+    };
+    if columns.is_empty() {
+        return Vec::new();
+    }
+    let span = Span {
+        line: 0,
+        column: 0,
+        offset: 0,
+        len: 0,
+    };
+    let select = Select {
+        with_clause: None,
+        distinct: None,
+        columns,
+        from: Some(FromClause {
+            first: TableRef {
+                kind: TableRefKind::Name(table),
+                schema: None,
+                alias: None,
+                span,
+            },
+            joins: Vec::new(),
+        }),
+        where_clause: None,
+        group_by: Vec::new(),
+        having: None,
+        compound: Vec::new(),
+        order_by: Vec::new(),
+        limit: None,
+        scope: None,
+        span,
+    };
+    result_column_names(&select, sql, schemas, views)
 }
 
 fn eq(a: &str, b: &str) -> bool {

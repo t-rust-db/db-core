@@ -23,7 +23,9 @@ use std::rc::Rc;
 
 use crate::codegen::row::dispatch::{compile_select_statement, explain_select_statement};
 use crate::codegen::row::planner::Stats;
-use crate::codegen::row::{compile_statement, leading_keywords, result_column_names};
+use crate::codegen::row::{
+    compile_statement, leading_keywords, result_column_names, returning_column_names,
+};
 use crate::parser::ast::{ExprKind, Literal, Select};
 use crate::parser::row::error::{parse_attach, parse_detach, parse_select, ParseOutcome};
 use crate::parser::row::tokenizer::split_statements;
@@ -985,7 +987,11 @@ impl Engine for RowEngine {
                 self.run_select(&select, &stmt, &catalog, None)?
             } else {
                 let program = self.compile_one(&stmt, &catalog)?;
-                self.run_statement(&stmt, &program, None)?
+                let mut result = self.run_statement(&stmt, &program, None)?;
+                if !result.rows.is_empty() {
+                    result.columns = returning_column_names(&stmt, &catalog.0, &catalog.1);
+                }
+                result
             };
             if Self::is_schema_changing(&stmt) {
                 *self.catalog.borrow_mut() = None;

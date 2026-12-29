@@ -198,7 +198,16 @@ pub(super) fn in_comparisons(
     subselect: &Select,
 ) -> Result<Vec<Comparison>, CodegenError> {
     let last = subselect.compound.last().map(arm_as_select);
-    let arm = last.as_ref().unwrap_or(subselect);
+    let mut arm = last.as_ref().unwrap_or(subselect);
+    // `SELECT * FROM (...)`, which a `VALUES` list parses as, compares as
+    // what it wraps: an expression there has no affinity of its own.
+    let inner_last;
+    if let (Some(from), [ResultColumn::Star]) = (&arm.from, arm.columns.as_slice()) {
+        if let (true, TableRefKind::Subquery(inner)) = (from.joins.is_empty(), &from.first.kind) {
+            inner_last = inner.compound.last().map(arm_as_select);
+            arm = inner_last.as_ref().unwrap_or(inner);
+        }
+    }
     let scope = own_scope(arm, outer_scope)?.with_outer(outer_scope.clone());
     // (affinity, explicit collation, column collation) per result column.
     let mut columns = Vec::new();
