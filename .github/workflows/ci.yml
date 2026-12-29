@@ -532,6 +532,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         if: steps.release.outputs.skip != 'true'
         with:
-          tool: cargo-llvm-cov,cargo-nextest
+          tool: cargo-llvm-cov
       - run: make check-coverage
         if: steps.release.outputs.skip != 'true'

@@ -1,4 +1,4 @@
-# `default` is `make test` and coverage; `miri` is the weekly Miri job
+# `default` is `make test`; `miri` is the weekly Miri job
 # (assurance.yml): nextest runs every test in its own Miri process, so one
 # test hitting undefined behaviour reports a failure instead of aborting the
 # whole run.

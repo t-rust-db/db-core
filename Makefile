@@ -175,7 +175,7 @@ coverage: ## Line coverage report over the library + tests/unit (cargo-llvm-cov)
 	# plus NON_SPIKE_TESTS -- under cargo-llvm-cov instrumentation
 	# instead of plain `cargo test`.
 	cargo llvm-cov clean --workspace
-	cargo llvm-cov $(if $(NEXTEST),nextest) --locked --all-features --no-report --lib $(NON_SPIKE_TESTS)
+	cargo llvm-cov --locked --all-features --no-report --lib $(NON_SPIKE_TESTS)
 	cargo llvm-cov report --ignore-filename-regex '$(COVERAGE_EXCLUDE_REGEX)'
 	cargo llvm-cov report --ignore-filename-regex '$(COVERAGE_EXCLUDE_REGEX)' --json --output-path target/llvm-cov.json
 
