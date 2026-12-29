@@ -35,10 +35,10 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[path = "helpers/tier_clock.rs"]
 mod tier_clock;
@@ -66,7 +66,18 @@ struct Run {
     last_id: Option<i64>,
 }
 
-fn run_and_kill(table: &Path, origin: i64, first_id: i64, delay: Duration) -> Run {
+/// How long an aimed kill waits for its phase before killing anyway.
+const AIM_LIMIT: Duration = Duration::from_secs(10);
+
+/// Runs the probe and kills it: `delay` after it starts, or, with `aim`,
+/// `delay` after it reports that the `aim` phase began (#1080).
+fn run_and_kill(
+    table: &Path,
+    origin: i64,
+    first_id: i64,
+    aim: Option<&str>,
+    delay: Duration,
+) -> Run {
     let mut child = Command::new(PROBE)
         .arg(table)
         .arg(origin.to_string())
@@ -75,16 +86,25 @@ fn run_and_kill(table: &Path, origin: i64, first_id: i64, delay: Duration) -> Ru
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut out = String::new();
+    if let Some(phase) = aim {
+        let begin = format!("begin {phase}\n");
+        let started = Instant::now();
+        loop {
+            let at = out.len();
+            if stdout.read_line(&mut out).unwrap() == 0
+                || out.get(at..) == Some(begin.as_str())
+                || started.elapsed() > AIM_LIMIT
+            {
+                break;
+            }
+        }
+    }
     std::thread::sleep(delay);
     child.kill().unwrap();
     child.wait().unwrap();
-    let mut out = String::new();
-    child
-        .stdout
-        .take()
-        .unwrap()
-        .read_to_string(&mut out)
-        .unwrap();
+    stdout.read_to_string(&mut out).unwrap();
     let mut run = Run {
         acked: Vec::new(),
         in_flight: None,
@@ -265,8 +285,16 @@ fn sigkill_and_power_loss_during_flush_spill_and_compact_lose_no_durable_row() {
         kills += 1;
         // Ids never repeat across runs, acked or not.
         let first_id = i64::from(i) * 10_000_000;
-        let delay = Duration::from_millis(40 + rng.below(400));
-        let run = run_and_kill(&table, origin, first_id, delay);
+        // Random kills first; then aim at each phase they missed, since a
+        // short one may never be sampled by chance (#1080).
+        let aim = PHASES
+            .into_iter()
+            .find(|p| i >= base && !by_phase.contains_key(*p));
+        let delay = match aim {
+            Some(_) => Duration::from_micros(rng.below(2_000)),
+            None => Duration::from_millis(40 + rng.below(400)),
+        };
+        let run = run_and_kill(&table, origin, first_id, aim, delay);
         acked.extend(&run.acked);
         let phase = run.in_flight.unwrap_or_else(|| "append".to_string());
         *by_phase.entry(phase.clone()).or_default() += 1;
