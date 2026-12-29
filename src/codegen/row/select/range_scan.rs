@@ -261,13 +261,83 @@ fn column_affinity(schema: &TableSchema, col_name: &str) -> Affinity {
 /// rows for `Alice`/`alice`/`ALICE`. Such indexes fall back to the
 /// ordinary scan (whose `Eq` filter applies the collation), same as an
 /// unindexed column would.
-pub(super) fn find_leading_index(schema: &TableSchema, col_name: &str) -> Option<usize> {
+pub(super) fn find_leading_index(
+    schema: &TableSchema,
+    col_name: &str,
+    collation: Collation,
+) -> Option<usize> {
     schema.indexes.iter().position(|idx| {
-        !idx.is_reordered()
-            && idx.columns.first().is_some_and(|c| {
-                c.name.eq_ignore_ascii_case(col_name) && c.collation == Collation::Binary
-            })
+        !idx.columns.iter().any(|c| c.desc)
+            && idx
+                .columns
+                .first()
+                .is_some_and(|c| c.name.eq_ignore_ascii_case(col_name) && c.collation == collation)
     })
+}
+
+/// Whether an equality with `operand` may seek column `position` of
+/// `index` comparing raw values: the key is in the column's own collation,
+/// and no `TEXT` affinity has to convert a literal first. `DESC` indexes
+/// are not seeked.
+pub(super) fn equality_seeks(
+    schema: &TableSchema,
+    index: &IndexSchema,
+    position: usize,
+    operand: &Expr,
+) -> bool {
+    !index.columns.iter().any(|c| c.desc)
+        && index.columns.get(position).is_some_and(|c| {
+            c.collation == column_collation(schema, &c.name)
+                && !(matches!(operand.kind, ExprKind::Literal(_))
+                    && column_affinity(schema, &c.name) == Affinity::Text)
+        })
+}
+
+/// The declared collation of `col_name`, `BINARY` for an index expression.
+fn column_collation(schema: &TableSchema, col_name: &str) -> Collation {
+    schema
+        .columns
+        .iter()
+        .position(|c| c.eq_ignore_ascii_case(col_name))
+        .and_then(|i| schema.column_collations.get(i))
+        .copied()
+        .unwrap_or_default()
+}
+
+/// The collation `cmp`, a comparison on the column `col_name`, compares by:
+/// an explicit `COLLATE` (left operand first), else the column's own. `IN`
+/// takes the left operand's; `LIKE`/`GLOB` always compare bytes. `None`
+/// when the two bounds of a `BETWEEN` disagree. A seek answers `cmp` only
+/// through an index ordered by this collation.
+fn comparison_collation(schema: &TableSchema, col_name: &str, cmp: &Expr) -> Option<Collation> {
+    let declared = column_collation(schema, col_name);
+    match &cmp.kind {
+        ExprKind::Binary { lhs, rhs, .. } => Some(
+            collation_of(lhs)
+                .or_else(|| collation_of(rhs))
+                .unwrap_or(declared),
+        ),
+        ExprKind::Between { expr, lo, hi, .. } => {
+            let bound = |b: &Expr| {
+                collation_of(expr)
+                    .or_else(|| collation_of(b))
+                    .unwrap_or(declared)
+            };
+            (bound(lo) == bound(hi)).then(|| bound(lo))
+        }
+        ExprKind::Like { .. } => Some(Collation::Binary),
+        _ => Some(declared),
+    }
+}
+
+/// `expr` without its `COLLATE` wrappers, which [`comparison_collation`]
+/// has already accounted for.
+fn uncollate(expr: &Expr) -> &Expr {
+    match &expr.kind {
+        ExprKind::Collate { expr: inner, .. } => uncollate(inner),
+        ExprKind::Paren(inner) if collation_of(expr).is_some() => uncollate(inner),
+        _ => expr,
+    }
 }
 
 /// Opens `index` on `cursors.sort` (reused across every fast path in
@@ -283,6 +353,9 @@ fn open_index_cursor(
     let root_page = crate::codegen::row::index_maintenance::valid_index_root_page(index)?;
     let mut open_instr = Instruction::new(Opcode::OpenRead, index_cursor, root_page, database);
     open_instr.p5 = 1;
+    if let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index) {
+        open_instr.p4 = P4::SortKey(key);
+    }
     em.emit(open_instr);
     Ok(())
 }
@@ -477,7 +550,13 @@ where
     if !is_constant_operand(lo, &scope) || !is_constant_operand(hi, &scope) {
         return Ok(false);
     }
-    let Some(index_position) = find_leading_index(schema, col_name) else {
+    let Some(collation) = comparison_collation(schema, col_name, where_expr) else {
+        return Ok(false);
+    };
+    if !equality && collation != Collation::Binary {
+        return Ok(false);
+    }
+    let Some(index_position) = find_leading_index(schema, col_name, collation) else {
         return Ok(false);
     };
     let Some(index) = schema.indexes.get(index_position) else {
@@ -625,9 +704,15 @@ where
         };
         open_index_cursor(em, index, index_cursor, schema.database_p3())?;
         let keys = compile_conjunct_keys(em, reg, scope, where_expr, &plan, end_label)?;
-        emit_conjunct_index_walk(em, &plan, &keys, index_cursor, end_label, |em, row_skip| {
-            sink(em, reg, index_cursor, row_skip)
-        })?;
+        emit_conjunct_index_walk(
+            em,
+            &plan,
+            &keys,
+            &collations(index),
+            index_cursor,
+            end_label,
+            |em, row_skip| sink(em, reg, index_cursor, row_skip),
+        )?;
         return Ok(true);
     }
     if let Some((col, lo, hi, equality)) =
@@ -640,7 +725,13 @@ where
         if !is_constant_operand(lo, scope) || !is_constant_operand(hi, scope) {
             return Ok(false);
         }
-        let Some(index_position) = find_leading_index(schema, col_name) else {
+        let Some(collation) = comparison_collation(schema, col_name, where_expr) else {
+            return Ok(false);
+        };
+        if !equality && collation != Collation::Binary {
+            return Ok(false);
+        }
+        let Some(index_position) = find_leading_index(schema, col_name, collation) else {
             return Ok(false);
         };
         let Some(index) = schema.indexes.get(index_position) else {
@@ -696,10 +787,13 @@ where
     let Some((col_name, operand, inclusive, is_lower)) = as_forward_comparison(where_expr) else {
         return Ok(false);
     };
+    if comparison_collation(schema, col_name, where_expr) != Some(Collation::Binary) {
+        return Ok(false);
+    }
     if !is_constant_operand(operand, scope) {
         return Ok(false);
     }
-    let Some(index_position) = find_leading_index(schema, col_name) else {
+    let Some(index_position) = find_leading_index(schema, col_name, Collation::Binary) else {
         return Ok(false);
     };
     let Some(index) = schema.indexes.get(index_position) else {
@@ -882,7 +976,7 @@ where
     if !*glob {
         return Ok(false);
     }
-    let Some(index_position) = find_leading_index(schema, col_name) else {
+    let Some(index_position) = find_leading_index(schema, col_name, Collation::Binary) else {
         return Ok(false);
     };
     let Some(index) = schema.indexes.get(index_position) else {
@@ -1005,7 +1099,9 @@ where
     if !list.iter().all(is_supported_operand) {
         return Ok(false);
     }
-    let Some(index_position) = find_leading_index(schema, col_name) else {
+    let Some(index_position) =
+        find_leading_index(schema, col_name, column_collation(schema, col_name))
+    else {
         return Ok(false);
     };
     let Some(index) = schema.indexes.get(index_position) else {
@@ -1045,9 +1141,32 @@ where
     let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
     let limit = compile_limit_setup(em, reg, &scope, select)?;
 
+    // Values that differ as written can still be equal to the index (case,
+    // trailing spaces, bound parameters): skip one an earlier walk covered.
+    let collation = column_collation(schema, col_name);
+    let compare = crate::codegen::row::p4_coll_seq(collation, affinity);
+    // (Literal duplicates are already gone; `1` and `1.0` are still two.)
+    let all = |want: fn(&ExprKind) -> bool| operands.iter().all(|o| want(&o.kind));
+    let runtime_dedup = collation != Collation::Binary
+        || !(all(|k| matches!(k, ExprKind::Literal(Literal::Str(_))))
+            || all(|k| matches!(k, ExprKind::Literal(Literal::Integer(_)))));
+    let mut walked: Vec<i32> = Vec::new();
     for operand in operands {
         let value_reg = compile_value(em, reg, &scope, operand)?;
         let next_value = em.new_label();
+        if runtime_dedup {
+            for earlier in &walked {
+                let addr = em.emit(Instruction::with_p4(
+                    Opcode::Eq,
+                    *earlier,
+                    0,
+                    value_reg,
+                    compare.clone(),
+                ));
+                em.patch_p2(addr, next_value);
+            }
+            walked.push(value_reg);
+        }
         // #298: a bounded walk with `lo = hi = value`, not a single
         // `SeekIndexEq` -- a non-unique index can hold several entries
         // equal to `value`, and every one of them is a match.
@@ -1228,11 +1347,14 @@ where
     let Some((col_name, operand, inclusive, is_lower)) = as_forward_comparison(where_expr) else {
         return Ok(false);
     };
+    if comparison_collation(schema, col_name, where_expr) != Some(Collation::Binary) {
+        return Ok(false);
+    }
     let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
     if !is_constant_operand(operand, &scope) {
         return Ok(false);
     }
-    let Some(index_position) = find_leading_index(schema, col_name) else {
+    let Some(index_position) = find_leading_index(schema, col_name, Collation::Binary) else {
         return Ok(false);
     };
     let Some(index) = schema.indexes.get(index_position) else {
@@ -1396,7 +1518,11 @@ fn range_seek_index_position_with(
         if !is_constant_operand(lo, &scope) || !is_constant_operand(hi, &scope) {
             return None;
         }
-        let index_position = find_leading_index(schema, col_name)?;
+        let collation = comparison_collation(schema, col_name, where_expr)?;
+        if !equality && collation != Collation::Binary {
+            return None;
+        }
+        let index_position = find_leading_index(schema, col_name, collation)?;
         let affinity = column_affinity(schema, col_name);
         // An index expression has no affinity: its operand compares raw.
         // (Kept nested, not collapsed: the inner `||` is an MC/DC obligation whose
@@ -1436,7 +1562,7 @@ fn range_seek_index_position_with(
                 return None;
             };
             like_literal_prefix(pattern_str, *glob)?;
-            let index_position = find_leading_index(schema, col_name)?;
+            let index_position = find_leading_index(schema, col_name, Collation::Binary)?;
             if column_affinity(schema, col_name) != Affinity::Text {
                 return None;
             }
@@ -1451,7 +1577,8 @@ fn range_seek_index_position_with(
                 return None;
             }
             let col_name = where_col(expr)?;
-            let index_position = find_leading_index(schema, col_name)?;
+            let index_position =
+                find_leading_index(schema, col_name, column_collation(schema, col_name))?;
             let affinity = column_affinity(schema, col_name);
             if !list
                 .iter()
@@ -1466,7 +1593,10 @@ fn range_seek_index_position_with(
                 if !is_constant_operand(operand, &scope) {
                     return None;
                 }
-                let index_position = find_leading_index(schema, col_name)?;
+                if comparison_collation(schema, col_name, where_expr) != Some(Collation::Binary) {
+                    return None;
+                }
+                let index_position = find_leading_index(schema, col_name, Collation::Binary)?;
                 let affinity = column_affinity(schema, col_name);
                 if !operand_matches_column_affinity(operand, affinity) {
                     return None;
@@ -1523,7 +1653,11 @@ pub(super) fn find_range_seek_detail(
         if !is_constant_operand(lo, &scope) || !is_constant_operand(hi, &scope) {
             return None;
         }
-        let index_position = find_leading_index(schema, col_name)?;
+        let collation = comparison_collation(schema, col_name, where_expr)?;
+        if !equality && collation != Collation::Binary {
+            return None;
+        }
+        let index_position = find_leading_index(schema, col_name, collation)?;
         let index = schema.indexes.get(index_position)?;
         let affinity = column_affinity(schema, col_name);
         // An index expression has no affinity: its operand compares raw.
@@ -1577,7 +1711,7 @@ pub(super) fn find_range_seek_detail(
                 return None;
             };
             like_literal_prefix(pattern_str, *glob)?;
-            let index_position = find_leading_index(schema, col_name)?;
+            let index_position = find_leading_index(schema, col_name, Collation::Binary)?;
             let index = schema.indexes.get(index_position)?;
             if column_affinity(schema, col_name) != Affinity::Text {
                 return None;
@@ -1596,7 +1730,8 @@ pub(super) fn find_range_seek_detail(
                 return None;
             }
             let col_name = where_col(expr)?;
-            let index_position = find_leading_index(schema, col_name)?;
+            let index_position =
+                find_leading_index(schema, col_name, column_collation(schema, col_name))?;
             let index = schema.indexes.get(index_position)?;
             let affinity = column_affinity(schema, col_name);
             if !list
@@ -1615,7 +1750,10 @@ pub(super) fn find_range_seek_detail(
                 if !is_constant_operand(operand, &scope) {
                     return None;
                 }
-                let index_position = find_leading_index(schema, col_name)?;
+                if comparison_collation(schema, col_name, where_expr) != Some(Collation::Binary) {
+                    return None;
+                }
+                let index_position = find_leading_index(schema, col_name, Collation::Binary)?;
                 let index = schema.indexes.get(index_position)?;
                 let affinity = column_affinity(schema, col_name);
                 if !operand_matches_column_affinity(operand, affinity) {
@@ -1667,10 +1805,11 @@ fn as_bounds(where_expr: &Expr) -> Option<(&Expr, &Expr, &Expr, bool)> {
             lhs,
             rhs,
         } => {
+            let (lhs, rhs) = (uncollate(lhs), uncollate(rhs));
             let (col, lit) = if where_col(lhs).is_some() {
-                (lhs.as_ref(), rhs.as_ref())
+                (lhs, rhs)
             } else if where_col(rhs).is_some() {
-                (rhs.as_ref(), lhs.as_ref())
+                (rhs, lhs)
             } else {
                 return None;
             };
@@ -1814,21 +1953,22 @@ fn plan_conjunct_seek(
     let terms = conjunct_terms(where_expr);
     let mut best: Option<(usize, bool, ConjunctSeek)> = None;
     for (index_position, index) in schema.indexes.iter().enumerate() {
-        if index.is_reordered() {
+        if index.columns.iter().any(|c| c.desc) {
             continue;
         }
         let mut eq = Vec::new();
         let mut lower = None;
         let mut upper = None;
         for col in &index.columns {
-            if col.collation != Collation::Binary {
-                break;
-            }
             let affinity = column_affinity(schema, &col.name);
             let find = |want: fn(Term) -> bool| {
-                terms.iter().position(|(_, name, operand, term)| {
+                terms.iter().position(|(t_conjunct, name, operand, term)| {
                     name.eq_ignore_ascii_case(&col.name)
                         && want(*term)
+                        && (*term == Term::Eq || col.collation == Collation::Binary)
+                        && all.get(*t_conjunct).is_some_and(|cmp| {
+                            comparison_collation(schema, name, cmp) == Some(col.collation)
+                        })
                         && is_constant_operand(operand, scope)
                         && operand_matches_column_affinity(operand, affinity)
                 })
@@ -2031,6 +2171,10 @@ fn compile_conjunct_keys(
     })
 }
 
+fn collations(index: &IndexSchema) -> Vec<Collation> {
+    index.columns.iter().map(|c| c.collation).collect()
+}
+
 /// The walk over `plan`'s index entries: `SeekIndexGE` to the lower key
 /// (`IdxRewind` when there is none), skip entries equal to an exclusive
 /// lower bound, then loop `IdxCompareGT`/`IdxCompareGE` against the
@@ -2040,6 +2184,7 @@ fn emit_conjunct_index_walk<B>(
     em: &mut Emitter,
     plan: &ConjunctSeek,
     keys: &ConjunctKeys,
+    collations: &[Collation],
     index_cursor: i32,
     exit: Label,
     body: B,
@@ -2047,8 +2192,9 @@ fn emit_conjunct_index_walk<B>(
 where
     B: FnOnce(&mut Emitter, Label) -> Result<(), CodegenError>,
 {
-    let lo_key = || P4::SeekKey(vec![Collation::Binary; keys.lo_len]);
-    let hi_key = || P4::SeekKey(vec![Collation::Binary; keys.hi_len]);
+    let key = |len: usize| P4::SeekKey(collations.iter().copied().take(len).collect());
+    let lo_key = || key(keys.lo_len);
+    let hi_key = || key(keys.hi_len);
     if keys.lo_len == 0 {
         let rewind_addr = em.emit(Instruction::new(Opcode::IdxRewind, index_cursor, 0, 0));
         em.patch_p2(rewind_addr, exit);
@@ -2160,23 +2306,31 @@ where
         .iter()
         .filter_map(|c| all.get(*c).copied())
         .collect();
-    emit_conjunct_index_walk(em, &plan, &keys, index_cursor, end_label, |em, row_skip| {
-        emit_matched_row(
-            em,
-            reg,
-            select,
-            schema,
-            cursors,
-            index_cursor,
-            leading_name,
-            &limit,
-            row_skip,
-            end_label,
-            catalog,
-            &residual,
-            sink,
-        )
-    })?;
+    emit_conjunct_index_walk(
+        em,
+        &plan,
+        &keys,
+        &collations(index),
+        index_cursor,
+        end_label,
+        |em, row_skip| {
+            emit_matched_row(
+                em,
+                reg,
+                select,
+                schema,
+                cursors,
+                index_cursor,
+                leading_name,
+                &limit,
+                row_skip,
+                end_label,
+                catalog,
+                &residual,
+                sink,
+            )
+        },
+    )?;
     Ok(true)
 }
 

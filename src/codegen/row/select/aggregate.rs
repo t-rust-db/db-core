@@ -68,13 +68,13 @@ pub(super) fn find_index_only_count(
     let Some(where_expr) = &select.where_clause else {
         return Some(IndexOnlyCount::TableCount);
     };
-    let (where_col_name, _operand) = index_only_count_probe(where_expr)?;
+    let (where_col_name, operand) = index_only_count_probe(where_expr)?;
     // Uniqueness is no longer required (#450): a non-`UNIQUE`
     // index's leading-column match may have duplicate-key
     // siblings, walked via `IdxNext` + a leading-column
     // recheck instead of assuming a single hit means count 1.
     let index_position = schema.indexes.iter().position(|idx| {
-        !idx.is_reordered()
+        super::range_scan::equality_seeks(schema, idx, 0, operand)
             && idx
                 .columns
                 .first()
@@ -169,6 +169,9 @@ where
                 schema.database_p3(),
             );
             open_instr.p5 = 1;
+            if let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index) {
+                open_instr.p4 = P4::SortKey(key);
+            }
             em.emit(open_instr);
 
             let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);

@@ -7,7 +7,6 @@ use super::projection::{
 use super::*;
 use crate::codegen::row::planner::{is_skip_scan_worthwhile, Stats};
 use crate::codegen::row::{key_index, record_width};
-use std::collections::HashMap;
 use std::rc::Rc;
 /// LIMIT/OFFSET counters, set up once before the scan loop starts.
 pub(super) struct LimitState {
@@ -125,7 +124,7 @@ fn reads_rowid(select: &Select, schema: &TableSchema) -> bool {
         .any(|name| column_index(schema, name) == Some(virtual_rowid_index(schema)))
 }
 
-/// An operand `top_level_equality_operands`/[`propagate_constants`] will
+/// An operand `top_level_equality_operands` will
 /// hand to a seek/probe fast path — an integer literal or a bind
 /// parameter. Anything else (a string literal needing numeric-affinity
 /// coercion, a sub-expression, a named parameter) is left for the
@@ -137,80 +136,6 @@ fn is_supported_seek_operand(expr: &Expr) -> bool {
         ExprKind::Literal(Literal::Integer(_))
             | ExprKind::Param(ParamKind::Anonymous | ParamKind::Numbered(_))
     )
-}
-
-/// Flattens nested top-level `AND` conjuncts of `expr` into their leaf
-/// conjuncts (in left-to-right order) — `a AND b AND c` yields `[a, b,
-/// c]`; anything that isn't a top-level `AND` (including a single bare
-/// condition) yields `[expr]` itself.
-fn flatten_and_conjuncts(expr: &Expr) -> Vec<&Expr> {
-    match &expr.kind {
-        ExprKind::Binary {
-            op: BinaryOp::And,
-            lhs,
-            rhs,
-        } => {
-            let mut conjuncts = flatten_and_conjuncts(lhs);
-            conjuncts.extend(flatten_and_conjuncts(rhs));
-            conjuncts
-        }
-        _ => vec![expr],
-    }
-}
-
-/// Constant propagation (#605): resolves every column reachable — by a
-/// chain of top-level `AND`-conjoined equalities in `where_expr` — to a
-/// literal/bind-parameter constant, keyed by lowercased column name. For
-/// `a = b AND b = 5`, both `a` and `b` resolve to the literal `5`, so a
-/// fast path probing on `a` can use it exactly as if the query had
-/// written `a = 5` directly. Only pure `column = column` and `column =
-/// <supported operand>` top-level equalities feed the propagation —
-/// mixed operators (comparisons, `OR`, function calls) are left alone,
-/// so this never changes the WHERE clause's own semantics, only what a
-/// fast path is allowed to assume about it.
-pub(crate) fn propagate_constants(where_expr: &Expr) -> HashMap<String, Expr> {
-    let mut direct: HashMap<String, Expr> = HashMap::new();
-    let mut column_links: Vec<(String, String)> = Vec::new();
-    for conjunct in flatten_and_conjuncts(where_expr) {
-        let Some((lhs, rhs)) = top_level_equality_operands(conjunct) else {
-            continue;
-        };
-        match (where_col(lhs), where_col(rhs)) {
-            (Some(name), None) if is_supported_seek_operand(rhs) => {
-                direct.insert(name.to_ascii_lowercase(), rhs.clone());
-            }
-            (None, Some(name)) if is_supported_seek_operand(lhs) => {
-                direct.insert(name.to_ascii_lowercase(), lhs.clone());
-            }
-            (Some(a), Some(b)) => {
-                column_links.push((a.to_ascii_lowercase(), b.to_ascii_lowercase()));
-            }
-            _ => {}
-        }
-    }
-    // Fixed-point propagation across `column = column` links: each pass
-    // may resolve a new column from one already known, so keep going
-    // until a full pass resolves nothing new. Conjunct counts in
-    // practice are small, so the naive O(n^2) worst case never matters.
-    loop {
-        let mut changed = false;
-        for (a, b) in &column_links {
-            if let Some(value) = direct.get(a).cloned() {
-                if direct.insert(b.clone(), value).is_none() {
-                    changed = true;
-                }
-            }
-            if let Some(value) = direct.get(b).cloned() {
-                if direct.insert(a.clone(), value).is_none() {
-                    changed = true;
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    direct
 }
 
 /// Flattens nested top-level `OR` conjuncts of `expr` into their leaf
@@ -307,20 +232,6 @@ pub(crate) fn rowid_in_list_operands(schema: &TableSchema, where_expr: &Expr) ->
     Some(operands)
 }
 
-/// Looks up the rowid's resolved constant (per [`propagate_constants`])
-/// among its recognized aliases (`rowid`/`_rowid_`/`oid`, or the table's
-/// `INTEGER PRIMARY KEY` alias column), in that fixed order — so lookup
-/// is deterministic even if more than one alias somehow resolved.
-fn resolve_rowid_constant(schema: &TableSchema, constants: &HashMap<String, Expr>) -> Option<Expr> {
-    for name in ["rowid", "_rowid_", "oid"] {
-        if let Some(value) = constants.get(name) {
-            return Some(value.clone());
-        }
-    }
-    let alias = schema.rowid_alias.and_then(|idx| schema.columns.get(idx))?;
-    constants.get(&alias.to_ascii_lowercase()).cloned()
-}
-
 /// Emits `Integer`/`Variable` + `SeekRowid` in place of the
 /// `Rewind`/`Next` scan loop when `select`'s `WHERE` clause is a single
 /// top-level equality between a rowid reference (the `rowid`/`_rowid_`/
@@ -356,58 +267,55 @@ where
     let Some(where_expr) = &select.where_clause else {
         return Ok(false);
     };
-    let direct_operand = top_level_equality_operands(where_expr).and_then(|(lhs, rhs)| {
-        if is_rowid_reference(schema, lhs) {
-            Some(rhs)
-        } else if is_rowid_reference(schema, rhs) {
-            Some(lhs)
-        } else {
-            None
-        }
-    });
-    // #605: falls back to constant propagation through an `AND`
-    // conjunction (`rowid = a AND a = 5`), then to OR-to-IN conversion
-    // (`rowid = 1 OR rowid = 2`), when the rowid isn't equated to a
-    // supported operand directly.
-    let operands: Vec<Expr> = match direct_operand {
-        Some(operand) if is_supported_seek_operand(operand) => vec![operand.clone()],
-        _ if rowid_in_list_operands(schema, where_expr).is_some() => {
-            rowid_in_list_operands(schema, where_expr).unwrap_or_default()
-        }
-        _ => {
-            let constants = propagate_constants(where_expr);
-            match resolve_rowid_constant(schema, &constants) {
-                Some(value) => vec![value],
-                None => {
-                    match or_chain_equality_operands(where_expr, |e| is_rowid_reference(schema, e))
-                    {
-                        Some(or_operands) => or_operands.into_iter().cloned().collect(),
-                        None => return Ok(false),
-                    }
-                }
-            }
+    let terms = super::range_scan::conjuncts(where_expr);
+    let direct = rowid_seek_term(schema, &terms);
+    // The seek enforces one term; every other one filters the row found.
+    let mut residual: Vec<&Expr> = Vec::new();
+    // #605: OR-to-IN conversion (`rowid = 1 OR rowid = 2`) when the rowid
+    // isn't equated to a supported operand by a term of its own.
+    let operands: Vec<Expr> = if let Some((found, operand)) = direct {
+        residual = terms.clone();
+        residual.remove(found);
+        vec![operand]
+    } else if let Some(list) = rowid_in_list_operands(schema, where_expr) {
+        list
+    } else {
+        match or_chain_equality_operands(where_expr, |e| is_rowid_reference(schema, e)) {
+            Some(or_operands) => or_operands.into_iter().cloned().collect(),
+            None => return Ok(false),
         }
     };
 
     let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
     let limit = compile_limit_setup(em, reg, &scope, select)?;
+    let mut probed = Probed::new(&operands, Collation::Binary, Affinity::Integer);
     let mut operands = operands.into_iter().peekable();
     while let Some(operand) = operands.next() {
         let value_reg = compile_value(em, reg, &scope, &operand)?;
+        let not_found = if operands.peek().is_some() {
+            em.new_label()
+        } else {
+            end_label
+        };
+        probed.skip_repeat(em, value_reg, not_found);
         let seek_addr = em.emit(Instruction::new(
             Opcode::SeekRowid,
             cursors.table,
             0,
             value_reg,
         ));
-        let not_found = if operands.peek().is_some() {
-            em.new_label()
-        } else {
-            end_label
-        };
         em.patch_p2(seek_addr, not_found);
 
         let row_skip = em.new_label();
+        for term in &residual {
+            compile_cond(
+                em,
+                reg,
+                &scope,
+                term,
+                CondTargets::null_is_false(Target::Fallthrough, Target::Jump(row_skip)),
+            )?;
+        }
         if let Some(limit) = &limit {
             emit_offset_guard(em, limit, row_skip);
         }
@@ -454,6 +362,87 @@ fn bare_result_column_names(select: &Select, schema: &TableSchema) -> Option<Vec
     Some(out)
 }
 
+/// The first of `terms` that equates the rowid to a seekable operand, with
+/// that operand: what a rowid seek runs on while the other terms filter.
+pub(super) fn rowid_seek_term(schema: &TableSchema, terms: &[&Expr]) -> Option<(usize, Expr)> {
+    let (found, operand) = terms.iter().enumerate().find_map(|(i, term)| {
+        let (lhs, rhs) = top_level_equality_operands(term)?;
+        let operand = if is_rowid_reference(schema, lhs) {
+            rhs
+        } else if is_rowid_reference(schema, rhs) {
+            lhs
+        } else {
+            return None;
+        };
+        is_supported_seek_operand(operand).then_some((i, operand))
+    })?;
+    // An anonymous `?` is numbered when compiled, so one filtering after
+    // the seek's own operand would be renumbered.
+    let renumbered = terms
+        .iter()
+        .enumerate()
+        .any(|(i, term)| i != found && term.to_string().contains('?'));
+    (!renumbered).then(|| (found, operand.clone()))
+}
+
+/// The operand `where_expr` equates `column` to, when the whole clause is
+/// that one equality.
+fn equality_operand<F>(where_expr: &Expr, column_matches: F) -> Option<&Expr>
+where
+    F: Fn(&str) -> bool,
+{
+    let (lhs, rhs) = top_level_equality_operands(where_expr)?;
+    let is_column = |e: &Expr| where_col(e).is_some_and(&column_matches);
+    let operand = if is_column(lhs) {
+        rhs
+    } else if is_column(rhs) {
+        lhs
+    } else {
+        return None;
+    };
+    is_supported_seek_operand(operand).then_some(operand)
+}
+
+/// The values an `OR`/`IN` probe list has already walked, so one that
+/// repeats an earlier one (by case, trailing spaces or a bound parameter)
+/// emits no row twice.
+struct Probed {
+    compare: Option<P4>,
+    walked: Vec<i32>,
+}
+
+impl Probed {
+    fn new(operands: &[Expr], collation: Collation, affinity: Affinity) -> Self {
+        let written_apart = collation == Collation::Binary
+            && operands.iter().enumerate().all(|(i, o)| {
+                matches!(o.kind, ExprKind::Literal(_))
+                    && !operands.iter().take(i).any(|seen| seen.kind == o.kind)
+            });
+        Probed {
+            compare: (operands.len() > 1 && !written_apart)
+                .then(|| p4_coll_seq(collation, affinity)),
+            walked: Vec::new(),
+        }
+    }
+
+    fn skip_repeat(&mut self, em: &mut Emitter, value_reg: i32, skip: Label) {
+        let Some(compare) = &self.compare else {
+            return;
+        };
+        for earlier in &self.walked {
+            let addr = em.emit(Instruction::with_p4(
+                Opcode::Eq,
+                *earlier,
+                0,
+                value_reg,
+                compare.clone(),
+            ));
+            em.patch_p2(addr, skip);
+        }
+        self.walked.push(value_reg);
+    }
+}
+
 fn where_col(expr: &Expr) -> Option<&str> {
     match &expr.kind {
         ExprKind::Column { name, .. } => Some(name.as_str()),
@@ -493,10 +482,8 @@ pub(super) fn find_covering_index(
         return None;
     }
     let where_expr = select.where_clause.as_ref()?;
-    // #605: constant propagation lets an equality against a leading
-    // index column resolve through an `AND`-conjoined chain
-    // (`idx_col = a AND a = 5`), not just a direct literal/param operand.
-    let constants = propagate_constants(where_expr);
+    // The scan reads the index alone, so the seek must be the whole
+    // `WHERE`: no other `AND`-ed term can be checked here.
     // A non-`UNIQUE` index's leading column can match more than one row
     // (#450) — `try_compile_covering_index_scan` walks every duplicate
     // via `IdxNext` after the initial `SeekIndexEq`, so uniqueness is no
@@ -506,12 +493,10 @@ pub(super) fn find_covering_index(
         .iter()
         .enumerate()
         .find_map(|(index_position, idx)| {
-            if idx.is_reordered() {
-                return None;
-            }
             let leading = idx.columns.first()?;
-            let operand = constants.get(&leading.name.to_ascii_lowercase())?;
-            Some((index_position, vec![operand.clone()]))
+            let operand = equality_operand(where_expr, |n| n.eq_ignore_ascii_case(&leading.name))?;
+            super::range_scan::equality_seeks(schema, idx, 0, operand)
+                .then(|| (index_position, vec![operand.clone()]))
         });
     // #605: OR-to-IN conversion — an OR-chain of equalities all against
     // the same leading column probes once per value instead of falling
@@ -523,13 +508,16 @@ pub(super) fn find_covering_index(
             .iter()
             .enumerate()
             .find_map(|(index_position, idx)| {
-                if idx.is_reordered() {
-                    return None;
-                }
                 let leading = idx.columns.first()?;
                 let matches =
                     |e: &Expr| where_col(e).is_some_and(|n| n.eq_ignore_ascii_case(&leading.name));
                 let operands = or_chain_equality_operands(where_expr, matches)?;
+                if !operands
+                    .iter()
+                    .all(|o| super::range_scan::equality_seeks(schema, idx, 0, o))
+                {
+                    return None;
+                }
                 Some((index_position, operands.into_iter().cloned().collect()))
             })?,
     };
@@ -610,6 +598,9 @@ where
         schema.database_p3(),
     );
     open_instr.p5 = 1;
+    if let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index) {
+        open_instr.p4 = P4::SortKey(key);
+    }
     em.emit(open_instr);
 
     let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
@@ -624,6 +615,7 @@ where
     // `not_found` is where a mismatch/exhaustion for *this* operand
     // continues: the next operand's fresh `SeekIndexEq`, or `end_label`
     // once there are no more.
+    let mut probed = Probed::new(&operands, leading_collation, Affinity::Blob);
     let mut operands = operands.into_iter().peekable();
     while let Some(operand) = operands.next() {
         let not_found = if operands.peek().is_some() {
@@ -633,6 +625,7 @@ where
         };
 
         let value_reg = compile_value(em, reg, &scope, &operand)?;
+        probed.skip_repeat(em, value_reg, not_found);
         let seek_addr = em.emit(Instruction::with_p4(
             Opcode::SeekIndexEq,
             index_cursor,
@@ -760,20 +753,14 @@ pub(super) fn find_skip_scan_index(
         return None;
     }
     let where_expr = select.where_clause.as_ref()?;
-    // #605: same constant-propagation fallback as `find_covering_index`.
-    let constants = propagate_constants(where_expr);
     schema
         .indexes
         .iter()
         .enumerate()
         .find_map(|(index_position, index)| {
-            if index.is_reordered() {
-                return None;
-            }
-            let column_position = index
-                .columns
-                .iter()
-                .position(|c| constants.contains_key(&c.name.to_ascii_lowercase()))?;
+            let column_position = index.columns.iter().position(|c| {
+                equality_operand(where_expr, |n| n.eq_ignore_ascii_case(&c.name)).is_some()
+            })?;
             if column_position == 0 {
                 // The leading column is a covering-index/rowid-seek match,
                 // not a skip-scan one.
@@ -783,7 +770,11 @@ pub(super) fn find_skip_scan_index(
                 return None;
             }
             let matched_name = &index.columns.get(column_position)?.name;
-            let operand = constants.get(&matched_name.to_ascii_lowercase())?.clone();
+            let operand = equality_operand(where_expr, |n| n.eq_ignore_ascii_case(matched_name))?;
+            if !super::range_scan::equality_seeks(schema, index, column_position, operand) {
+                return None;
+            }
+            let operand = operand.clone();
             Some(SkipScanMatch {
                 index_position,
                 column_position,
@@ -848,6 +839,9 @@ where
         schema.database_p3(),
     );
     open_instr.p5 = 1;
+    if let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index) {
+        open_instr.p4 = P4::SortKey(key);
+    }
     em.emit(open_instr);
 
     let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
@@ -867,7 +861,17 @@ where
         i32::try_from(column_position).unwrap_or(0),
         col_reg,
     ));
-    let eq_addr = em.emit(Instruction::new(Opcode::Eq, col_reg, 0, probe_reg));
+    let collation = index
+        .columns
+        .get(column_position)
+        .map_or(Collation::Binary, |c| c.collation);
+    let eq_addr = em.emit(Instruction::with_p4(
+        Opcode::Eq,
+        col_reg,
+        0,
+        probe_reg,
+        p4_coll_seq(collation, Affinity::Blob),
+    ));
     let matched = em.new_label();
     em.patch_p2(eq_addr, matched);
     let mismatch_addr = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
@@ -1323,88 +1327,6 @@ mod tests {
 
     fn eq(lhs: Expr, rhs: Expr) -> Expr {
         binary(BinaryOp::Eq, lhs, rhs)
-    }
-
-    fn and(lhs: Expr, rhs: Expr) -> Expr {
-        binary(BinaryOp::And, lhs, rhs)
-    }
-
-    fn resolved(constants: &HashMap<String, Expr>, name: &str) -> Option<i64> {
-        match constants.get(name)?.kind {
-            ExprKind::Literal(Literal::Integer(n)) => Some(n),
-            _ => None,
-        }
-    }
-
-    /// #605: `a = b AND b = 5` propagates the literal to both `a` and `b`.
-    #[test]
-    fn propagate_constants_resolves_direct_chain() {
-        let where_expr = and(eq(col("a"), col("b")), eq(col("b"), lit_int(5)));
-        let constants = propagate_constants(&where_expr);
-        assert_eq!(resolved(&constants, "a"), Some(5));
-        assert_eq!(resolved(&constants, "b"), Some(5));
-    }
-
-    /// Same chain, opposite conjunct order (`a = 5 AND a = b`): the
-    /// fixed-point loop's other propagation direction (from an
-    /// already-known left operand `a` out to the linked `b`), which the
-    /// order above never reaches -- there, `b` is always the side
-    /// already known when the link is walked.
-    #[test]
-    fn propagate_constants_resolves_direct_chain_in_reverse_conjunct_order() {
-        let where_expr = and(eq(col("a"), lit_int(5)), eq(col("a"), col("b")));
-        let constants = propagate_constants(&where_expr);
-        assert_eq!(resolved(&constants, "a"), Some(5));
-        assert_eq!(resolved(&constants, "b"), Some(5));
-    }
-
-    /// #605: propagation follows a multi-hop chain (`a = b AND b = c AND
-    /// c = 5`), not just a single indirection.
-    #[test]
-    fn propagate_constants_resolves_transitive_chain() {
-        let where_expr = and(
-            and(eq(col("a"), col("b")), eq(col("b"), col("c"))),
-            eq(col("c"), lit_int(7)),
-        );
-        let constants = propagate_constants(&where_expr);
-        assert_eq!(resolved(&constants, "a"), Some(7));
-        assert_eq!(resolved(&constants, "b"), Some(7));
-        assert_eq!(resolved(&constants, "c"), Some(7));
-    }
-
-    /// A single top-level equality (no `AND`) still resolves — the
-    /// pre-existing, non-compound shape must keep working exactly as it
-    /// did before propagation existed.
-    #[test]
-    fn propagate_constants_resolves_single_equality() {
-        let where_expr = eq(col("a"), lit_int(1));
-        let constants = propagate_constants(&where_expr);
-        assert_eq!(resolved(&constants, "a"), Some(1));
-    }
-
-    /// An `OR`-joined condition must not propagate: `a = b OR b = 5`
-    /// does not imply `a = 5`, so neither should end up in the map.
-    #[test]
-    fn propagate_constants_ignores_or() {
-        let where_expr = binary(
-            BinaryOp::Or,
-            eq(col("a"), col("b")),
-            eq(col("b"), lit_int(5)),
-        );
-        let constants = propagate_constants(&where_expr);
-        assert!(constants.is_empty());
-    }
-
-    /// A non-equality conjunct (`a < 5`) must not feed the map, even
-    /// alongside an otherwise-propagating equality chain.
-    #[test]
-    fn propagate_constants_ignores_non_equality_conjuncts() {
-        let where_expr = and(
-            eq(col("a"), col("b")),
-            binary(BinaryOp::Lt, col("b"), lit_int(5)),
-        );
-        let constants = propagate_constants(&where_expr);
-        assert!(constants.is_empty());
     }
 
     fn or(lhs: Expr, rhs: Expr) -> Expr {
