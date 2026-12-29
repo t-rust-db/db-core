@@ -57,6 +57,7 @@ const QUERIES: &[&str] = &[
     "SELECT a.v, a.n, min(a.k) FROM {j} WHERE a.k > 1",
     "SELECT * , count(*) FROM {j}",
     "SELECT count(*), count(a.v) FROM {j} WHERE a.k > 100",
+    "SELECT sum(a.v), total(a.v), avg(a.v), max(a.n), group_concat(a.n) FROM {j} WHERE a.k > 100",
     "SELECT count(DISTINCT a.n), count(DISTINCT a.v), sum(DISTINCT a.k) FROM {j}",
     "SELECT count(*) FILTER (WHERE a.v > 1), group_concat(a.n) FILTER (WHERE a.k = 2) FROM {j}",
     "SELECT a.n, max(a.v) FILTER (WHERE a.k < 3) FROM {j}",
