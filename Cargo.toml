@@ -704,3 +704,8 @@ required-features = ["engine-row"]
 name = "unit_subquery_semantics"
 path = "tests/unit/subquery_semantics_test.rs"
 required-features = ["engine-row"]
+
+[[test]]
+name = "row_sqllogictest"
+path = "tests/sqllogictest/row.rs"
+required-features = ["engine-row"]

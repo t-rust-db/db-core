@@ -144,16 +144,14 @@ fn length(args: &[Value]) -> Result<Value, FunctionError> {
 fn upper(args: &[Value]) -> Result<Value, FunctionError> {
     Ok(match &args[0] {
         Value::Null => Value::Null,
-        Value::Text(s) => Value::Text(s.to_ascii_uppercase().into()),
-        other => other.clone(),
+        other => Value::Text(as_text(other).to_ascii_uppercase().into()),
     })
 }
 
 fn lower(args: &[Value]) -> Result<Value, FunctionError> {
     Ok(match &args[0] {
         Value::Null => Value::Null,
-        Value::Text(s) => Value::Text(s.to_ascii_lowercase().into()),
-        other => other.clone(),
+        other => Value::Text(as_text(other).to_ascii_lowercase().into()),
     })
 }
 
@@ -178,11 +176,15 @@ fn coalesce(args: &[Value]) -> Result<Value, FunctionError> {
 }
 
 fn nullif(args: &[Value]) -> Result<Value, FunctionError> {
+    nullif_collated(args, Collation::Binary)
+}
+
+fn nullif_collated(args: &[Value], collation: Collation) -> Result<Value, FunctionError> {
     let (a, b) = (&args[0], &args[1]);
     if matches!(a, Value::Null) || matches!(b, Value::Null) {
         return Ok(a.clone());
     }
-    if compare(a, b, Collation::Binary) == Ordering::Equal {
+    if compare(a, b, collation) == Ordering::Equal {
         Ok(Value::Null)
     } else {
         Ok(a.clone())
@@ -280,25 +282,50 @@ fn quote(args: &[Value]) -> Result<Value, FunctionError> {
 }
 
 fn scalar_min(args: &[Value]) -> Result<Value, FunctionError> {
-    if args.iter().any(|v| matches!(v, Value::Null)) {
-        return Ok(Value::Null);
-    }
-    Ok(args
-        .iter()
-        .min_by(|a, b| compare(a, b, Collation::Binary))
-        .cloned()
-        .unwrap_or(Value::Null))
+    Ok(extremum(args, false, Collation::Binary))
 }
 
 fn scalar_max(args: &[Value]) -> Result<Value, FunctionError> {
+    Ok(extremum(args, true, Collation::Binary))
+}
+
+/// The multi-argument `min`/`max`. Of equal values sqlite3 answers with the
+/// last for `min` and the first for `max`.
+fn extremum(args: &[Value], max: bool, collation: Collation) -> Value {
     if args.iter().any(|v| matches!(v, Value::Null)) {
-        return Ok(Value::Null);
+        return Value::Null;
     }
-    Ok(args
-        .iter()
-        .max_by(|a, b| compare(a, b, Collation::Binary))
-        .cloned()
-        .unwrap_or(Value::Null))
+    let mut best: Option<&Value> = None;
+    for arg in args {
+        let takes = best.is_none_or(|b| {
+            let ordering = compare(arg, b, collation);
+            if max {
+                ordering == Ordering::Greater
+            } else {
+                ordering != Ordering::Greater
+            }
+        });
+        if takes {
+            best = Some(arg);
+        }
+    }
+    best.cloned().unwrap_or(Value::Null)
+}
+
+/// [`call`] for the functions that compare their arguments, under the
+/// collation the row codegen found on them.
+#[cfg(feature = "vm-row")]
+pub(crate) fn call_collated(
+    name: &str,
+    args: &[Value],
+    collation: Collation,
+) -> Result<Value, FunctionError> {
+    match (name, args.len()) {
+        ("nullif", 2) => nullif_collated(args, collation),
+        ("min", n) if n > 1 => Ok(extremum(args, false, collation)),
+        ("max", n) if n > 1 => Ok(extremum(args, true, collation)),
+        _ => call(name, args),
+    }
 }
 
 /// Half-away-from-zero rounding to `digits` decimal places, always
@@ -325,19 +352,22 @@ fn round_fn(args: &[Value]) -> Result<Value, FunctionError> {
 }
 
 fn sign(args: &[Value]) -> Result<Value, FunctionError> {
-    Ok(match &args[0] {
-        Value::Null => Value::Null,
-        other => {
-            let n = value_f64(other);
-            Value::Integer(if n > 0.0 {
-                1
-            } else if n < 0.0 {
-                -1
-            } else {
-                0
-            })
-        }
-    })
+    // A number, or text that is one entirely; anything else is NULL.
+    let n = match &args[0] {
+        Value::Integer(i) => Some(*i as f64),
+        Value::Real(r) => Some(*r),
+        Value::Text(s) => crate::coerce::numeric_text(s).map(|v| value_f64(&v)),
+        Value::Null | Value::Blob(_) => None,
+    };
+    Ok(n.map_or(Value::Null, |n| {
+        Value::Integer(if n > 0.0 {
+            1
+        } else if n < 0.0 {
+            -1
+        } else {
+            0
+        })
+    }))
 }
 
 fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -2201,7 +2231,10 @@ mod tests {
             v("lower", &[Value::Text("CAFÉ".to_string().into())]),
             Value::Text("cafÉ".to_string().into())
         );
-        assert_eq!(v("upper", &[Value::Integer(5)]), Value::Integer(5));
+        assert_eq!(
+            v("upper", &[Value::Integer(5)]),
+            Value::Text("5".to_string().into())
+        );
         assert_eq!(v("upper", &[Value::Null]), Value::Null);
     }
 

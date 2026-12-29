@@ -208,6 +208,10 @@ pub enum CompoundOp {
     UnionAll,
     /// `UNION` — dedups rows across every arm.
     Union,
+    /// `INTERSECT` — the distinct rows on the left that the arm also has.
+    Intersect,
+    /// `EXCEPT` — the distinct rows on the left that the arm lacks.
+    Except,
 }
 
 /// `EXPLAIN [QUERY PLAN] stmt` (#243, widened by #524). `EXPLAIN QUERY

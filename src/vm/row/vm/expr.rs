@@ -62,6 +62,12 @@ pub(super) fn step_expr(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecEr
             };
             // `name(arity);json=0,2`: the arguments at those positions
             // carry sqlite3's JSON subtype (#651).
+            // `name(arity);coll=NOCASE`: what `min`/`max`/`nullif`
+            // compare text under.
+            let (descriptor, collation) = match descriptor.split_once(";coll=") {
+                Some((call, name)) => (call, Collation::from_name(name)),
+                None => (descriptor, None),
+            };
             let (descriptor, json) = match descriptor.split_once(";json=") {
                 Some((call, positions)) => (call, Some(positions)),
                 None => (descriptor, None),
@@ -108,7 +114,14 @@ pub(super) fn step_expr(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecEr
                         })?;
                     crate::functions::call_marked(name, &args, &positions)
                 }
-                None => functions::call_at(name, &args, vm.statement_now_ns),
+                None => match collation {
+                    Some(collation) => crate::functions::call_collated(
+                        &name.to_ascii_lowercase(),
+                        &args,
+                        collation,
+                    ),
+                    None => functions::call_at(name, &args, vm.statement_now_ns),
+                },
             };
             let result = result.map_err(|e| match e {
                 // A limit sqlite3 reports in its own words (#659).

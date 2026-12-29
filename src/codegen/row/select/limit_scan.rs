@@ -506,7 +506,7 @@ pub(super) fn find_covering_index(
         .iter()
         .enumerate()
         .find_map(|(index_position, idx)| {
-            if idx.has_desc() {
+            if idx.is_reordered() {
                 return None;
             }
             let leading = idx.columns.first()?;
@@ -523,7 +523,7 @@ pub(super) fn find_covering_index(
             .iter()
             .enumerate()
             .find_map(|(index_position, idx)| {
-                if idx.has_desc() {
+                if idx.is_reordered() {
                     return None;
                 }
                 let leading = idx.columns.first()?;
@@ -767,7 +767,7 @@ pub(super) fn find_skip_scan_index(
         .iter()
         .enumerate()
         .find_map(|(index_position, index)| {
-            if index.has_desc() {
+            if index.is_reordered() {
                 return None;
             }
             let column_position = index

@@ -47,6 +47,8 @@ pub fn compile_select_joined(
     full_catalog: &[TableSchema],
     stats_by_table: &std::collections::HashMap<String, crate::codegen::row::planner::Stats>,
 ) -> Result<Program, CodegenError> {
+    let rewritten = crate::codegen::row::subquery::coalesce_shared_columns(select, schemas)?;
+    let select = rewritten.as_ref().unwrap_or(select);
     let Some(from) = &select.from else {
         return Err(CodegenError::NoFromClause);
     };
@@ -176,6 +178,8 @@ pub(crate) fn compile_select_joined_scan<F>(
 where
     F: FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError>,
 {
+    let rewritten = crate::codegen::row::subquery::coalesce_shared_columns(select, schemas)?;
+    let select = rewritten.as_ref().unwrap_or(select);
     let Some(from) = &select.from else {
         return Err(CodegenError::NoFromClause);
     };

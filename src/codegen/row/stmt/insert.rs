@@ -50,9 +50,8 @@
 //! `UNIQUE` constraint is such an index too: `CREATE TABLE` creates its
 //! `sqlite_autoindex_<table>_<n>` entry and the catalog reads sqlite3's
 //! back (#694), so it is enforced like any `CREATE UNIQUE INDEX`. A
-//! `NULL` in any key column never conflicts, and an index keyed by a
-//! non-`BINARY` collation is refused (`index_maintenance::
-//! reject_non_binary_key`), not silently mis-keyed.
+//! `NULL` in any key column never conflicts, and a `NOCASE`/`RTRIM` key
+//! compares by its collation (`index_maintenance::probe_key`).
 //!
 //! Known simplifications (deferred to follow-up tickets, not chased
 //! here):
@@ -1639,7 +1638,7 @@ fn emit_unique_probe(
         index_cursor,
         0,
         start,
-        P4::Int(count.into()),
+        crate::codegen::row::index_maintenance::probe_key(index),
     ));
     em.patch_p2(addr, no_conflict);
     Ok((conflict_rowid_reg, no_conflict))

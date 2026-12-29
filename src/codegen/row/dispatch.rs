@@ -157,7 +157,8 @@ pub fn leading_keywords(sql: &str) -> Vec<String> {
 /// can return.
 const DISPATCH_WORDS: &[&str] = &[
     "ANALYZE", "BEGIN", "COMMIT", "CREATE", "DELETE", "DROP", "END", "EXPLAIN", "INDEX", "INSERT",
-    "PRAGMA", "ROLLBACK", "SELECT", "TABLE", "UNIQUE", "UPDATE", "VIEW", "WITH",
+    "PRAGMA", "REPLACE", "ROLLBACK", "SELECT", "TABLE", "UNIQUE", "UPDATE", "VALUES", "VIEW",
+    "WITH",
 ];
 
 /// `word`'s canonical uppercase spelling if it's one of the statement
@@ -684,7 +685,7 @@ fn dispatch_statement(
         // [`explain_select_statement`], and `compile_statement` covers the
         // whole statement vocabulary as a library entry point. `WITH` is a
         // `SELECT`'s CTE prefix (only `Select` carries a `with_clause`).
-        "SELECT" | "WITH" => match parse_select(sql) {
+        "SELECT" | "VALUES" | "WITH" => match parse_select(sql) {
             ParseOutcome::Accepted(select) => {
                 compile_select_statement(&select, schemas, views, &HashMap::new())
             }
@@ -721,7 +722,7 @@ fn dispatch_statement(
             }
             other => Err(parse_error(other)),
         },
-        "INSERT" => match parse_insert(sql) {
+        "INSERT" | "REPLACE" => match parse_insert(sql) {
             ParseOutcome::Accepted(insert) => dispatch_insert(*insert, schemas, views),
             other => Err(parse_error(other)),
         },

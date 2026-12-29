@@ -169,20 +169,7 @@ pub(crate) fn expr_affinity(scope: &Scope, expr: &Expr) -> Option<Affinity> {
 /// unrecognized collation names fall back to `None` (BINARY default).
 pub(crate) fn collation_of(expr: &Expr) -> Option<Collation> {
     match &expr.kind {
-        ExprKind::Collate { collation, .. } => {
-            // `eq_ignore_ascii_case` rather than an uppercased copy —
-            // collation names are ASCII, and this runs per COLLATE
-            // expression during codegen (#590 item 8).
-            if collation.eq_ignore_ascii_case("BINARY") {
-                Some(Collation::Binary)
-            } else if collation.eq_ignore_ascii_case("NOCASE") {
-                Some(Collation::NoCase)
-            } else if collation.eq_ignore_ascii_case("RTRIM") {
-                Some(Collation::RTrim)
-            } else {
-                None
-            }
-        }
+        ExprKind::Collate { collation, .. } => Collation::from_name(collation),
         ExprKind::Paren(inner) => collation_of(inner),
         _ => None,
     }
@@ -418,13 +405,26 @@ pub(crate) fn compile_value(
                     em.emit(Instruction::new(Opcode::Copy, r, dest, 0));
                 }
             }
+            // sqlite3 compares under the first argument with a collation.
+            let compares = lower == "nullif"
+                || (matches!(lower.as_str(), "min" | "max") && arg_exprs.len() > 1);
+            let collation = compares
+                .then(|| {
+                    arg_exprs
+                        .iter()
+                        .find_map(|a| collation_of(a).or_else(|| expr_collation(scope, a)))
+                })
+                .flatten()
+                .filter(|&c| c != Collation::Binary);
             let dest = reg.alloc();
             em.emit(Instruction::with_p4(
                 Opcode::Function,
                 0,
                 first,
                 dest,
-                P4::Str(if json.is_empty() {
+                P4::Str(if let Some(collation) = collation {
+                    format!("{lower}({});coll={}", arg_exprs.len(), collation.name())
+                } else if json.is_empty() {
                     format!("{lower}({})", arg_exprs.len())
                 } else {
                     let positions: Vec<String> = json.iter().map(usize::to_string).collect();

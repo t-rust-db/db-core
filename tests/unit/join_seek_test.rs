@@ -398,15 +398,12 @@ fn a_using_column_needs_no_qualifier() {
         "SELECT k, y FROM ua LEFT JOIN ub USING (k) ORDER BY k, y",
         "SELECT k, count(*) FROM ua NATURAL JOIN ub GROUP BY k HAVING k > 0",
         "SELECT a.k, k FROM ua a JOIN ua b USING (k) JOIN ub c USING (k) WHERE k < 3",
+        "SELECT k FROM ua RIGHT JOIN ub USING (k)",
+        "SELECT k FROM ua FULL JOIN ub USING (k)",
     ] {
         check(&mut e, sql);
     }
-    // sqlite3 coalesces these, which is not supported: refused, not wrong.
-    for sql in [
-        "SELECT k FROM ua RIGHT JOIN ub USING (k)",
-        "SELECT k FROM ua FULL JOIN ub USING (k)",
-        "SELECT k FROM ua JOIN ub USING (k) JOIN ua z ON 1",
-    ] {
-        assert!(e.run_query(sql).is_err(), "{sql}");
-    }
+    // `z` has a `k` of its own, so the name is ambiguous.
+    let sql = "SELECT k FROM ua JOIN ub USING (k) JOIN ua z ON 1";
+    assert!(e.run_query(sql).is_err(), "{sql}");
 }

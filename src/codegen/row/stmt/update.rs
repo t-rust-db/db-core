@@ -930,7 +930,7 @@ fn emit_update_unique_check(
         index_cursor,
         0,
         start,
-        P4::Int(count.into()),
+        crate::codegen::row::index_maintenance::probe_key(index),
     ));
     em.patch_p2(probe_addr, no_conflict);
     let own_rowid_reg = reg.alloc();
@@ -1183,7 +1183,7 @@ mod unknown_function_tests {
             ),
             (
                 "UPDATE t SET a = EXISTS (SELECT *), a = 2",
-                "requires a FROM clause",
+                "no table to expand",
             ),
         ] {
             let err = compile(sql).unwrap_err();

@@ -10,6 +10,7 @@
 //! storage.
 
 use super::program::AnalyzeTarget;
+use crate::value::KeyOrder;
 
 /// Installed via [`super::vm::Vm::set_schema_storage`] to back
 /// `CreateTable`/`CreateIndex`/`DropTable`/`DropIndex`/`Analyze`. With
@@ -41,11 +42,11 @@ pub trait SchemaStorage {
         index_root: u32,
         table_root: u32,
         column_indices: &[usize],
-        desc: &[bool],
+        desc: &[KeyOrder],
     ) -> Result<(), SchemaStorageError> {
-        if desc.iter().any(|d| *d) {
+        if desc.iter().any(|k| *k != KeyOrder::default()) {
             return Err(SchemaStorageError(
-                "this storage cannot build an index with DESC key columns".to_string(),
+                "this storage cannot build an index with DESC or collated key columns".to_string(),
             ));
         }
         self.populate_index(index_root, table_root, column_indices)

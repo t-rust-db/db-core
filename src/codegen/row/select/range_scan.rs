@@ -168,10 +168,14 @@ pub(super) fn is_constant_operand(expr: &Expr, scope: &Scope) -> bool {
         ExprKind::Subquery(subquery) => {
             crate::codegen::row::subquery::subquery_hoistable(subquery, scope)
         }
-        ExprKind::Unary { expr: e, .. }
-        | ExprKind::Cast { expr: e, .. }
-        | ExprKind::Collate { expr: e, .. }
-        | ExprKind::Paren(e) => is_constant_operand(e, scope),
+        ExprKind::Unary { expr: e, .. } | ExprKind::Cast { expr: e, .. } | ExprKind::Paren(e) => {
+            is_constant_operand(e, scope)
+        }
+        // Any other collation changes what compares equal, so the
+        // `BINARY` index cannot answer it.
+        ExprKind::Collate { expr: e, collation } => {
+            collation.eq_ignore_ascii_case("BINARY") && is_constant_operand(e, scope)
+        }
         ExprKind::Binary { lhs, rhs, .. } => {
             is_constant_operand(lhs, scope) && is_constant_operand(rhs, scope)
         }
@@ -259,7 +263,7 @@ fn column_affinity(schema: &TableSchema, col_name: &str) -> Affinity {
 /// unindexed column would.
 pub(super) fn find_leading_index(schema: &TableSchema, col_name: &str) -> Option<usize> {
     schema.indexes.iter().position(|idx| {
-        !idx.has_desc()
+        !idx.is_reordered()
             && idx.columns.first().is_some_and(|c| {
                 c.name.eq_ignore_ascii_case(col_name) && c.collation == Collation::Binary
             })
@@ -728,7 +732,7 @@ where
         emit_upper_bound_index_walk(
             em,
             index_cursor,
-            bound_reg,
+            (bound_reg, reg.alloc()),
             inclusive,
             leading_collation,
             end_label,
@@ -825,7 +829,7 @@ pub(super) fn like_literal_prefix(pattern: &str, glob: bool) -> Option<String> {
 /// Compiles `WHERE col LIKE 'prefix%'` / `WHERE col GLOB 'prefix*'`
 /// (`col` a plain column with a matching index, pattern a string
 /// literal with exactly one non-empty literal prefix followed by a
-/// single trailing wildcard) as a `SeekIndexGE`/`IdxCompareGT` range
+/// single trailing wildcard) as a `SeekIndexGE`/`IdxCompareGE` range
 /// walk — see this module's doc comment for the upper-bound
 /// construction. Returns `Ok(false)` for `NOT LIKE`/`NOT GLOB`, an
 /// `ESCAPE` clause, a non-literal pattern, any other pattern shape (see
@@ -873,6 +877,11 @@ where
     let Some(prefix) = like_literal_prefix(pattern_str, *glob) else {
         return Ok(false);
     };
+    // The walk is the whole filter. `LIKE` ignores ASCII case, which the
+    // `BINARY` indexes seeked here do not.
+    if !*glob {
+        return Ok(false);
+    }
     let Some(index_position) = find_leading_index(schema, col_name) else {
         return Ok(false);
     };
@@ -891,6 +900,7 @@ where
         .columns
         .first()
         .map_or(Collation::Binary, |c| c.collation);
+    let upper = prefix_upper_bound(&prefix);
 
     let index_cursor = cursors.sort;
     open_index_cursor(em, index, index_cursor, schema.database_p3())?;
@@ -898,12 +908,7 @@ where
     let scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
     let limit = compile_limit_setup(em, reg, &scope, select)?;
     let lo_reg = compile_value(em, reg, &scope, &literal_expr(Literal::Str(prefix.clone())))?;
-    let hi_reg = compile_value(
-        em,
-        reg,
-        &scope,
-        &literal_expr(Literal::Str(prefix_upper_bound(&prefix))),
-    )?;
+    let hi_reg = compile_value(em, reg, &scope, &literal_expr(Literal::Str(upper)))?;
 
     let seek_addr = em.emit(Instruction::with_p4(
         Opcode::SeekIndexGE,
@@ -918,7 +923,7 @@ where
     em.place(loop_start);
 
     let stop_addr = em.emit(Instruction::with_p4(
-        Opcode::IdxCompareGT,
+        Opcode::IdxCompareGE,
         index_cursor,
         0,
         hi_reg,
@@ -1263,7 +1268,7 @@ where
         emit_upper_bound_index_walk(
             em,
             index_cursor,
-            bound_reg,
+            (bound_reg, reg.alloc()),
             inclusive,
             leading_collation,
             end_label,
@@ -1809,7 +1814,7 @@ fn plan_conjunct_seek(
     let terms = conjunct_terms(where_expr);
     let mut best: Option<(usize, bool, ConjunctSeek)> = None;
     for (index_position, index) in schema.indexes.iter().enumerate() {
-        if index.has_desc() {
+        if index.is_reordered() {
             continue;
         }
         let mut eq = Vec::new();
@@ -2240,7 +2245,7 @@ where
 fn emit_upper_bound_index_walk<B>(
     em: &mut Emitter,
     index_cursor: i32,
-    hi_reg: i32,
+    (hi_reg, scratch): (i32, i32),
     inclusive: bool,
     leading_collation: Collation,
     exit: Label,
@@ -2269,6 +2274,10 @@ where
     ));
     em.patch_p2(stop_addr, exit);
     let row_skip = em.new_label();
+    // NULL keys sort first and satisfy no comparison.
+    em.emit(Instruction::new(Opcode::Column, index_cursor, 0, scratch));
+    let null_addr = em.emit(Instruction::new(Opcode::IsNull, scratch, 0, 0));
+    em.patch_p2(null_addr, row_skip);
     body(em, row_skip)?;
     em.place(row_skip);
     let next_addr = em.emit(Instruction::new(Opcode::IdxNext, index_cursor, 0, 0));
@@ -2817,7 +2826,7 @@ mod mcdc_vectors {
     #[test]
     fn mcdc__codegen_row_select_range_scan_like_literal_prefix_e3457195__v1_plain_prefix_seeks() {
         let p = compile(
-            "SELECT b FROM t WHERE a LIKE 'ab%'",
+            "SELECT b FROM t WHERE a GLOB 'ab*'",
             &schema("TEXT", true, false),
         );
         assert!(seeks(&p));
@@ -2868,7 +2877,7 @@ mod mcdc_vectors {
     fn mcdc__codegen_row_select_range_scan_like_literal_prefix_492d32fb__v3_like_without_backslash_seeks(
     ) {
         let p = compile(
-            "SELECT b FROM t WHERE a LIKE 'ab%'",
+            "SELECT b FROM t WHERE a GLOB 'ab*'",
             &schema("TEXT", true, false),
         );
         assert!(seeks(&p));

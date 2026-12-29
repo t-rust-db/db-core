@@ -208,7 +208,7 @@ pub(in crate::codegen::row) fn choose_join_access(
             let leads = index.columns.first().is_some_and(|c| {
                 c.name.eq_ignore_ascii_case(name) && c.collation == Collation::Binary
             });
-            if index.has_desc() || !leads {
+            if index.is_reordered() || !leads {
                 continue;
             }
             let index_cost = estimate_index_cost(&index.name, &binding.stats);

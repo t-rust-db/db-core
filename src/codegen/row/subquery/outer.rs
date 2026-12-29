@@ -5,7 +5,7 @@
 //! `IN (SELECT ...)` compares (db-core#1105).
 
 use super::from_clause::resolve_from_table_schema;
-use super::walk::each_expr_column_mut;
+use super::walk::{each_expr_column_mut, each_subquery_in_expr_mut};
 use crate::codegen::row::expr::{
     collation_of, column_index, compile_value, expr_affinity, expr_collation, OuterValue,
 };
@@ -41,11 +41,13 @@ fn own_scope(select: &Select, outer_scope: &Scope) -> Result<Scope, CodegenError
 }
 
 /// Calls `outer` on each column reference of the arm `arm` that reads the
-/// outer row: one that none of the arm's own tables or result aliases
-/// name, and `outer_scope` does.
+/// outer row: one that neither the arm's own tables or result aliases nor
+/// those of the queries `between` it and the outer one name, and
+/// `outer_scope` does. Subqueries nested in the arm are searched too.
 fn each_outer_reference<F>(
     arm: &mut Select,
     outer_scope: &Scope,
+    between: &[Scope],
     outer: &mut F,
 ) -> Result<(), CodegenError>
 where
@@ -60,11 +62,16 @@ where
             ResultColumn::Star | ResultColumn::TableStar { .. } => None,
         })
         .collect();
+    // Both walks below call `outer`.
+    let outer = std::cell::RefCell::new(outer);
     let mut column = |expr: &mut Expr| {
         let ExprKind::Column { table, name, .. } = &expr.kind else {
             return Ok(());
         };
-        let is_own = own.tables.iter().any(|b| {
+        let tables = std::iter::once(&own)
+            .chain(between)
+            .flat_map(|scope| scope.tables.iter());
+        let is_own = tables.into_iter().any(|b| {
             table.as_deref().is_none_or(|t| b.matches_qualifier(t))
                 && column_index(&b.schema, name).is_some()
         });
@@ -72,28 +79,40 @@ where
         if is_own || is_alias || outer_scope.resolve(table.as_deref(), name).is_err() {
             return Ok(());
         }
-        outer(expr)
+        (outer.borrow_mut())(expr)
     };
+    let mut exprs: Vec<&mut Expr> = Vec::new();
     for result in &mut arm.columns {
         if let ResultColumn::Expr { expr, alias } = result {
             // The result keeps its name once the column is replaced.
             if let (None, ExprKind::Column { name, .. }) = (&alias, &expr.kind) {
                 *alias = Some(name.clone());
             }
-            each_expr_column_mut(expr, &mut column)?;
+            exprs.push(expr);
         }
     }
     let joins = arm.from.iter_mut().flat_map(|from| from.joins.iter_mut());
-    let ons = joins.filter_map(|join| match &mut join.constraint {
+    exprs.extend(joins.filter_map(|join| match &mut join.constraint {
         Some(JoinConstraint::On(on)) => Some(on),
         _ => None,
-    });
-    for expr in ons
-        .chain(arm.where_clause.iter_mut())
-        .chain(arm.group_by.iter_mut())
-        .chain(arm.having.iter_mut())
-    {
+    }));
+    exprs.extend(arm.where_clause.iter_mut());
+    exprs.extend(arm.group_by.iter_mut());
+    exprs.extend(arm.having.iter_mut());
+    let mut nested: Option<Vec<Scope>> = None;
+    for expr in exprs {
         each_expr_column_mut(expr, &mut column)?;
+        each_subquery_in_expr_mut(expr, &mut |inner| {
+            let between = nested.get_or_insert_with(|| {
+                let mut scopes = between.to_vec();
+                scopes.push(own.clone());
+                scopes
+            });
+            // The same `F` again: a closure here would nest a new type per level.
+            let mut outer = outer.borrow_mut();
+            *inner = each_compound_outer_reference(inner, outer_scope, between, &mut **outer)?;
+            Ok(())
+        })?;
     }
     Ok(())
 }
@@ -102,6 +121,7 @@ where
 fn each_compound_outer_reference<F>(
     subselect: &Select,
     outer_scope: &Scope,
+    between: &[Scope],
     outer: &mut F,
 ) -> Result<Select, CodegenError>
 where
@@ -112,7 +132,7 @@ where
         compound: Vec::new(),
         ..out.clone()
     };
-    each_outer_reference(&mut first, outer_scope, outer)?;
+    each_outer_reference(&mut first, outer_scope, between, outer)?;
     out.columns = first.columns;
     out.from = first.from;
     out.where_clause = first.where_clause;
@@ -120,7 +140,7 @@ where
     out.having = first.having;
     for arm in &mut out.compound {
         let mut select = arm_as_select(arm);
-        each_outer_reference(&mut select, outer_scope, outer)?;
+        each_outer_reference(&mut select, outer_scope, between, outer)?;
         arm.columns = select.columns;
         arm.from = select.from;
         arm.where_clause = select.where_clause;
@@ -134,7 +154,7 @@ where
 /// (`true` when that can't be told, which only costs a rebuild per row).
 pub(super) fn compound_is_correlated(subselect: &Select, outer_scope: &Scope) -> bool {
     let mut correlated = false;
-    let walked = each_compound_outer_reference(subselect, outer_scope, &mut |_| {
+    let walked = each_compound_outer_reference(subselect, outer_scope, &[], &mut |_| {
         correlated = true;
         Ok(())
     });
@@ -150,7 +170,7 @@ pub(super) fn bind_outer_references(
     outer_scope: &Scope,
     subselect: &Select,
 ) -> Result<Select, CodegenError> {
-    each_compound_outer_reference(subselect, outer_scope, &mut |expr| {
+    each_compound_outer_reference(subselect, outer_scope, &[], &mut |expr| {
         let value = OuterValue {
             register: compile_value(em, reg, outer_scope, expr)?,
             affinity: expr_affinity(outer_scope, expr).unwrap_or(Affinity::Blob),

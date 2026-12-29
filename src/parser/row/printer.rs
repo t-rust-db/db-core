@@ -132,6 +132,8 @@ impl fmt::Display for CompoundSelect {
         match self.op {
             CompoundOp::UnionAll => write!(f, "UNION ALL SELECT")?,
             CompoundOp::Union => write!(f, "UNION SELECT")?,
+            CompoundOp::Intersect => write!(f, "INTERSECT SELECT")?,
+            CompoundOp::Except => write!(f, "EXCEPT SELECT")?,
         }
         match self.distinct {
             Some(Distinctness::Distinct) => write!(f, " DISTINCT")?,

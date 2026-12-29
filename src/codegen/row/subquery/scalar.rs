@@ -15,7 +15,9 @@ use crate::codegen::row::select::{
 use crate::codegen::row::{
     p4_coll_seq, CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target,
 };
-use crate::parser::ast::{CompoundOp, Expr, ExprKind, Literal, OrderingTerm, ResultColumn, Select};
+use crate::parser::ast::{
+    CompoundOp, Distinctness, Expr, ExprKind, Literal, OrderingTerm, ResultColumn, Select,
+};
 use crate::parser::Span;
 use crate::vm::row::{Instruction, Opcode, P4};
 
@@ -80,6 +82,26 @@ fn compile_contiguous(
     Ok((first, i32::try_from(regs.len()).unwrap_or(0)))
 }
 
+/// Whether an expression subquery is more than one table scanned under a
+/// `WHERE`, so that its rows are produced by the ordinary `SELECT` pipeline
+/// into a table first.
+fn needs_materializing(select: &Select) -> bool {
+    let star = |column: &ResultColumn| !matches!(column, ResultColumn::Expr { .. });
+    !select.compound.is_empty()
+        || select.columns.iter().any(star)
+        || select.with_clause.is_some()
+        || select
+            .from
+            .as_ref()
+            .is_none_or(|from| !from.joins.is_empty())
+        || matches!(select.distinct, Some(Distinctness::Distinct))
+        || !select.group_by.is_empty()
+        || select.having.is_some()
+        || !select.order_by.is_empty()
+        || select.limit.is_some()
+        || select_has_aggregate(select)
+}
+
 /// Runs every arm of a compound subquery expression into a fresh ephemeral
 /// table and returns its cursor (#1102). `columns`, when the expression
 /// form fixes it, is the number of result columns it needs.
@@ -130,7 +152,13 @@ fn materialize_compound_expression(
 /// follow a `UNION` it merges them in sorted order.
 fn scalar_compound(subselect: &Select) -> Select {
     let mut select = subselect.clone();
-    if !select.order_by.is_empty() || select.limit.is_some() {
+    let set_operation = |arm: &crate::parser::ast::CompoundSelect| {
+        matches!(arm.op, CompoundOp::Intersect | CompoundOp::Except)
+    };
+    if !select.order_by.is_empty()
+        || select.limit.is_some()
+        || select.compound.iter().any(set_operation)
+    {
         return select;
     }
     let ends_in_union = select
@@ -224,7 +252,18 @@ pub(crate) fn compile_scalar_subquery(
     outer_scope: &Scope,
     subselect: &Select,
 ) -> Result<i32, CodegenError> {
-    if !subselect.compound.is_empty() {
+    let subselect = &*crate::codegen::row::subquery::expand_with_clause(subselect)?;
+    // A lone aggregate, and a plain FROM-less value, are compiled in place.
+    if needs_materializing(subselect)
+        && (!subselect.compound.is_empty()
+            || subselect.with_clause.is_some()
+            || subselect.from.as_ref().is_some_and(|f| !f.joins.is_empty())
+            || (subselect.from.is_none() && subselect.where_clause.is_some())
+            || !subselect.group_by.is_empty()
+            || subselect.having.is_some()
+            || !subselect.order_by.is_empty()
+            || subselect.limit.is_some())
+    {
         let dest = reg.alloc();
         em.emit(Instruction::new(Opcode::Null, 0, dest, 0));
         let select = scalar_compound(subselect);
@@ -236,11 +275,6 @@ pub(crate) fn compile_scalar_subquery(
         em.place(end_label);
         return Ok(dest);
     }
-    if !subselect.order_by.is_empty() || subselect.limit.is_some() {
-        return Err(CodegenError::Unsupported {
-            reason: "ORDER BY/LIMIT in a scalar subquery is not yet supported".to_string(),
-        });
-    }
     let dest = reg.alloc();
     em.emit(Instruction::new(Opcode::Null, 0, dest, 0));
 
@@ -249,11 +283,6 @@ pub(crate) fn compile_scalar_subquery(
     let Some(schema) = resolved else {
         // No FROM: a single computed expression, evaluated exactly
         // once (no rows to iterate).
-        if subselect.where_clause.is_some() {
-            return Err(CodegenError::Unsupported {
-                reason: "a FROM-less scalar subquery cannot have a WHERE clause".to_string(),
-            });
-        }
         let col_expr = single_result_expr(subselect)?;
         let empty_scope = Scope::default()
             .with_catalog(catalog)
@@ -435,7 +464,14 @@ pub(crate) fn compile_exists(
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
-    if !subselect.compound.is_empty() {
+    let subselect = &*crate::codegen::row::subquery::expand_with_clause(subselect)?;
+    // Anything that can change how many rows there are is run in full.
+    if !subselect.compound.is_empty()
+        || subselect.from.is_none()
+        || subselect.limit.is_some()
+        || !subselect.group_by.is_empty()
+        || subselect.having.is_some()
+    {
         let rows = materialize_compound_expression(em, reg, outer_scope, subselect, None)?;
         let (exists_true, exists_false) = if negated {
             (targets.on_false, targets.on_true)
@@ -592,6 +628,7 @@ pub(crate) fn compile_in_subquery(
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
+    let subselect = &*crate::codegen::row::subquery::expand_with_clause(subselect)?;
     let Some(HoistedSubquery::In(set)) = outer_scope.hoisted.get(&select_id(subselect)).copied()
     else {
         return compile_in_subquery_multi(
@@ -740,6 +777,7 @@ pub(super) fn materialize_in_subquery_index(
     lhs: &Expr,
     subselect: &Select,
 ) -> Result<(i32, i32, Comparison), CodegenError> {
+    let subselect = &*crate::codegen::row::subquery::expand_with_clause(subselect)?;
     let comparison = *in_comparisons(outer_scope, std::slice::from_ref(lhs), subselect)?
         .first()
         .ok_or_else(|| CodegenError::Internal {
@@ -747,7 +785,7 @@ pub(super) fn materialize_in_subquery_index(
         })?;
     let nonempty = reg.alloc();
     em.emit(Instruction::new(Opcode::Integer, 0, nonempty, 0));
-    if !subselect.compound.is_empty() {
+    if needs_materializing(subselect) {
         let eph_cursor =
             materialize_compound_in_set(em, reg, outer_scope, subselect, comparison, nonempty)?;
         return Ok((eph_cursor, nonempty, comparison));
@@ -823,6 +861,7 @@ pub(crate) fn compile_in_subquery_multi(
     negated: bool,
     targets: CondTargets,
 ) -> Result<(), CodegenError> {
+    let subselect = &*crate::codegen::row::subquery::expand_with_clause(subselect)?;
     let lhs = |em: &mut Emitter, reg: &mut RegAlloc| {
         compile_contiguous(
             em,
@@ -856,7 +895,7 @@ pub(crate) fn compile_in_subquery_multi(
         next_row,
     };
 
-    let sub_cursor = if subselect.compound.is_empty() {
+    let sub_cursor = if !needs_materializing(subselect) {
         let catalog = outer_scope.catalog.clone();
         let resolved = resolve_subquery_schema(subselect, &catalog)?;
         let Some(schema) = resolved else {
@@ -1213,15 +1252,9 @@ mod tests {
     }
 
     #[test]
-    fn exists_from_less_is_unsupported() {
+    fn exists_from_less_compiles() {
         let catalog = [t()];
-        let err = compile("SELECT x FROM t WHERE EXISTS (SELECT 1)", &catalog).unwrap_err();
-        match err {
-            CodegenError::Unsupported { reason } => {
-                assert!(reason.contains("EXISTS (SELECT ...) requires a FROM clause"));
-            }
-            other => panic!("expected Unsupported, got {other:?}"),
-        }
+        compile("SELECT x FROM t WHERE EXISTS (SELECT 1)", &catalog).unwrap();
     }
 
     #[test]
@@ -1278,19 +1311,13 @@ mod tests {
     }
 
     #[test]
-    fn multi_column_in_subquery_star_is_unsupported() {
+    fn multi_column_in_subquery_star() {
         let catalog = [t(), s_rowid()];
-        let err = compile(
+        compile(
             "SELECT x FROM t WHERE (x, x) IN (SELECT * FROM s)",
             &catalog,
         )
-        .unwrap_err();
-        match err {
-            CodegenError::Unsupported { reason } => {
-                assert!(reason.contains("no * / table.*"));
-            }
-            other => panic!("expected Unsupported, got {other:?}"),
-        }
+        .unwrap();
     }
 }
 
@@ -1334,14 +1361,6 @@ mod mcdc_vectors {
         compile_select_with_catalog(&sel(sql), &catalog[0], &catalog)
     }
 
-    fn is_scalar_order_limit_rejection(result: &Result<Program, CodegenError>) -> bool {
-        matches!(
-            result,
-            Err(CodegenError::Unsupported { reason })
-                if reason.contains("ORDER BY/LIMIT in a scalar subquery")
-        )
-    }
-
     // scalar_91: `!subselect.order_by.is_empty() || subselect.limit.is_some()`
     #[test]
     fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v1_plain_scalar_subquery_compiles(
@@ -1351,16 +1370,16 @@ mod mcdc_vectors {
     }
 
     #[test]
-    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v2_order_by_in_scalar_subquery_is_rejected(
+    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v2_order_by_in_scalar_subquery_is_materialized(
     ) {
         let result = compile_tu("SELECT a FROM t WHERE a = (SELECT b FROM u ORDER BY b)");
-        assert!(is_scalar_order_limit_rejection(&result), "{result:?}");
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v3_limit_in_scalar_subquery_is_rejected(
+    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v3_limit_in_scalar_subquery_is_materialized(
     ) {
         let result = compile_tu("SELECT a FROM t WHERE a = (SELECT b FROM u LIMIT 1)");
-        assert!(is_scalar_order_limit_rejection(&result), "{result:?}");
+        assert!(result.is_ok(), "{result:?}");
     }
 }

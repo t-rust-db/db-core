@@ -17,7 +17,7 @@
 //! `MakeRecord`'s record encoding, the remaining cursor/index opcodes)
 //! is unimplemented (`ExecError::Unimplemented`) pending later phases.
 
-use crate::value::Collation;
+use crate::value::{Collation, KeyOrder};
 
 /// `BEGIN`'s locking mode, carried through `Opcode::Transaction`'s `p1`
 /// (db-core#97, mirroring sqlite-rs's `vdbe::control` constants).
@@ -591,7 +591,7 @@ pub enum P4 {
         unique: bool,
         /// Per key column, whether it sorts `DESC` (#945); parallel to
         /// `column_indices`.
-        desc: Vec<bool>,
+        desc: Vec<KeyOrder>,
         /// `Some(reg)` for an index with expression key columns (#945): the
         /// VM does not populate it (the program does, row by row), and
         /// stores the new root page in `reg` for an `OpenWrite` with
@@ -965,7 +965,8 @@ impl Opcode {
             // `AggStep`'s `p1` is an aggregate slot, `HashAggStep`'s `p3` a
             // cursor slot.
             Opcode::Function => P2_P3,
-            Opcode::AggStep | Opcode::HashAggStep => P2,
+            Opcode::AggStep => P2_P3,
+            Opcode::HashAggStep => P2,
 
             // Loads: `p1` is the literal for `Integer`, unused otherwise.
             Opcode::Integer

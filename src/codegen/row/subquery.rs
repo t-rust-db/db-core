@@ -49,6 +49,7 @@ mod memoize;
 mod outer;
 mod pushdown;
 mod scalar;
+mod using;
 mod views;
 mod walk;
 
@@ -60,6 +61,7 @@ pub use cte::expand_with_clause;
 pub use flatten::flatten_from_subqueries;
 pub use from_clause::resolve_from_table_schema;
 pub use pushdown::push_down_where_predicates;
+pub(crate) use using::coalesce_shared_columns;
 pub(crate) use views::reject_unparsable_view_refs;
 pub use views::{resolve_views, ExpandViews, ResolvedView};
 
@@ -88,7 +90,7 @@ pub(crate) use correlation::{
 pub(crate) use from_clause::materialize_from_subquery;
 pub(crate) use from_clause::open_subquery_source;
 pub(crate) use from_clause::resolve_subquery_schema;
-pub(crate) use from_clause::subquery_output_columns;
+pub(crate) use from_clause::{subquery_column_meta, subquery_output_columns};
 pub(crate) use memoize::{compile_memoized_scalar_subquery, memoize_correlated_where_subqueries};
 pub(crate) use scalar::{
     compile_exists, compile_in_subquery, compile_in_subquery_multi, compile_scalar_subquery,

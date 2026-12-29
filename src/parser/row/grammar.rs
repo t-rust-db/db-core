@@ -60,6 +60,9 @@ const MAX_JOIN_TABLES: usize = 64;
 /// past it (#940).
 const MAX_COMPOUND_SELECT: usize = 500;
 
+/// sqlite3's `SQLITE_MAX_COLUMN`.
+const MAX_RESULT_COLUMNS: usize = 2000;
+
 /// Height cap for a parsed expression tree, sqlite3's
 /// `SQLITE_MAX_EXPR_DEPTH` (#655). `MAX_EXPR_DEPTH` bounds the parser's
 /// own recursion, but a flat operator chain (`1+1+...`, `a AND b AND
@@ -97,6 +100,38 @@ fn match_scope_unit(name: &str) -> Option<(ScopeUnit, u64)> {
         "mb" => Some((ScopeUnit::Bytes, MB)),
         "gb" => Some((ScopeUnit::Bytes, GB)),
         _ => None,
+    }
+}
+
+/// The rows of a `VALUES` that is a query or a compound operand: one set, so
+/// more than one row is read as `SELECT * FROM (VALUES ...)`.
+fn one_operand(values: Select) -> Select {
+    if values.compound.is_empty() {
+        return values;
+    }
+    let span = values.span;
+    let first = TableRef {
+        kind: TableRefKind::Subquery(Box::new(values)),
+        schema: None,
+        alias: None,
+        span,
+    };
+    Select {
+        with_clause: None,
+        distinct: None,
+        columns: vec![ResultColumn::Star],
+        from: Some(FromClause {
+            first,
+            joins: Vec::new(),
+        }),
+        where_clause: None,
+        group_by: Vec::new(),
+        having: None,
+        compound: Vec::new(),
+        order_by: Vec::new(),
+        limit: None,
+        scope: None,
+        span,
     }
 }
 
@@ -490,9 +525,17 @@ impl Parser {
         } else {
             None
         };
-        let insert_kw = self.expect_kw(Keyword::INSERT)?;
+        // `REPLACE INTO` is `INSERT OR REPLACE INTO`.
+        let replace = self.at_kw(Keyword::REPLACE);
+        let insert_kw = if replace {
+            self.advance_span()
+        } else {
+            self.expect_kw(Keyword::INSERT)?
+        };
         let start = with_clause.as_ref().map_or(insert_kw, |w| w.span);
-        let or_action = if self.eat_kw(Keyword::OR) {
+        let or_action = if replace {
+            Some(ConflictAction::Replace)
+        } else if self.eat_kw(Keyword::OR) {
             Some(self.conflict_action()?)
         } else {
             None
@@ -1824,7 +1867,11 @@ impl Parser {
             None
         };
         if self.at_kw(Keyword::VALUES) {
-            return self.unsupported("bare VALUES not yet supported");
+            let values = self.values_select()?;
+            let mut select = one_operand(values);
+            select.with_clause = with_clause;
+            self.compound_arms(&mut select.compound)?;
+            return Ok(select);
         }
         // A `WITH` clause can also introduce `INSERT`/`UPDATE`/`DELETE`
         // (a CTE feeding a data-modifying statement) in real SQLite —
@@ -1890,24 +1937,7 @@ impl Parser {
         }
 
         let mut compound = Vec::new();
-        loop {
-            if self.at_kw(Keyword::INTERSECT) || self.at_kw(Keyword::EXCEPT) {
-                return self.unsupported("compound SELECT (INTERSECT/EXCEPT) not yet supported");
-            }
-            if !self.at_kw(Keyword::UNION) {
-                break;
-            }
-            let union_start = self.advance_span();
-            let op = if self.eat_kw(Keyword::ALL) {
-                CompoundOp::UnionAll
-            } else {
-                CompoundOp::Union
-            };
-            compound.push(self.parse_compound_select_arm(union_start, op)?);
-            if compound.len() >= MAX_COMPOUND_SELECT {
-                return self.invalid("too many terms in compound SELECT");
-            }
-        }
+        self.compound_arms(&mut compound)?;
 
         let mut order_by = Vec::new();
         if self.eat_kw(Keyword::ORDER) {
@@ -1919,15 +1949,23 @@ impl Parser {
         }
 
         let limit = if self.eat_kw(Keyword::LIMIT) {
-            let limit_expr = self.expr_collated()?;
-            let offset = if self.eat_kw(Keyword::OFFSET) || self.eat_punct(&TokenKind::Comma) {
+            let first = self.expr_collated()?;
+            let offset_first = self.eat_punct(&TokenKind::Comma);
+            let second = if offset_first || self.eat_kw(Keyword::OFFSET) {
                 Some(self.expr_collated()?)
             } else {
                 None
             };
-            Some(Limit {
-                limit: limit_expr,
-                offset,
+            // `LIMIT a, b` is `LIMIT b OFFSET a`.
+            Some(match second {
+                Some(limit) if offset_first => Limit {
+                    limit,
+                    offset: Some(first),
+                },
+                offset => Limit {
+                    limit: first,
+                    offset,
+                },
             })
         } else {
             None
@@ -2084,6 +2122,53 @@ impl Parser {
         })
     }
 
+    /// Whether a query starts here.
+    fn at_query(&self) -> bool {
+        self.at_kw(Keyword::SELECT) || self.at_kw(Keyword::WITH) || self.at_kw(Keyword::VALUES)
+    }
+
+    /// The `UNION [ALL] | INTERSECT | EXCEPT` arms that follow a query's
+    /// first one, appended to `compound`.
+    fn compound_arms(&mut self, compound: &mut Vec<CompoundSelect>) -> PResult<()> {
+        loop {
+            let op = if self.at_kw(Keyword::INTERSECT) {
+                CompoundOp::Intersect
+            } else if self.at_kw(Keyword::EXCEPT) {
+                CompoundOp::Except
+            } else if self.at_kw(Keyword::UNION) {
+                CompoundOp::Union
+            } else {
+                return Ok(());
+            };
+            let union_start = self.advance_span();
+            let op = if op == CompoundOp::Union && self.eat_kw(Keyword::ALL) {
+                CompoundOp::UnionAll
+            } else {
+                op
+            };
+            compound.push(self.parse_compound_select_arm(union_start, op)?);
+            if compound.len() >= MAX_COMPOUND_SELECT {
+                return self.invalid("too many terms in compound SELECT");
+            }
+        }
+    }
+
+    /// An arm written as `VALUES`.
+    fn values_arm(&mut self, union_start: Span, op: CompoundOp) -> PResult<CompoundSelect> {
+        let values = one_operand(self.values_select()?);
+        let span = join_span(union_start, values.span);
+        Ok(CompoundSelect {
+            op,
+            distinct: None,
+            columns: values.columns,
+            from: values.from,
+            where_clause: None,
+            group_by: Vec::new(),
+            having: None,
+            span,
+        })
+    }
+
     /// One `UNION [ALL] SELECT ...` arm (#240 for `UNION ALL`, #377 for
     /// plain `UNION`): same core shape as [`Self::parse_select_stmt`]
     /// minus ORDER BY/LIMIT, which bind to the whole compound statement
@@ -2094,7 +2179,7 @@ impl Parser {
         op: CompoundOp,
     ) -> PResult<CompoundSelect> {
         if self.at_kw(Keyword::VALUES) {
-            return self.unsupported("UNION [ALL] VALUES (...) not yet supported");
+            return self.values_arm(union_start, op);
         }
         let start = self.expect_kw(Keyword::SELECT)?;
 
@@ -2390,6 +2475,9 @@ impl Parser {
         if rows.iter().any(|(_, row)| row.len() != width) {
             return self.invalid("all VALUES must have the same number of terms");
         }
+        if width > MAX_RESULT_COLUMNS {
+            return self.invalid("too many columns in result set");
+        }
         let end = self
             .tokens
             .get(self.pos.saturating_sub(1))
@@ -2437,9 +2525,7 @@ impl Parser {
         if matches!(self.peek().kind, TokenKind::LParen) {
             let start = self.peek().span;
             self.advance();
-            let subquery = if self.at_kw(Keyword::VALUES) {
-                self.values_select()?
-            } else if self.at_kw(Keyword::SELECT) {
+            let subquery = if self.at_query() {
                 self.parse_select_stmt()?
             } else {
                 return self.unsupported(
@@ -2709,7 +2795,12 @@ impl Parser {
                 }
                 TokenKind::Keyword(Keyword::IS) => {
                     self.advance();
-                    let negated = self.eat_kw(Keyword::NOT);
+                    let mut negated = self.eat_kw(Keyword::NOT);
+                    // `IS [NOT] DISTINCT FROM` is `IS [NOT]` the other way round.
+                    if self.eat_kw(Keyword::DISTINCT) {
+                        self.expect_kw(Keyword::FROM)?;
+                        negated = !negated;
+                    }
                     let rhs = self.binary_expr(1)?;
                     let span = join_span(lhs.span, rhs.span);
                     Expr {
@@ -2826,7 +2917,7 @@ impl Parser {
     /// here so this stays narrow).
     fn exists_tail(&mut self, start: Span, negated: bool) -> PResult<Expr> {
         self.expect_punct(TokenKind::LParen, "'(' after EXISTS")?;
-        if !self.at_kw(Keyword::SELECT) {
+        if !self.at_query() {
             return self.unsupported("EXISTS ( ... ) requires a SELECT subquery");
         }
         let subquery = self.parse_select_stmt()?;
@@ -2943,7 +3034,7 @@ impl Parser {
             return Ok(None);
         }
         self.expect_punct(TokenKind::LParen, "'(' after IN")?;
-        if !self.at_kw(Keyword::SELECT) {
+        if !self.at_query() {
             return self
                 .unsupported("multi-column IN requires a SELECT subquery on the right-hand side");
         }
@@ -2973,7 +3064,7 @@ impl Parser {
             return self.unsupported("IN <table-name> not yet supported");
         }
         self.expect_punct(TokenKind::LParen, "'(' after IN")?;
-        if self.at_kw(Keyword::SELECT) {
+        if self.at_query() {
             let subquery = self.parse_select_stmt()?;
             if matches!(
                 self.peek().kind,
@@ -3492,7 +3583,7 @@ impl Parser {
             }
             TokenKind::LParen => {
                 let start = self.advance_span();
-                if self.at_kw(Keyword::SELECT) {
+                if self.at_query() {
                     let subquery = self.parse_select_stmt()?;
                     if matches!(
                         self.peek().kind,
@@ -4680,7 +4771,7 @@ mod tests {
     fn mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v1_intersect() {
         assert!(parser("SELECT 1 INTERSECT SELECT 2")
             .parse_select_stmt()
-            .is_err());
+            .is_ok());
     }
 
     /// #368 tagged MC/DC vector (obligation `grammar_1166`): both leaves
@@ -4700,7 +4791,7 @@ mod tests {
     fn mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v3_except() {
         assert!(parser("SELECT 1 EXCEPT SELECT 2")
             .parse_select_stmt()
-            .is_err());
+            .is_ok());
     }
 
     /// #368 tagged MC/DC vector (obligation `grammar_1192`,

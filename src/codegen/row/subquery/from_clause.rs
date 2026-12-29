@@ -11,7 +11,10 @@ use crate::codegen::row::select::{
 };
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{CondTargets, Emitter, RegAlloc, Target};
-use crate::parser::ast::{CompoundOp, ExprKind, ResultColumn, Select, TableRef, TableRefKind};
+use crate::parser::ast::{
+    CompoundOp, Expr, ExprKind, ResultColumn, Select, TableRef, TableRefKind, UnaryOp,
+};
+use crate::value::Collation;
 use crate::vm::row::{Instruction, Opcode, P4};
 
 /// Resolves a subquery's own single-table `FROM` against `catalog`,
@@ -127,6 +130,126 @@ pub(crate) fn subquery_output_columns(
     out
 }
 
+/// The declared type and collation each of `subquery`'s output columns
+/// takes from what it selects, in [`subquery_output_columns`]'s order: a
+/// column's own, a `CAST`'s type, a `COLLATE`'s name. In a compound, a
+/// column no earlier arm gave a collation takes a later arm's.
+pub(crate) fn subquery_column_meta(
+    subquery: &Select,
+    table_refs: &[&TableRef],
+    schemas: &[TableSchema],
+) -> (Vec<String>, Vec<Collation>) {
+    let mut out = core_meta(&subquery.columns, table_refs, schemas);
+    for arm in &subquery.compound {
+        let arm_refs: Vec<&TableRef> = arm
+            .from
+            .iter()
+            .flat_map(|f| std::iter::once(&f.first).chain(f.joins.iter().map(|j| &j.table)))
+            .collect();
+        let arm_schemas: Vec<TableSchema> = arm_refs
+            .iter()
+            .filter_map(|r| {
+                schemas
+                    .iter()
+                    .zip(table_refs)
+                    .find(|(_, t)| t.name() == r.name())
+                    .map(|(s, _)| s.clone())
+            })
+            .collect();
+        let arm_meta = core_meta(&arm.columns, &arm_refs, &arm_schemas);
+        for (have, more) in out.iter_mut().zip(arm_meta) {
+            have.1 = have.1.or(more.1);
+        }
+    }
+    out.into_iter()
+        .map(|(ty, collation)| (ty, collation.unwrap_or(Collation::Binary)))
+        .unzip()
+}
+
+fn core_meta(
+    columns: &[ResultColumn],
+    table_refs: &[&TableRef],
+    schemas: &[TableSchema],
+) -> Vec<(String, Option<Collation>)> {
+    let named = |t: &TableRef, name: &str| {
+        t.alias
+            .as_deref()
+            .or(t.name())
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+    };
+    let column = |schema: &TableSchema, i: usize| {
+        (
+            schema.column_types.get(i).cloned().unwrap_or_default(),
+            Some(schema.column_collations.get(i).copied().unwrap_or_default()),
+        )
+    };
+    let all = |schema: &TableSchema| {
+        (0..schema.columns.len())
+            .map(|i| column(schema, i))
+            .collect::<Vec<_>>()
+    };
+    let mut out = Vec::new();
+    for col in columns {
+        match col {
+            ResultColumn::Star => out.extend(schemas.iter().flat_map(all)),
+            ResultColumn::TableStar { table } => out.extend(
+                table_refs
+                    .iter()
+                    .zip(schemas)
+                    .find(|(t, _)| named(t, table))
+                    .into_iter()
+                    .flat_map(|(_, s)| all(s)),
+            ),
+            ResultColumn::Expr { expr, .. } => {
+                out.push(expr_meta(expr, table_refs, schemas, &named, &column));
+            }
+        }
+    }
+    out
+}
+
+fn expr_meta(
+    expr: &Expr,
+    table_refs: &[&TableRef],
+    schemas: &[TableSchema],
+    named: &impl Fn(&TableRef, &str) -> bool,
+    column: &impl Fn(&TableSchema, usize) -> (String, Option<Collation>),
+) -> (String, Option<Collation>) {
+    let of = |inner: &Expr| expr_meta(inner, table_refs, schemas, named, column);
+    match &expr.kind {
+        ExprKind::Column { table, name, .. } => schemas
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| {
+                table
+                    .as_deref()
+                    .is_none_or(|q| table_refs.get(*i).is_some_and(|t| named(t, q)))
+            })
+            .find_map(|(_, s)| {
+                let i = s
+                    .columns
+                    .iter()
+                    .position(|c| c.eq_ignore_ascii_case(name))?;
+                Some(column(s, i))
+            })
+            .unwrap_or_default(),
+        ExprKind::Paren(inner) => of(inner),
+        ExprKind::Collate {
+            expr: inner,
+            collation,
+        } => (of(inner).0, Collation::from_name(collation)),
+        ExprKind::Cast {
+            expr: inner,
+            type_name,
+        } => (type_name.clone(), of(inner).1),
+        ExprKind::Unary {
+            op: UnaryOp::Plus,
+            expr: inner,
+        } => (String::new(), of(inner).1),
+        _ => (String::new(), None),
+    }
+}
+
 /// A `FROM`-subquery's own `FROM` table(s) (#257) — the first table plus
 /// every join's table, same order. Split from [`resolve_subquery_schemas`]
 /// (rather than returning both together) because a function borrowing
@@ -170,6 +293,10 @@ fn subquery_result_schema(
     schemas: &[TableSchema],
 ) -> TableSchema {
     let columns = subquery_output_columns(subquery, table_refs, schemas);
+    let (mut column_types, mut column_collations) =
+        subquery_column_meta(subquery, table_refs, schemas);
+    column_types.resize(columns.len(), String::new());
+    column_collations.resize(columns.len(), Collation::Binary);
     TableSchema {
         name: String::new(),
         database: 0,
@@ -177,8 +304,8 @@ fn subquery_result_schema(
         columns: columns.clone(),
         without_rowid: false,
         strict: false,
-        column_types: vec![String::new(); columns.len()],
-        column_collations: vec![],
+        column_types,
+        column_collations,
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),

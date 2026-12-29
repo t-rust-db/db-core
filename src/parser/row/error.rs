@@ -492,8 +492,8 @@ mod tests {
     fn select_three_way_outcome() {
         assert_accepted(parse_select("SELECT 1"), "SELECT 1");
         assert_unsupported(
-            parse_select("SELECT 1 UNION SELECT 2 INTERSECT SELECT 3"),
-            "SELECT 1 UNION SELECT 2 INTERSECT SELECT 3",
+            parse_select("WITH w AS (SELECT 1) DELETE FROM t"),
+            "WITH w AS (SELECT 1) DELETE FROM t",
         );
         assert_invalid(parse_select("SELECT FROM t"), "SELECT FROM t");
         // Trailing garbage *after* an otherwise-complete parse -- unlike
@@ -510,8 +510,8 @@ mod tests {
             "EXPLAIN QUERY PLAN SELECT 1",
         );
         assert_unsupported(
-            parse_explain("EXPLAIN QUERY PLAN SELECT 1 UNION SELECT 2 INTERSECT SELECT 3"),
-            "EXPLAIN QUERY PLAN SELECT 1 UNION SELECT 2 INTERSECT SELECT 3",
+            parse_explain("EXPLAIN QUERY PLAN WITH w AS (SELECT 1) DELETE FROM t"),
+            "EXPLAIN QUERY PLAN WITH w AS (SELECT 1) DELETE FROM t",
         );
         assert_invalid(parse_explain("EXPLAIN QUERY PLAN"), "EXPLAIN QUERY PLAN");
         assert_invalid(

@@ -467,11 +467,14 @@ impl TableSchema {
 }
 
 impl IndexSchema {
-    /// Whether any key column sorts `DESC`: such an index is stored in an
-    /// order the ascending seek/range walks do not follow (#945).
+    /// Whether any key column sorts `DESC` or by a collation other than
+    /// `BINARY`: such an index is stored in an order the planner's
+    /// ascending byte-order walks do not follow (#945, #298).
     #[must_use]
-    pub fn has_desc(&self) -> bool {
-        self.columns.iter().any(|c| c.desc)
+    pub fn is_reordered(&self) -> bool {
+        self.columns
+            .iter()
+            .any(|c| c.desc || c.collation != crate::value::Collation::Binary)
     }
 }
 
