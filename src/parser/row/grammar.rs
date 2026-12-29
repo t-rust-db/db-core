@@ -103,6 +103,14 @@ fn match_scope_unit(name: &str) -> Option<(ScopeUnit, u64)> {
     }
 }
 
+/// How the last arm of a compound was written: only after a `SELECT` may
+/// `ORDER BY` or `LIMIT` follow.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LastArm {
+    Select,
+    Values,
+}
+
 /// The rows of a `VALUES` that is a query or a compound operand: one set, so
 /// more than one row is read as `SELECT * FROM (VALUES ...)`.
 fn one_operand(values: Select) -> Select {
@@ -584,6 +592,19 @@ impl Parser {
 
     // ---- statement -----------------------------------------------------
 
+    /// An `INSERT`'s source query, under the statement's leading `WITH`.
+    fn insert_query(
+        &mut self,
+        with_clause: &mut Option<WithClause>,
+    ) -> PResult<(InsertSource, Span)> {
+        let mut select = self.parse_select_stmt()?;
+        let end = select.span;
+        if let Some(outer) = with_clause.take() {
+            attach_leading_with(&mut select, outer);
+        }
+        Ok((InsertSource::Select(Box::new(select)), end))
+    }
+
     pub(super) fn parse_insert_stmt(&mut self) -> PResult<Insert> {
         // #939: `WITH … INSERT`. The CTEs feed the SELECT source; see below.
         let mut with_clause = if self.at_kw(Keyword::WITH) {
@@ -624,6 +645,7 @@ impl Parser {
             let end = self.expect_kw(Keyword::VALUES)?;
             (InsertSource::DefaultValues, end)
         } else if self.eat_kw(Keyword::VALUES) {
+            let values_at = self.pos.saturating_sub(1);
             let first_row = self.value_row()?;
             let mut end = first_row.last().map_or(start, |e| e.span);
             let mut rows = vec![first_row];
@@ -634,14 +656,18 @@ impl Parser {
                 }
                 rows.push(row);
             }
-            (InsertSource::Values(rows), end)
-        } else if self.at_kw(Keyword::SELECT) || self.at_kw(Keyword::WITH) {
-            let mut select = self.parse_select_stmt()?;
-            let end = select.span;
-            if let Some(outer) = with_clause.take() {
-                attach_leading_with(&mut select, outer);
+            if self.at_kw(Keyword::UNION)
+                || self.at_kw(Keyword::INTERSECT)
+                || self.at_kw(Keyword::EXCEPT)
+            {
+                // The `VALUES` heads a compound: read it all as a query.
+                self.pos = values_at;
+                self.insert_query(&mut with_clause)?
+            } else {
+                (InsertSource::Values(rows), end)
             }
-            (InsertSource::Select(Box::new(select)), end)
+        } else if self.at_kw(Keyword::SELECT) || self.at_kw(Keyword::WITH) {
+            self.insert_query(&mut with_clause)?
         } else {
             return self.invalid("expected VALUES, DEFAULT VALUES, or SELECT after INSERT INTO");
         };
@@ -1985,7 +2011,13 @@ impl Parser {
             let values = self.values_select()?;
             let mut select = one_operand(values);
             select.with_clause = with_clause;
-            self.compound_arms(&mut select.compound)?;
+            // #1112: a trailing ORDER BY / LIMIT belongs to the last arm,
+            // which must be a SELECT, as in sqlite3's grammar.
+            let last = self.compound_arms(&mut select.compound)?;
+            if last == LastArm::Select && !select.compound.is_empty() {
+                select.order_by = self.order_by_clause()?;
+                select.limit = self.limit_clause()?;
+            }
             return Ok(select);
         }
         // A `WITH` clause can also introduce `INSERT`/`UPDATE`/`DELETE`
@@ -2049,38 +2081,10 @@ impl Parser {
         self.window_clause()?;
 
         let mut compound = Vec::new();
-        self.compound_arms(&mut compound)?;
-
-        let mut order_by = Vec::new();
-        if self.eat_kw(Keyword::ORDER) {
-            self.expect_kw(Keyword::BY)?;
-            order_by.push(self.ordering_term()?);
-            while self.eat_punct(&TokenKind::Comma) {
-                order_by.push(self.ordering_term()?);
-            }
-        }
-
-        let limit = if self.eat_kw(Keyword::LIMIT) {
-            let first = self.expr_collated()?;
-            let offset_first = self.eat_punct(&TokenKind::Comma);
-            let second = if offset_first || self.eat_kw(Keyword::OFFSET) {
-                Some(self.expr_collated()?)
-            } else {
-                None
-            };
-            // `LIMIT a, b` is `LIMIT b OFFSET a`.
-            Some(match second {
-                Some(limit) if offset_first => Limit {
-                    limit,
-                    offset: Some(first),
-                },
-                offset => Limit {
-                    limit: first,
-                    offset,
-                },
-            })
+        let (order_by, limit) = if self.compound_arms(&mut compound)? == LastArm::Values {
+            (Vec::new(), None)
         } else {
-            None
+            (self.order_by_clause()?, self.limit_clause()?)
         };
 
         let scope = self.parse_scope_clause()?;
@@ -2103,6 +2107,44 @@ impl Parser {
             scope,
             span: join_span(start, end),
         })
+    }
+
+    /// `ORDER BY <term> { , <term> }`, empty when absent.
+    fn order_by_clause(&mut self) -> PResult<Vec<OrderingTerm>> {
+        let mut order_by = Vec::new();
+        if self.eat_kw(Keyword::ORDER) {
+            self.expect_kw(Keyword::BY)?;
+            order_by.push(self.ordering_term()?);
+            while self.eat_punct(&TokenKind::Comma) {
+                order_by.push(self.ordering_term()?);
+            }
+        }
+        Ok(order_by)
+    }
+
+    /// `LIMIT <n> [OFFSET <m>]` or `LIMIT <m>, <n>`.
+    fn limit_clause(&mut self) -> PResult<Option<Limit>> {
+        if !self.eat_kw(Keyword::LIMIT) {
+            return Ok(None);
+        }
+        let first = self.expr_collated()?;
+        let offset_first = self.eat_punct(&TokenKind::Comma);
+        let second = if offset_first || self.eat_kw(Keyword::OFFSET) {
+            Some(self.expr_collated()?)
+        } else {
+            None
+        };
+        // `LIMIT a, b` is `LIMIT b OFFSET a`.
+        Ok(Some(match second {
+            Some(limit) if offset_first => Limit {
+                limit,
+                offset: Some(first),
+            },
+            offset => Limit {
+                limit: first,
+                offset,
+            },
+        }))
     }
 
     /// `SINCE <bound> | UNTIL <bound> | SINCE <bound> UNTIL <bound>`
@@ -2240,8 +2282,10 @@ impl Parser {
     }
 
     /// The `UNION [ALL] | INTERSECT | EXCEPT` arms that follow a query's
-    /// first one, appended to `compound`.
-    fn compound_arms(&mut self, compound: &mut Vec<CompoundSelect>) -> PResult<()> {
+    /// first one, appended to `compound`. Returns how the last of them
+    /// was written; `Select` when there is none.
+    fn compound_arms(&mut self, compound: &mut Vec<CompoundSelect>) -> PResult<LastArm> {
+        let mut last = LastArm::Select;
         loop {
             let op = if self.at_kw(Keyword::INTERSECT) {
                 CompoundOp::Intersect
@@ -2250,13 +2294,18 @@ impl Parser {
             } else if self.at_kw(Keyword::UNION) {
                 CompoundOp::Union
             } else {
-                return Ok(());
+                return Ok(last);
             };
             let union_start = self.advance_span();
             let op = if op == CompoundOp::Union && self.eat_kw(Keyword::ALL) {
                 CompoundOp::UnionAll
             } else {
                 op
+            };
+            last = if self.at_kw(Keyword::VALUES) {
+                LastArm::Values
+            } else {
+                LastArm::Select
             };
             compound.push(self.parse_compound_select_arm(union_start, op)?);
             if compound.len() >= MAX_COMPOUND_SELECT {
@@ -5102,31 +5151,31 @@ mod tests {
     }
 
     /// #368 tagged MC/DC vector (obligation `grammar_1192`,
-    /// `parse_select_stmt`'s LIMIT-offset decision `self.eat_kw(OFFSET)
-    /// || self.eat_punct(Comma)`): leaf A true.
+    /// `limit_clause`'s offset decision `offset_first
+    /// || self.eat_kw(OFFSET)`): leaf B true, `offset_first` false.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v1_offset_keyword() {
+    fn mcdc__parser_row_grammar_limit_clause_e0c4cd95__v1_offset_keyword() {
         assert!(parser("SELECT 1 LIMIT 5 OFFSET 2")
             .parse_select_stmt()
             .is_ok());
     }
 
     /// #368 tagged MC/DC vector (obligation `grammar_1192`): both leaves
-    /// false — a LIMIT with no offset at all. Independence pair for A
-    /// against `mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v1_offset_keyword`.
+    /// false — a LIMIT with no offset at all. Independence pair for B
+    /// against `mcdc__parser_row_grammar_limit_clause_e0c4cd95__v1_offset_keyword`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v2_no_offset() {
+    fn mcdc__parser_row_grammar_limit_clause_e0c4cd95__v2_no_offset() {
         assert!(parser("SELECT 1 LIMIT 5").parse_select_stmt().is_ok());
     }
 
-    /// #368 tagged MC/DC vector (obligation `grammar_1192`): leaf B true,
-    /// leaf A false — the comma-form offset. Independence pair for B
-    /// against `mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v2_no_offset`.
+    /// #368 tagged MC/DC vector (obligation `grammar_1192`): leaf A true —
+    /// the comma-form offset. Independence pair for A
+    /// against `mcdc__parser_row_grammar_limit_clause_e0c4cd95__v2_no_offset`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v3_comma_offset() {
+    fn mcdc__parser_row_grammar_limit_clause_e0c4cd95__v3_comma_offset() {
         assert!(parser("SELECT 1 LIMIT 5, 2").parse_select_stmt().is_ok());
     }
 

@@ -135,7 +135,14 @@ impl From<CodegenError> for DispatchError {
     }
 }
 
-/// The first one or two whitespace-separated words of `sql`, uppercased
+/// `sql`'s words as keyword dispatch reads them: a `(` ends one, so
+/// `VALUES(1)` starts with `VALUES`, as in sqlite3.
+fn words(sql: &str) -> impl Iterator<Item = &str> {
+    sql.split(|c: char| c.is_whitespace() || c == '(')
+        .filter(|w| !w.is_empty())
+}
+
+/// The first one or two words of `sql`, uppercased
 /// — enough to pick which statement-specific parser to hand `sql` to
 /// (`CREATE TABLE` vs `CREATE INDEX`/`CREATE UNIQUE INDEX`, `DROP TABLE`
 /// vs `DROP INDEX`), without re-tokenizing the whole statement twice.
@@ -146,10 +153,7 @@ impl From<CodegenError> for DispatchError {
 /// there. `compile_statement` below instead does its own borrowed,
 /// non-allocating scan for the hot dispatch path.
 pub fn leading_keywords(sql: &str) -> Vec<String> {
-    sql.split_whitespace()
-        .take(3)
-        .map(|w| w.to_ascii_uppercase())
-        .collect()
+    words(sql).take(3).map(|w| w.to_ascii_uppercase()).collect()
 }
 
 /// Every leading word [`compile_statement`]'s dispatch branches on, in
@@ -613,7 +617,7 @@ fn dispatch_statement(
     schemas: &[TableSchema],
     views: &[ViewSchema],
 ) -> Result<Program, DispatchError> {
-    let mut words = sql.split_whitespace();
+    let mut words = words(sql);
     let first_word = words.next().unwrap_or("");
     let head = canonical(first_word);
     let second = canonical(words.next().unwrap_or(""));
