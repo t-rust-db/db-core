@@ -1,6 +1,14 @@
-# Only the `miri` profile is used today (weekly Miri job, assurance.yml):
-# nextest runs every test in its own Miri process, so one test hitting
-# undefined behaviour reports a failure instead of aborting the whole run.
+# `default` is `make test` and coverage; `miri` is the weekly Miri job
+# (assurance.yml): nextest runs every test in its own Miri process, so one
+# test hitting undefined behaviour reports a failure instead of aborting the
+# whole run.
+
+# These tests fail after 5 s of wall clock, a guard against hangs. Run alone,
+# so that tests beside them cannot use up that time.
+[[profile.default.overrides]]
+filter = "test(=hostile_sql_gives_an_answer_or_a_typed_error) | test(/::operator_chains_are_capped_at_sqlite3s_expression_height$/)"
+threads-required = "num-test-threads"
+
 [profile.miri]
 fail-fast = false
 slow-timeout = { period = "300s", terminate-after = 4 }
