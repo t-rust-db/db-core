@@ -10583,6 +10583,7 @@ pub fn db_core::vm::row::logic::sql_lt(&db_core::value::Value, &db_core::value::
 pub mod db_core::vm::row::program
 pub enum db_core::vm::row::program::Opcode
 pub db_core::vm::row::program::Opcode::Add
+pub db_core::vm::row::program::Opcode::Affinity
 pub db_core::vm::row::program::Opcode::AggFinal
 pub db_core::vm::row::program::Opcode::AggReset
 pub db_core::vm::row::program::Opcode::AggStep
@@ -11244,6 +11245,7 @@ pub fn db_core::functions::FunctionError::fmt(&self, &mut core::fmt::Formatter<'
 impl core::marker::StructuralPartialEq for db_core::functions::FunctionError
 pub enum db_core::vm::row::Opcode
 pub db_core::vm::row::Opcode::Add
+pub db_core::vm::row::Opcode::Affinity
 pub db_core::vm::row::Opcode::AggFinal
 pub db_core::vm::row::Opcode::AggReset
 pub db_core::vm::row::Opcode::AggStep

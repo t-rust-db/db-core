@@ -95,6 +95,50 @@ pub(crate) fn is_aggregate_call(name: &str, args: &crate::parser::ast::FunctionA
     }
 }
 
+/// The current outer row's value of a column, already in `register`: what
+/// an outer reference in a compound arm is replaced with (db-core#1103).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct OuterValue {
+    pub(crate) register: i32,
+    pub(crate) affinity: Affinity,
+    pub(crate) collation: Collation,
+}
+
+/// Marks a parameter name as an [`OuterValue`]; the lexer never puts a
+/// NUL in a name.
+const OUTER_VALUE: &str = "\0outer";
+
+impl OuterValue {
+    pub(crate) fn into_expr_kind(self) -> ExprKind {
+        let collation = match self.collation {
+            Collation::Binary => 0,
+            Collation::NoCase => 1,
+            Collation::RTrim => 2,
+        };
+        ExprKind::Param(ParamKind::Dollar(format!(
+            "{OUTER_VALUE}:{}:{}:{collation}",
+            self.register,
+            self.affinity.to_p4_byte()
+        )))
+    }
+
+    fn of(kind: &ParamKind) -> Option<Self> {
+        let ParamKind::Dollar(name) = kind else {
+            return None;
+        };
+        let mut fields = name.strip_prefix(OUTER_VALUE)?.split(':').skip(1);
+        Some(OuterValue {
+            register: fields.next()?.parse().ok()?,
+            affinity: Affinity::from_p4_byte(fields.next()?.parse().ok()?),
+            collation: match fields.next()? {
+                "1" => Collation::NoCase,
+                "2" => Collation::RTrim,
+                _ => Collation::Binary,
+            },
+        })
+    }
+}
+
 /// An expression's own affinity, per SQLite's `sqlite3ExprAffinity`
 /// (spec 008 Requirement 1's comparison-affinity half, #138): a bare
 /// column carries its declared-type affinity, a `CAST` carries its
@@ -116,6 +160,7 @@ pub(crate) fn expr_affinity(scope: &Scope, expr: &Expr) -> Option<Affinity> {
         }
         ExprKind::Cast { type_name, .. } => Some(affinity_of(type_name)),
         ExprKind::Paren(inner) => expr_affinity(scope, inner),
+        ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.affinity),
         _ => None,
     }
 }
@@ -158,6 +203,7 @@ pub(crate) fn expr_collation(scope: &Scope, expr: &Expr) -> Option<Collation> {
             schema.column_collations.get(idx).copied()
         }
         ExprKind::Paren(inner) => expr_collation(scope, inner),
+        ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.collation),
         _ => None,
     }
 }
@@ -247,6 +293,10 @@ pub(crate) fn compile_value(
         // same as before).
         ExprKind::Param(kind) => {
             let r = reg.alloc();
+            if let Some(value) = OuterValue::of(kind) {
+                em.emit(Instruction::new(Opcode::Copy, value.register, r, 0));
+                return Ok(r);
+            }
             let index = match kind {
                 ParamKind::Anonymous => Some(reg.anonymous_param()),
                 ParamKind::Numbered(n) => Some(reg.numbered_param(*n)),
