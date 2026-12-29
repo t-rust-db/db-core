@@ -424,8 +424,10 @@ jobs:
           fi
           # Also on changes to this workflow itself, so an edit to the
           # guard is exercised by the PR that makes it.
-          if git diff --name-only "$BASE" "$HEAD" | grep -qE \
-               '^src/codegen/batch/emit\.rs$|^src/codegen/batch\.rs$|^src/vm/batch\.rs$|^src/vm/engine\.rs$|^\.github/workflows/ci\.yml$'; then
+          changed="$(git diff --name-only "$BASE" "$HEAD")"
+          if grep -qE \
+               '^src/codegen/batch/emit\.rs$|^src/codegen/batch\.rs$|^src/vm/batch\.rs$|^src/vm/engine\.rs$|^\.github/workflows/ci\.yml$' \
+               <<<"$changed"; then
             echo "hit=true" >> "$GITHUB_OUTPUT"
           else
             echo "hit=false" >> "$GITHUB_OUTPUT"
