@@ -1093,6 +1093,15 @@ fn real_affinity(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecError> {
     Ok(Step::Next)
 }
 
+fn affinity(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecError> {
+    #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+    let affinity = Affinity::from_p4_byte(instr.p2 as u8);
+    let mut v = vm.take_register(instr.p1)?;
+    apply_affinity(&mut v, affinity);
+    vm.set_register(instr.p1, v)?;
+    Ok(Step::Next)
+}
+
 fn cast(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecError> {
     #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
     let affinity = Affinity::from_p4_byte(instr.p2 as u8);
@@ -1372,6 +1381,7 @@ fn step(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> 
         | Opcode::Le
         | Opcode::Lt
         | Opcode::RealAffinity
+        | Opcode::Affinity
         | Opcode::Cast
         | Opcode::Add
         | Opcode::Subtract

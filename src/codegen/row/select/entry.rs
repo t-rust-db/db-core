@@ -568,7 +568,7 @@ pub(crate) fn select_result_column_count_joined(
 /// same way the compound's first arm is — `order_by`/`limit` are always
 /// empty since those bind to the whole compound statement, not any one
 /// arm (see [`crate::parser::ast::Select::compound`]).
-pub(super) fn arm_as_select(arm: &CompoundSelect) -> Select {
+pub(crate) fn arm_as_select(arm: &CompoundSelect) -> Select {
     Select {
         with_clause: None,
         distinct: arm.distinct,

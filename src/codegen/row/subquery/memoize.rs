@@ -304,6 +304,10 @@ fn subquery_memoizable(
     outer_schema: &TableSchema,
     outer_scope: &Scope,
 ) -> Option<String> {
+    // db-core#1103: the cache key would come from the first arm alone.
+    if !subquery.compound.is_empty() {
+        return None;
+    }
     let resolved = resolve_subquery_schema(subquery, &outer_scope.catalog).ok()??;
     if !subquery_is_correlated(subquery, Some(&resolved)) {
         return None;

@@ -35,6 +35,7 @@ pub(super) fn step_expr(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecEr
         Opcode::Lt => compare_jump(vm, instr, |o| o == Ordering::Less),
         Opcode::RealAffinity => real_affinity(vm, instr),
         Opcode::Cast => cast(vm, instr),
+        Opcode::Affinity => affinity(vm, instr),
 
         Opcode::Add => binary_op(vm, instr, coerce::checked_add),
         Opcode::Subtract => binary_op_reversed(vm, instr, coerce::checked_sub),

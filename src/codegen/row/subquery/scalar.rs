@@ -4,14 +4,17 @@
 //! `super`'s module doc.
 
 use super::from_clause::resolve_subquery_schema;
-use super::{select_id, HoistedSet, HoistedSubquery};
+use super::outer::{bind_outer_references, in_comparisons, with_affinity};
+use super::{select_id, Comparison, HoistedSet, HoistedSubquery};
 use crate::codegen::row::expr::{compile_cond, compile_value};
 use crate::codegen::row::select::join_access::{choose_join_access, conjuncts, emit_seek};
 use crate::codegen::row::select::{
     compile_grouped_scan, select_has_aggregate, try_compile_index_only_count,
     try_compile_index_only_sum, CodegenError, ScanCursors,
 };
-use crate::codegen::row::{CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target};
+use crate::codegen::row::{
+    p4_coll_seq, CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target,
+};
 use crate::parser::ast::{CompoundOp, Expr, ExprKind, Literal, OrderingTerm, ResultColumn, Select};
 use crate::parser::Span;
 use crate::vm::row::{Instruction, Opcode, P4};
@@ -81,8 +84,8 @@ fn compile_contiguous(
 /// table and returns its cursor (#1102). `columns`, when the expression
 /// form fixes it, is the number of result columns it needs.
 ///
-/// An arm sees only its own tables: an outer reference is refused as an
-/// unknown column, never read as something else.
+/// An arm's own tables come first; a name none of them has reads the
+/// outer row (db-core#1103).
 fn materialize_compound_expression(
     em: &mut Emitter,
     reg: &mut RegAlloc,
@@ -104,10 +107,11 @@ fn materialize_compound_expression(
             });
         }
     }
+    let bound = bind_outer_references(em, reg, outer_scope, subselect)?;
     let cursor = reg.alloc_cursor();
     reg.enter_expression_source();
     let materialized =
-        super::materialize_from_subquery(em, reg, subselect, &outer_scope.catalog, cursor);
+        super::materialize_from_subquery(em, reg, &bound, &outer_scope.catalog, cursor);
     reg.leave_expression_source();
     let found = materialized?.columns.len();
     match columns {
@@ -162,10 +166,10 @@ fn materialize_compound_in_set(
     reg: &mut RegAlloc,
     outer_scope: &Scope,
     subselect: &Select,
-    columns: usize,
+    comparison: Comparison,
     nonempty: i32,
 ) -> Result<i32, CodegenError> {
-    let rows = materialize_compound_expression(em, reg, outer_scope, subselect, Some(columns))?;
+    let rows = materialize_compound_expression(em, reg, outer_scope, subselect, Some(1))?;
     let eph_cursor = reg.alloc_cursor();
     em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
     let scan_end = em.new_label();
@@ -174,35 +178,39 @@ fn materialize_compound_in_set(
     let loop_start = em.new_label();
     em.place(loop_start);
     em.emit(Instruction::new(Opcode::Integer, 1, nonempty, 0));
-    let first = reg.peek();
-    for column in 0..columns {
-        let value = reg.alloc();
-        em.emit(Instruction::new(
-            Opcode::Column,
-            rows,
-            i32::try_from(column).unwrap_or(i32::MAX),
-            value,
-        ));
-    }
-    let count = i64::try_from(columns).unwrap_or(i64::MAX);
-    for opcode in [Opcode::FilterAdd, Opcode::IdxInsert] {
-        let (p2, p3) = if opcode == Opcode::FilterAdd {
-            (0, first)
-        } else {
-            (first, 0)
-        };
-        em.emit(Instruction::with_p4(
-            opcode,
-            eph_cursor,
-            p2,
-            p3,
-            P4::Int(count),
-        ));
-    }
+    let value = reg.alloc();
+    em.emit(Instruction::new(Opcode::Column, rows, 0, value));
+    emit_set_insert(em, reg, eph_cursor, value, comparison);
     let next_addr = em.emit(Instruction::new(Opcode::Next, rows, 0, 0));
     em.patch_p2(next_addr, loop_start);
     em.place(scan_end);
     Ok(eph_cursor)
+}
+
+/// Adds the value in `register` to the `IN` set `eph_cursor`.
+fn emit_set_insert(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    eph_cursor: i32,
+    register: i32,
+    comparison: Comparison,
+) {
+    let value = with_affinity(em, reg, register, comparison.affinity);
+    let key = P4::SeekKey(vec![comparison.collation]);
+    em.emit(Instruction::with_p4(
+        Opcode::FilterAdd,
+        eph_cursor,
+        0,
+        value,
+        key.clone(),
+    ));
+    em.emit(Instruction::with_p4(
+        Opcode::IdxInsert,
+        eph_cursor,
+        value,
+        0,
+        key,
+    ));
 }
 
 /// Compiles a scalar subquery `(SELECT ...)` (#238) into a fresh
@@ -615,8 +623,11 @@ pub(crate) fn emit_hoisted_in_probe(
     let HoistedSet {
         eph_cursor,
         nonempty,
+        comparison,
     } = set;
     let l = compile_value(em, reg, outer_scope, lhs)?;
+    let l = with_affinity(em, reg, l, comparison.affinity);
+    let key = P4::SeekKey(vec![comparison.collation]);
 
     let (true_label, true_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_true);
     let (false_label, false_is_new) = crate::codegen::row::expr::ensure_label(em, targets.on_false);
@@ -643,7 +654,7 @@ pub(crate) fn emit_hoisted_in_probe(
         eph_cursor,
         0,
         l,
-        P4::Int(1),
+        key.clone(),
     ));
     em.patch_p2(filter_addr, miss);
     let found_addr = em.emit(Instruction::with_p4(
@@ -651,7 +662,7 @@ pub(crate) fn emit_hoisted_in_probe(
         eph_cursor,
         0,
         l,
-        P4::Int(1),
+        key.clone(),
     ));
     em.patch_p2(found_addr, found_label);
     // db-core#1104: a miss against a set holding a NULL is unknown.
@@ -663,7 +674,7 @@ pub(crate) fn emit_hoisted_in_probe(
         eph_cursor,
         0,
         null_key,
-        P4::Int(1),
+        key,
     ));
     em.patch_p2(has_null, null_label);
     em.goto(notfound_label);
@@ -726,13 +737,20 @@ pub(super) fn materialize_in_subquery_index(
     em: &mut Emitter,
     reg: &mut RegAlloc,
     outer_scope: &Scope,
+    lhs: &Expr,
     subselect: &Select,
-) -> Result<(i32, i32), CodegenError> {
+) -> Result<(i32, i32, Comparison), CodegenError> {
+    let comparison = *in_comparisons(outer_scope, std::slice::from_ref(lhs), subselect)?
+        .first()
+        .ok_or_else(|| CodegenError::Internal {
+            reason: "IN (SELECT ...) has no left-hand value".to_string(),
+        })?;
     let nonempty = reg.alloc();
     em.emit(Instruction::new(Opcode::Integer, 0, nonempty, 0));
     if !subselect.compound.is_empty() {
-        let eph_cursor = materialize_compound_in_set(em, reg, outer_scope, subselect, 1, nonempty)?;
-        return Ok((eph_cursor, nonempty));
+        let eph_cursor =
+            materialize_compound_in_set(em, reg, outer_scope, subselect, comparison, nonempty)?;
+        return Ok((eph_cursor, nonempty, comparison));
     }
     let catalog = outer_scope.catalog.clone();
     let resolved = resolve_subquery_schema(subselect, &catalog)?;
@@ -777,25 +795,12 @@ pub(super) fn materialize_in_subquery_index(
     }
     let v = compile_value(em, reg, &sub_scope, col_expr)?;
     em.emit(Instruction::new(Opcode::Integer, 1, nonempty, 0));
-    em.emit(Instruction::with_p4(
-        Opcode::FilterAdd,
-        eph_cursor,
-        0,
-        v,
-        P4::Int(1),
-    ));
-    em.emit(Instruction::with_p4(
-        Opcode::IdxInsert,
-        eph_cursor,
-        v,
-        0,
-        P4::Int(1),
-    ));
+    emit_set_insert(em, reg, eph_cursor, v, comparison);
     em.place(skip);
     let next_addr = em.emit(Instruction::new(Opcode::Next, sub_cursor, 0, 0));
     em.patch_p2(next_addr, loop_start);
     em.place(scan_end);
-    Ok((eph_cursor, nonempty))
+    Ok((eph_cursor, nonempty, comparison))
 }
 
 /// Compiles `(a, b, ...) IN (SELECT ...)`/`... NOT IN (SELECT ...)`
@@ -839,6 +844,7 @@ pub(crate) fn compile_in_subquery_multi(
         NullTarget::True => true_label,
         NullTarget::False => false_label,
     };
+    let comparisons = in_comparisons(outer_scope, lhs_exprs, subselect)?;
     let unknown = reg.alloc();
     em.emit(Instruction::new(Opcode::Integer, 0, unknown, 0));
     let scan_end = em.new_label();
@@ -872,7 +878,7 @@ pub(crate) fn compile_in_subquery_multi(
         let sub_scope = Scope::single(&schema, sub_cursor)
             .with_catalog(catalog)
             .with_outer(outer_scope.clone());
-        let (l_first, l_count) = lhs(em, reg)?;
+        let (l_first, _) = lhs(em, reg)?;
 
         // #940: a table, or a FROM-subquery materialized.
         super::open_subquery_source(
@@ -902,7 +908,7 @@ pub(crate) fn compile_in_subquery_multi(
             col_exprs.iter().copied(),
             "multi-column IN's subquery projection",
         )?;
-        emit_row_match(em, reg, l_first, v_first, l_count, exits);
+        emit_row_match(em, reg, l_first, v_first, &comparisons, exits);
         sub_cursor
     } else {
         let (l_first, l_count) = lhs(em, reg)?;
@@ -921,7 +927,7 @@ pub(crate) fn compile_in_subquery_multi(
             let value = reg.alloc();
             em.emit(Instruction::new(Opcode::Column, rows, column, value));
         }
-        emit_row_match(em, reg, l_first, v_first, l_count, exits);
+        emit_row_match(em, reg, l_first, v_first, &comparisons, exits);
         rows
     };
 
@@ -959,12 +965,12 @@ fn emit_row_match(
     reg: &mut RegAlloc,
     l_first: i32,
     v_first: i32,
-    count: i32,
+    comparisons: &[Comparison],
     exits: RowExits,
 ) {
     let row_null = reg.alloc();
     em.emit(Instruction::new(Opcode::Integer, 0, row_null, 0));
-    for i in 0..count {
+    for (i, comparison) in (0..).zip(comparisons) {
         let l = l_first.saturating_add(i);
         let v = v_first.saturating_add(i);
         let null = em.new_label();
@@ -973,7 +979,8 @@ fn emit_row_match(
             let addr = em.emit(Instruction::new(Opcode::IsNull, r, 0, 0));
             em.patch_p2(addr, null);
         }
-        let equal = em.emit(Instruction::new(Opcode::Eq, l, 0, v));
+        let p4 = p4_coll_seq(comparison.collation, comparison.affinity);
+        let equal = em.emit(Instruction::with_p4(Opcode::Eq, l, 0, v, p4));
         em.patch_p2(equal, next_column);
         em.goto(exits.next_row);
         em.place(null);

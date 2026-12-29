@@ -25,7 +25,7 @@ pub(super) fn is_read_only(opcode: Opcode) -> bool {
         | O::IdxPrev | O::AutoIndexInsert | O::AutoIndexSeek | O::AutoIndexRowid
         | O::AutoIndexNext
         // values
-        | O::Eq | O::Ge | O::Gt | O::Le | O::Lt | O::RealAffinity | O::Add | O::Subtract
+        | O::Eq | O::Ge | O::Gt | O::Le | O::Lt | O::RealAffinity | O::Affinity | O::Add | O::Subtract
         | O::Multiply | O::Divide | O::Remainder | O::Not | O::BitAnd | O::BitOr
         | O::ShiftLeft | O::ShiftRight | O::BitNot | O::Concat | O::Cast | O::Function
         | O::Integer | O::Int64 | O::Real | O::Blob | O::Null | O::String8 | O::Variable

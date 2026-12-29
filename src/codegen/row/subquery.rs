@@ -46,12 +46,15 @@ mod cte;
 mod flatten;
 mod from_clause;
 mod memoize;
+mod outer;
 mod pushdown;
 mod scalar;
 mod views;
 mod walk;
 
 use crate::parser::ast::Select;
+
+pub(crate) use outer::Comparison;
 
 pub use cte::expand_with_clause;
 pub use flatten::flatten_from_subqueries;
@@ -120,6 +123,7 @@ pub(crate) enum HoistedSubquery {
 pub(crate) struct HoistedSet {
     pub(crate) eph_cursor: i32,
     pub(crate) nonempty: Option<i32>,
+    pub(crate) comparison: Comparison,
 }
 
 /// A correlated scalar subquery memoized against a single outer column

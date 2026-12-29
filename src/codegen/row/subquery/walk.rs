@@ -20,26 +20,26 @@ where
 {
     for column in &mut select.columns {
         if let ResultColumn::Expr { expr, .. } = column {
-            expr_mut(expr, f)?;
+            expr_mut(expr, &mut |_| Ok(()), f)?;
         }
     }
     if let Some(from) = &mut select.from {
         for join in &mut from.joins {
             if let Some(JoinConstraint::On(on)) = &mut join.constraint {
-                expr_mut(on, f)?;
+                expr_mut(on, &mut |_| Ok(()), f)?;
             }
         }
     }
     for arm in &mut select.compound {
         for column in &mut arm.columns {
             if let ResultColumn::Expr { expr, .. } = column {
-                expr_mut(expr, f)?;
+                expr_mut(expr, &mut |_| Ok(()), f)?;
             }
         }
         if let Some(from) = &mut arm.from {
             for join in &mut from.joins {
                 if let Some(JoinConstraint::On(on)) = &mut join.constraint {
-                    expr_mut(on, f)?;
+                    expr_mut(on, &mut |_| Ok(()), f)?;
                 }
             }
         }
@@ -49,7 +49,7 @@ where
             .chain(arm.group_by.iter_mut())
             .chain(arm.having.iter_mut())
         {
-            expr_mut(e, f)?;
+            expr_mut(e, &mut |_| Ok(()), f)?;
         }
     }
     let limit = select
@@ -64,9 +64,18 @@ where
         .chain(select.order_by.iter_mut().map(|t| &mut t.expr))
         .chain(limit)
     {
-        expr_mut(e, f)?;
+        expr_mut(e, &mut |_| Ok(()), f)?;
     }
     Ok(())
+}
+
+/// Calls `column` on each column reference in `expr`, not looking inside
+/// its subqueries.
+pub(super) fn each_expr_column_mut<C>(expr: &mut Expr, column: &mut C) -> Result<(), CodegenError>
+where
+    C: FnMut(&mut Expr) -> Result<(), CodegenError>,
+{
+    expr_mut(expr, column, &mut |_| Ok(()))
 }
 
 /// Calls `f` on each subquery directly inside `expr` (#940): an UPDATE's
@@ -75,25 +84,29 @@ pub(super) fn each_subquery_in_expr_mut<F>(expr: &mut Expr, f: &mut F) -> Result
 where
     F: FnMut(&mut Select) -> Result<(), CodegenError>,
 {
-    expr_mut(expr, f)
+    expr_mut(expr, &mut |_| Ok(()), f)
 }
 
-fn expr_mut<F>(expr: &mut Expr, f: &mut F) -> Result<(), CodegenError>
+fn expr_mut<C, F>(expr: &mut Expr, c: &mut C, f: &mut F) -> Result<(), CodegenError>
 where
+    C: FnMut(&mut Expr) -> Result<(), CodegenError>,
     F: FnMut(&mut Select) -> Result<(), CodegenError>,
 {
+    if matches!(expr.kind, ExprKind::Column { .. }) {
+        return c(expr);
+    }
     match &mut expr.kind {
         ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => Ok(()),
         ExprKind::Subquery(subquery) | ExprKind::Exists { subquery, .. } => f(subquery),
         ExprKind::InSubquery { expr, subquery, .. } => {
-            expr_mut(expr, f)?;
+            expr_mut(expr, c, f)?;
             f(subquery)
         }
         ExprKind::InSubqueryMulti {
             exprs, subquery, ..
         } => {
             for e in exprs {
-                expr_mut(e, f)?;
+                expr_mut(e, c, f)?;
             }
             f(subquery)
         }
@@ -101,19 +114,19 @@ where
         | ExprKind::IsNull { expr, .. }
         | ExprKind::Cast { expr, .. }
         | ExprKind::Collate { expr, .. }
-        | ExprKind::Paren(expr) => expr_mut(expr, f),
+        | ExprKind::Paren(expr) => expr_mut(expr, c, f),
         ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {
-            expr_mut(lhs, f)?;
-            expr_mut(rhs, f)
+            expr_mut(lhs, c, f)?;
+            expr_mut(rhs, c, f)
         }
         ExprKind::Between { expr, lo, hi, .. } => {
-            expr_mut(expr, f)?;
-            expr_mut(lo, f)?;
-            expr_mut(hi, f)
+            expr_mut(expr, c, f)?;
+            expr_mut(lo, c, f)?;
+            expr_mut(hi, c, f)
         }
         ExprKind::In { expr, list, .. } => {
-            expr_mut(expr, f)?;
-            list.iter_mut().try_for_each(|e| expr_mut(e, f))
+            expr_mut(expr, c, f)?;
+            list.iter_mut().try_for_each(|e| expr_mut(e, c, f))
         }
         ExprKind::Like {
             expr,
@@ -121,35 +134,35 @@ where
             escape,
             ..
         } => {
-            expr_mut(expr, f)?;
-            expr_mut(pattern, f)?;
-            escape.iter_mut().try_for_each(|e| expr_mut(e, f))
+            expr_mut(expr, c, f)?;
+            expr_mut(pattern, c, f)?;
+            escape.iter_mut().try_for_each(|e| expr_mut(e, c, f))
         }
         ExprKind::Case {
             operand,
             whens,
             else_,
         } => {
-            operand.iter_mut().try_for_each(|e| expr_mut(e, f))?;
+            operand.iter_mut().try_for_each(|e| expr_mut(e, c, f))?;
             for (w, t) in whens {
-                expr_mut(w, f)?;
-                expr_mut(t, f)?;
+                expr_mut(w, c, f)?;
+                expr_mut(t, c, f)?;
             }
-            else_.iter_mut().try_for_each(|e| expr_mut(e, f))
+            else_.iter_mut().try_for_each(|e| expr_mut(e, c, f))
         }
         ExprKind::FunctionCall { args, tail, .. } => {
             if let FunctionArgs::List(list) = args {
-                list.iter_mut().try_for_each(|e| expr_mut(e, f))?;
+                list.iter_mut().try_for_each(|e| expr_mut(e, c, f))?;
             }
             if let Some(tail) = tail {
-                tail.filter.iter_mut().try_for_each(|e| expr_mut(e, f))?;
+                tail.filter.iter_mut().try_for_each(|e| expr_mut(e, c, f))?;
                 if let Some(over) = &mut tail.over {
                     over.partition_by
                         .iter_mut()
-                        .try_for_each(|e| expr_mut(e, f))?;
+                        .try_for_each(|e| expr_mut(e, c, f))?;
                     over.order_by
                         .iter_mut()
-                        .try_for_each(|t| expr_mut(&mut t.expr, f))?;
+                        .try_for_each(|t| expr_mut(&mut t.expr, c, f))?;
                 }
             }
             Ok(())

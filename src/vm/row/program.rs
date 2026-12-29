@@ -374,6 +374,9 @@ pub enum Opcode {
     Lt,
     /// Applies REAL affinity to register `p1` in place.
     RealAffinity,
+    /// Applies the comparison affinity named by `p2` (as a `P4` affinity
+    /// byte) to register `p1` in place.
+    Affinity,
     // arithmetic
     /// `r[p3] = r[p1] + r[p2]`.
     Add,
@@ -877,6 +880,7 @@ impl Opcode {
             | Opcode::NotNull
             | Opcode::MustBeInt
             | Opcode::RealAffinity
+            | Opcode::Affinity
             | Opcode::Cast => P1,
             Opcode::OffsetLimit => P1_P2_P3,
 

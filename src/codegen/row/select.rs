@@ -254,7 +254,7 @@ pub(crate) use aggregate::{
     try_compile_index_only_count, try_compile_index_only_sum,
 };
 pub(crate) use entry::{
-    check_having_clauses, check_table_star_qualifiers, compile_constant_row,
+    arm_as_select, check_having_clauses, check_table_star_qualifiers, compile_constant_row,
     compile_select_compound_scan, compile_select_scan, select_result_column_count,
     select_result_column_count_joined, with_one_row_sources,
 };

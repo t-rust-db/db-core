@@ -5320,10 +5320,30 @@
     "wildcard_risk": true
   },
   {
-    "id": "codegen_row_expr_expr_value_expr_affinity_bfd41bc0",
+    "id": "codegen_row_expr_expr_value_into_expr_kind_67c25a2b",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 106,
-    "decision": "match &expr.kind {\n        ExprKind::Column { table, name, .. } => {\n            let (_, idx, schema, _) = scope.resolve(table.as_deref(), name).ok()?;\n            match schema.column_types.get(idx) {\n                Some(declared) => Some(affinity_of(declared)),\n                // #605: a table's rowid is an integer.\n                None => (idx == super::cond::virtual_rowid_index(schema)\n                    && super::cond::has_rowid(schema))\n                .then_some(Affinity::Integer),\n            }\n        }\n        ExprKind::Cast { type_name, .. } => Some(affinity_of(type_name)),\n        ExprKind::Paren(inner) => expr_affinity(scope, inner),\n        _ => None,\n    }",
+    "line": 113,
+    "decision": "match self.collation {\n            Collation::Binary => 0,\n            Collation::NoCase => 1,\n            Collation::RTrim => 2,\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_expr_expr_value_of_b4b69da2",
+    "file": "src/codegen/row/expr/expr_value.rs",
+    "line": 133,
+    "decision": "match fields.next()? {\n                \"1\" => Collation::NoCase,\n                \"2\" => Collation::RTrim,\n                _ => Collation::Binary,\n            }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_expr_expr_value_expr_affinity_bd32160a",
+    "file": "src/codegen/row/expr/expr_value.rs",
+    "line": 150,
+    "decision": "match &expr.kind {\n        ExprKind::Column { table, name, .. } => {\n            let (_, idx, schema, _) = scope.resolve(table.as_deref(), name).ok()?;\n            match schema.column_types.get(idx) {\n                Some(declared) => Some(affinity_of(declared)),\n                // #605: a table's rowid is an integer.\n                None => (idx == super::cond::virtual_rowid_index(schema)\n                    && super::cond::has_rowid(schema))\n                .then_some(Affinity::Integer),\n            }\n        }\n        ExprKind::Cast { type_name, .. } => Some(affinity_of(type_name)),\n        ExprKind::Paren(inner) => expr_affinity(scope, inner),\n        ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.affinity),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -5332,7 +5352,7 @@
   {
     "id": "codegen_row_expr_expr_value_expr_affinity_13528891",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 109,
+    "line": 153,
     "decision": "match schema.column_types.get(idx) {\n                Some(declared) => Some(affinity_of(declared)),\n                // #605: a table's rowid is an integer.\n                None => (idx == super::cond::virtual_rowid_index(schema)\n                    && super::cond::has_rowid(schema))\n                .then_some(Affinity::Integer),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5342,7 +5362,7 @@
   {
     "id": "codegen_row_expr_expr_value_collation_of_505b5377",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 126,
+    "line": 171,
     "decision": "match &expr.kind {\n        ExprKind::Collate { collation, .. } => {\n            // `eq_ignore_ascii_case` rather than an uppercased copy —\n            // collation names are ASCII, and this runs per COLLATE\n            // expression during codegen (#590 item 8).\n            if collation.eq_ignore_ascii_case(\"BINARY\") {\n                Some(Collation::Binary)\n            } else if collation.eq_ignore_ascii_case(\"NOCASE\") {\n                Some(Collation::NoCase)\n            } else if collation.eq_ignore_ascii_case(\"RTRIM\") {\n                Some(Collation::RTrim)\n            } else {\n                None\n            }\n        }\n        ExprKind::Paren(inner) => collation_of(inner),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5352,7 +5372,7 @@
   {
     "id": "codegen_row_expr_expr_value_collation_of_b19434f7",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 131,
+    "line": 176,
     "decision": "collation.eq_ignore_ascii_case(\"BINARY\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -5362,7 +5382,7 @@
   {
     "id": "codegen_row_expr_expr_value_collation_of_7acb8cb8",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 133,
+    "line": 178,
     "decision": "collation.eq_ignore_ascii_case(\"NOCASE\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -5372,7 +5392,7 @@
   {
     "id": "codegen_row_expr_expr_value_collation_of_7a514077",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 135,
+    "line": 180,
     "decision": "collation.eq_ignore_ascii_case(\"RTRIM\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -5382,7 +5402,7 @@
   {
     "id": "codegen_row_expr_expr_value_expr_collation_abb276da",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 152,
+    "line": 197,
     "decision": "let Some(collation) = collation_of(expr)",
     "conditions": 1,
     "vectors_required": 2,
@@ -5390,10 +5410,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_expr_expr_value_expr_collation_ef2560a5",
+    "id": "codegen_row_expr_expr_value_expr_collation_54628e23",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 155,
-    "decision": "match &expr.kind {\n        ExprKind::Column { table, name, .. } => {\n            let (_, idx, schema, _) = scope.resolve(table.as_deref(), name).ok()?;\n            schema.column_collations.get(idx).copied()\n        }\n        ExprKind::Paren(inner) => expr_collation(scope, inner),\n        _ => None,\n    }",
+    "line": 200,
+    "decision": "match &expr.kind {\n        ExprKind::Column { table, name, .. } => {\n            let (_, idx, schema, _) = scope.resolve(table.as_deref(), name).ok()?;\n            schema.column_collations.get(idx).copied()\n        }\n        ExprKind::Paren(inner) => expr_collation(scope, inner),\n        ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.collation),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -5402,7 +5422,7 @@
   {
     "id": "codegen_row_expr_expr_value_literal_instruction_a1c684da",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 168,
+    "line": 214,
     "decision": "match lit {\n        // #142: `Opcode::Integer`'s P1 is i32-only, so a literal outside\n        // that range (but within i64) loads via `Int64`'s P4-carried i64\n        // immediate instead — the harvested 64-bit counterpart.\n        Literal::Integer(i) => match i32::try_from(*i) {\n            Ok(p1) => Instruction::new(Opcode::Integer, p1, r, 0),\n            Err(_) => Instruction::with_p4(Opcode::Int64, 0, r, 0, P4::Int(*i)),\n        },\n        Literal::True => Instruction::new(Opcode::Integer, 1, r, 0),\n        Literal::False => Instruction::new(Opcode::Integer, 0, r, 0),\n        Literal::Str(s) => Instruction::with_p4(Opcode::String8, 0, r, 0, P4::Str(s.clone())),\n        // #142: a real literal loads as an actual `Value::Real` via the\n        // harvested `Real` opcode (the #138 text-coercion bug).\n        Literal::Float(f, _) => Instruction::with_p4(Opcode::Real, 0, r, 0, P4::Real(*f)),\n        // #142: a blob literal loads as an actual `Value::Blob` via the\n        // harvested `Blob` opcode.\n        Literal::Blob(bytes) => {\n            let len = i32::try_from(bytes.len()).map_err(|_| CodegenError::Unsupported {\n                reason: format!(\n                    \"blob literal of {} bytes does not fit in a P1 operand\",\n                    bytes.len()\n                ),\n            })?;\n            Instruction::with_p4(Opcode::Blob, len, r, 0, P4::Blob(bytes.clone()))\n        }\n        Literal::Null => return Ok(None),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5412,7 +5432,7 @@
   {
     "id": "codegen_row_expr_expr_value_literal_instruction_7c2a8f92",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 172,
+    "line": 218,
     "decision": "match i32::try_from(*i) {\n            Ok(p1) => Instruction::new(Opcode::Integer, p1, r, 0),\n            Err(_) => Instruction::with_p4(Opcode::Int64, 0, r, 0, P4::Int(*i)),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5422,7 +5442,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_operand_52f08cce",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 208,
+    "line": 254,
     "decision": "let ExprKind::Paren(e) = &inner.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -5432,7 +5452,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_operand_6dbb78c7",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 211,
+    "line": 257,
     "decision": "em.hoisting()",
     "conditions": 1,
     "vectors_required": 2,
@@ -5442,7 +5462,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_operand_cc841c19",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 212,
+    "line": 258,
     "decision": "let ExprKind::Literal(lit) = &inner.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -5452,7 +5472,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_operand_c42f5729",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 213,
+    "line": 259,
     "decision": "let Some(instr) = literal_instruction(lit, 0)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -5460,10 +5480,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_expr_expr_value_compile_value_1e125963",
+    "id": "codegen_row_expr_expr_value_compile_value_465c78d9",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 230,
-    "decision": "match &expr.kind {\n        ExprKind::Paren(inner) => compile_value(em, reg, scope, inner),\n        ExprKind::Collate { expr: inner, .. } => compile_value(em, reg, scope, inner),\n\n        ExprKind::Literal(lit) => {\n            let r = reg.alloc();\n            if let Some(instr) = literal_instruction(lit, r)? {\n                em.emit(instr);\n            } // NULL: fresh registers already read as NULL.\n            Ok(r)\n        }\n\n        // `?` and `?NNN` compile to `Variable`, reading whatever the\n        // caller bound via `Vm::bind_params`/`execute_with_params`\n        // (#137). Named forms (`:name`/`@name`/`$name`) aren't wired to\n        // an index yet — out of #137's bounded scope — so they still\n        // compile to an always-NULL register (known simplification,\n        // same as before).\n        ExprKind::Param(kind) => {\n            let r = reg.alloc();\n            let index = match kind {\n                ParamKind::Anonymous => Some(reg.anonymous_param()),\n                ParamKind::Numbered(n) => Some(reg.numbered_param(*n)),\n                ParamKind::Colon(_) | ParamKind::At(_) | ParamKind::Dollar(_) => None,\n            };\n            if let Some(index) = index {\n                let p1 = i32::try_from(index).map_err(|_| CodegenError::Unsupported {\n                    reason: format!(\"parameter index {index} is out of range\"),\n                })?;\n                em.emit(Instruction::new(Opcode::Variable, p1, r, 0));\n            }\n            Ok(r)\n        }\n\n        ExprKind::Column { table, name, .. } => {\n            let (cursor, idx, schema, forced_null) = scope.resolve(table.as_deref(), name)?;\n            let r = reg.alloc();\n            if forced_null {\n                // #237's LEFT JOIN null-extension: this binding has no\n                // matching row (or `cursor` may not even be positioned\n                // on live data at all), so every column reads as NULL\n                // rather than going through a real `Column`/`Rowid`\n                // read.\n                em.emit(Instruction::new(Opcode::Null, 0, r, 0));\n            } else if scope.is_record_cursor(cursor) {\n                emit_record_read(em, schema, cursor, idx, r)?;\n            } else {\n                emit_column_read(em, schema, cursor, idx, r)?;\n            }\n            Ok(r)\n        }\n\n        ExprKind::FunctionCall {\n            name, args, tail, ..\n        } => {\n            // The parser (db-core's `parser::row`, #17) accepts inline\n            // `OVER (...)` and `FILTER (WHERE ...)` (db-core#67); the\n            // planner has no window pass yet (V9) and no FILTER support,\n            // and compiling the call as a plain scalar/aggregate would\n            // return wrong rows silently — refuse instead.\n            if let Some(tail) = tail.as_deref() {\n                let reason = if tail.over.is_some() {\n                    \"window functions (OVER) not yet supported\"\n                } else {\n                    \"FILTER (WHERE ...) on a function call not yet supported\"\n                };\n                return Err(CodegenError::Unsupported {\n                    reason: reason.to_string(),\n                });\n            }\n            // Aggregates need a grouping/accumulator pass this V2\n            // compiler doesn't have. Rejecting them is not just a\n            // missing-feature guard: compiling one as an ordinary\n            // scalar `Function` call emits it *per row*, so\n            // `SELECT count(*) FROM t` silently returns one row per\n            // input row instead of a single count — wrong output is\n            // worse than a refusal.\n            if is_aggregate_call(name, args) {\n                return Err(CodegenError::Unsupported {\n                    reason: format!(\"aggregate function {}\", name.to_ascii_lowercase()),\n                });\n            }\n            let arg_exprs = match args {\n                crate::parser::ast::FunctionArgs::Star => &[][..],\n                crate::parser::ast::FunctionArgs::List(list) => list.as_slice(),\n            };\n            // sqlite3 refuses an unknown function when it prepares the\n            // statement, not when a row reaches it (#562).\n            if let Some(message) = crate::functions::prepare_error(name, arg_exprs.len()) {\n                return Err(CodegenError::Rejected(message));\n            }\n            // sqlite3 evaluates these lazily: an argument past the one\n            // that decides never runs, so it cannot raise an error (#651).\n            let lower = name.to_ascii_lowercase();\n            match (lower.as_str(), arg_exprs.len()) {\n                (\"iif\" | \"if\", n) if n >= 2 => {\n                    return compile_value(em, reg, scope, &iif_as_case(expr, arg_exprs));\n                }\n                (\"coalesce\", n) | (\"ifnull\", n) if n >= 2 => {\n                    return compile_coalesce(em, reg, scope, arg_exprs);\n                }\n                _ => {}\n            }\n            // Which arguments carry sqlite3's JSON subtype (#651).\n            let (json, rewritten) = super::json_subtype::mark(&lower, arg_exprs)?;\n            let arg_exprs = rewritten.as_deref().unwrap_or(arg_exprs);\n            // `Function` reads its arguments from a contiguous register\n            // window starting at P2, so the args must land next to each\n            // other. Reserving the window up front and *then* compiling\n            // into it does not work: `compile_value` allocates its own\n            // destination, so every argument landed past the reservation.\n            // Instead, compile the args first and take the window from\n            // where they actually landed — consecutive simple args are\n            // naturally adjacent this way. When that does not hold (an\n            // argument whose own lowering allocates its destination\n            // before its operands, e.g. `coalesce(i, -1)` alongside\n            // another such call), fall back to copying each arg into a\n            // freshly reserved contiguous run (#141).\n            let mut arg_regs = Vec::with_capacity(arg_exprs.len());\n            for arg in arg_exprs.iter() {\n                arg_regs.push(compile_value(em, reg, scope, arg)?);\n            }\n            let mut first = match arg_regs.first().copied() {\n                Some(r) => r,\n                // Zero-arg call (or `f(*)`): P2 still has to point at a\n                // register, and nothing reads it.\n                None => reg.alloc(),\n            };\n            let already_contiguous = arg_regs\n                .iter()\n                .enumerate()\n                .all(|(i, &r)| r == first.saturating_add(i32::try_from(i).unwrap_or(i32::MAX)));\n            if !already_contiguous {\n                let dests: Vec<i32> = (0..arg_regs.len()).map(|_| reg.alloc()).collect();\n                if let Some(&dest_first) = dests.first() {\n                    first = dest_first;\n                }\n                for (&r, &dest) in arg_regs.iter().zip(&dests) {\n                    em.emit(Instruction::new(Opcode::Copy, r, dest, 0));\n                }\n            }\n            let dest = reg.alloc();\n            em.emit(Instruction::with_p4(\n                Opcode::Function,\n                0,\n                first,\n                dest,\n                P4::Str(if json.is_empty() {\n                    format!(\"{lower}({})\", arg_exprs.len())\n                } else {\n                    let positions: Vec<String> = json.iter().map(usize::to_string).collect();\n                    format!(\"{lower}({});json={}\", arg_exprs.len(), positions.join(\",\"))\n                }),\n            ));\n            Ok(dest)\n        }\n\n        ExprKind::Like {\n            expr: inner,\n            pattern,\n            glob,\n            negated,\n            escape,\n        } => {\n            let (name, arity) = match escape {\n                Some(_) if !*glob => (\"like\", 3),\n                _ if *glob => (\"glob\", 2),\n                _ => (\"like\", 2),\n            };\n            // Registry argument order is (pattern, text[, escape]) —\n            // the reverse of SQL's `text LIKE pattern` syntax. Compile\n            // operands in that order so the bump allocator hands out a\n            // contiguous run matching `Function`'s expected layout.\n            // The operands come back wherever their own lowering put\n            // them (`1 - 2 LIKE 'x'` allocates the text past the pattern),\n            // so when they are not already adjacent, copy them into a\n            // freshly reserved contiguous run (#945; same fallback as the\n            // plain `Function` arm).\n            let mut regs = vec![compile_value(em, reg, scope, pattern)?];\n            regs.push(compile_value(em, reg, scope, inner)?);\n            if let Some(e) = escape {\n                regs.push(compile_value(em, reg, scope, e)?);\n            }\n            let mut pat_r = regs.first().copied().unwrap_or_default();\n            let adjacent = regs\n                .iter()\n                .enumerate()\n                .all(|(i, &r)| r == pat_r.saturating_add(i32::try_from(i).unwrap_or(i32::MAX)));\n            if !adjacent {\n                let dests: Vec<i32> = regs.iter().map(|_| reg.alloc()).collect();\n                for (&r, &d) in regs.iter().zip(&dests) {\n                    em.emit(Instruction::new(Opcode::Copy, r, d, 0));\n                }\n                pat_r = dests.first().copied().unwrap_or(pat_r);\n            }\n            let dest = reg.alloc();\n            let p4 = P4::Str(format!(\"{name}({arity})\"));\n            em.emit(Instruction::with_p4(Opcode::Function, 0, pat_r, dest, p4));\n            if *negated {\n                let out = compile_negate_value(em, reg, dest);\n                return Ok(out);\n            }\n            Ok(dest)\n        }\n\n        ExprKind::Unary { op, expr: inner } => match op {\n            UnaryOp::Plus => compile_value(em, reg, scope, inner),\n            UnaryOp::Minus => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let zero = reg.alloc();\n                em.emit(Instruction::new(Opcode::Integer, 0, zero, 0));\n                let dest = reg.alloc();\n                // Subtract: r[P3] = r[P2] - r[P1] -> 0 - r = -r via\n                // P1=r, P2=zero.\n                em.emit(Instruction::new(Opcode::Subtract, r, zero, dest));\n                Ok(dest)\n            }\n            // `Not` is the whole reason this is not routed through\n            // `compile_bool_to_value`: it is the oracle's own lowering\n            // for `SELECT NOT x` (one instruction, verified against the\n            // pinned 3.53.4 `EXPLAIN`), and it propagates NULL in a\n            // register, which jump-mode code cannot do at all.\n            UnaryOp::Not => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let dest = reg.alloc();\n                em.emit(Instruction::new(Opcode::Not, r, dest, 0));\n                Ok(dest)\n            }\n            UnaryOp::BitNot => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let dest = reg.alloc();\n                em.emit(Instruction::new(Opcode::BitNot, r, dest, 0));\n                Ok(dest)\n            }\n        },\n\n        ExprKind::Binary { op, lhs, rhs }\n            if matches!(\n                op,\n                BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod\n            ) =>\n        {\n            let l = compile_operand(em, reg, scope, lhs)?;\n            let r = compile_operand(em, reg, scope, rhs)?;\n            let dest = reg.alloc();\n            // The caller's own `matches!` filter guarantees `op` is one\n            // of these five; any other value is a codegen-internal\n            // error, not a reachable SQL-input case.\n            let opcode = match op {\n                BinaryOp::Add => Opcode::Add,\n                BinaryOp::Sub => Opcode::Subtract,\n                BinaryOp::Mul => Opcode::Multiply,\n                BinaryOp::Div => Opcode::Divide,\n                BinaryOp::Mod => Opcode::Remainder,\n                _ => {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"arithmetic lowering reached with a non-arithmetic operator\"\n                            .to_string(),\n                    })\n                }\n            };\n            // Subtract/Divide/Remainder read as `r[P2] <op> r[P1]`\n            // (SQLite's own operand order, per arithmetic.rs) — pass\n            // (rhs=P1, lhs=P2) so `lhs <op> rhs` is what's computed.\n            match opcode {\n                Opcode::Subtract | Opcode::Divide | Opcode::Remainder => {\n                    em.emit(Instruction::new(opcode, r, l, dest));\n                }\n                _ => {\n                    em.emit(Instruction::new(opcode, l, r, dest));\n                }\n            }\n            Ok(dest)\n        }\n\n        ExprKind::Binary { op, lhs, rhs }\n            if matches!(\n                op,\n                BinaryOp::BitAnd\n                    | BinaryOp::BitOr\n                    | BinaryOp::Shl\n                    | BinaryOp::Shr\n                    | BinaryOp::Concat\n            ) =>\n        {\n            let l = compile_operand(em, reg, scope, lhs)?;\n            let r = compile_operand(em, reg, scope, rhs)?;\n            let dest = reg.alloc();\n            let opcode = match op {\n                BinaryOp::BitAnd => Opcode::BitAnd,\n                BinaryOp::BitOr => Opcode::BitOr,\n                BinaryOp::Shl => Opcode::ShiftLeft,\n                BinaryOp::Shr => Opcode::ShiftRight,\n                BinaryOp::Concat => Opcode::Concat,\n                _ => {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"bitwise/concat lowering reached with a non-bitwise operator\"\n                            .to_string(),\n                    })\n                }\n            };\n            // ShiftLeft/ShiftRight/Concat read as `r[P2] <op> r[P1]`\n            // (SQLite's own operand order, verified against harvested\n            // EXPLAIN) — pass (rhs=P1, lhs=P2) so `lhs <op> rhs` is what's\n            // computed. BitAnd/BitOr are commutative, so operand order\n            // doesn't change the result.\n            match opcode {\n                Opcode::ShiftLeft | Opcode::ShiftRight | Opcode::Concat => {\n                    em.emit(Instruction::new(opcode, r, l, dest));\n                }\n                _ => {\n                    em.emit(Instruction::new(opcode, l, r, dest));\n                }\n            }\n            Ok(dest)\n        }\n\n        // Comparisons and the logical connectives are conditions used\n        // in a value context: they answer true/false/unknown, which\n        // `compile_bool_to_value` materializes three-valued. Before\n        // #134 they fell into the catch-all below and compiled to a\n        // bare NULL register, so `SELECT price = 10` answered NULL for\n        // every row, NULL operand or not.\n        ExprKind::Binary {\n            op:\n                BinaryOp::Eq\n                | BinaryOp::Ne\n                | BinaryOp::Lt\n                | BinaryOp::Le\n                | BinaryOp::Gt\n                | BinaryOp::Ge\n                | BinaryOp::And\n                | BinaryOp::Or,\n            ..\n        } => compile_bool_to_value(em, reg, scope, expr),\n\n        // Unreachable in practice: `BinaryOp` has no variant left\n        // uncovered by the two arms above (#139). Kept as a defensive\n        // fallback rather than a `_ => unreachable!()` so a future\n        // `BinaryOp` addition fails soft (wrong answer) instead of\n        // panicking mid-query.\n        ExprKind::Binary { .. } => {\n            let r = reg.alloc();\n            em.emit(Instruction::new(Opcode::Null, 0, r, 0));\n            Ok(r)\n        }\n\n        // #142: `CAST` forces its target affinity via the harvested\n        // `Cast` opcode (P2 = the affinity's ASCII byte, matching the\n        // oracle's own `EXPLAIN` shape: `Cast r[N], affinity(r[N])`),\n        // never `MustBeInt`/`RealAffinity` — those are a guard opcode\n        // (aborts instead of truncating, wrong for `CAST('apple' AS\n        // INTEGER)` = `0`) and a column-load coercion opcode\n        // respectively, neither of which implements `CAST`'s own lossy\n        // conversion rule (`src/vdbe/cast.rs`).\n        ExprKind::Cast {\n            expr: inner,\n            type_name,\n        } => {\n            let r = compile_value(em, reg, scope, inner)?;\n            let affinity = affinity_of(type_name);\n            let p2 = i32::from(affinity.to_p4_byte());\n            em.emit(Instruction::new(Opcode::Cast, r, p2, 0));\n            Ok(r)\n        }\n\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            let dest = reg.alloc();\n            let end_label = em.new_label();\n            for (when_expr, then_expr) in whens {\n                let next_label = em.new_label();\n                let cond = match operand {\n                    Some(op_expr) => Expr {\n                        kind: ExprKind::Binary {\n                            op: BinaryOp::Eq,\n                            lhs: op_expr.clone(),\n                            rhs: Box::new(when_expr.clone()),\n                        },\n                        span: when_expr.span,\n                    },\n                    None => when_expr.clone(),\n                };\n                // A `WHEN` whose condition is unknown is not a match,\n                // exactly like a false one — `NullTarget::False`, the\n                // same setting `WHERE` uses.\n                compile_cond(\n                    em,\n                    reg,\n                    scope,\n                    &cond,\n                    CondTargets::null_is_false(Target::Fallthrough, Target::Jump(next_label)),\n                )?;\n                emit_branch_into(em, reg, scope, then_expr, dest)?;\n                em.goto(end_label);\n                em.place(next_label);\n            }\n            // `dest` is a register slot the scan loop reuses every\n            // iteration — a prior row's CASE result would otherwise\n            // leak into this row's output when no WHEN matches and\n            // there's no ELSE (registers don't reset between loop\n            // iterations), so the no-match path always explicitly\n            // (re)writes NULL rather than relying on \"never written\".\n            match else_ {\n                Some(else_expr) => emit_branch_into(em, reg, scope, else_expr, dest)?,\n                None => {\n                    // This used to fake a NULL with an out-of-range\n                    // `Column` read; `Null` (#134) says what it means,\n                    // and is what the oracle emits here.\n                    em.emit(Instruction::new(Opcode::Null, 0, dest, 0));\n                }\n            }\n            em.place(end_label);\n            Ok(dest)\n        }\n\n        // Boolean-valued expressions used in a value context (e.g. `a\n        // = b` as a result column) materialize 0/1 via the jump-mode\n        // compiler, matching Requirement 11's shape even when the\n        // condition's answer must land in a register.\n        ExprKind::Is { .. }\n        | ExprKind::IsNull { .. }\n        | ExprKind::Between { .. }\n        | ExprKind::In { .. }\n        | ExprKind::Exists { .. }\n        | ExprKind::InSubquery { .. }\n        | ExprKind::InSubqueryMulti { .. } => compile_bool_to_value(em, reg, scope, expr),\n\n        // #238: a scalar subquery in value position — `SELECT (SELECT\n        // max(x) FROM t)`, `x = (SELECT ...)`, etc. #306: if this\n        // subquery was hoisted (materialized once, before the enclosing\n        // scan's `Rewind`, because it's uncorrelated), its result is\n        // already sitting in a register — reuse it instead of\n        // re-running the subquery's whole scan on every outer row.\n        ExprKind::Subquery(subquery) => {\n            let key = crate::codegen::row::subquery::select_id(subquery);\n            match scope.hoisted.get(&key) {\n                Some(crate::codegen::row::subquery::HoistedSubquery::Scalar { reg: r }) => Ok(*r),\n                _ => match scope.memoized.get(&key) {\n                    // #314: correlated, but memoized per distinct value\n                    // of the one outer column it's correlated against.\n                    Some(memo) => crate::codegen::row::subquery::compile_memoized_scalar_subquery(\n                        em, reg, scope, subquery, memo,\n                    ),\n                    None => crate::codegen::row::subquery::compile_scalar_subquery(\n                        em, reg, scope, subquery,\n                    ),\n                },\n            }\n        }\n    }",
+    "line": 276,
+    "decision": "match &expr.kind {\n        ExprKind::Paren(inner) => compile_value(em, reg, scope, inner),\n        ExprKind::Collate { expr: inner, .. } => compile_value(em, reg, scope, inner),\n\n        ExprKind::Literal(lit) => {\n            let r = reg.alloc();\n            if let Some(instr) = literal_instruction(lit, r)? {\n                em.emit(instr);\n            } // NULL: fresh registers already read as NULL.\n            Ok(r)\n        }\n\n        // `?` and `?NNN` compile to `Variable`, reading whatever the\n        // caller bound via `Vm::bind_params`/`execute_with_params`\n        // (#137). Named forms (`:name`/`@name`/`$name`) aren't wired to\n        // an index yet — out of #137's bounded scope — so they still\n        // compile to an always-NULL register (known simplification,\n        // same as before).\n        ExprKind::Param(kind) => {\n            let r = reg.alloc();\n            if let Some(value) = OuterValue::of(kind) {\n                em.emit(Instruction::new(Opcode::Copy, value.register, r, 0));\n                return Ok(r);\n            }\n            let index = match kind {\n                ParamKind::Anonymous => Some(reg.anonymous_param()),\n                ParamKind::Numbered(n) => Some(reg.numbered_param(*n)),\n                ParamKind::Colon(_) | ParamKind::At(_) | ParamKind::Dollar(_) => None,\n            };\n            if let Some(index) = index {\n                let p1 = i32::try_from(index).map_err(|_| CodegenError::Unsupported {\n                    reason: format!(\"parameter index {index} is out of range\"),\n                })?;\n                em.emit(Instruction::new(Opcode::Variable, p1, r, 0));\n            }\n            Ok(r)\n        }\n\n        ExprKind::Column { table, name, .. } => {\n            let (cursor, idx, schema, forced_null) = scope.resolve(table.as_deref(), name)?;\n            let r = reg.alloc();\n            if forced_null {\n                // #237's LEFT JOIN null-extension: this binding has no\n                // matching row (or `cursor` may not even be positioned\n                // on live data at all), so every column reads as NULL\n                // rather than going through a real `Column`/`Rowid`\n                // read.\n                em.emit(Instruction::new(Opcode::Null, 0, r, 0));\n            } else if scope.is_record_cursor(cursor) {\n                emit_record_read(em, schema, cursor, idx, r)?;\n            } else {\n                emit_column_read(em, schema, cursor, idx, r)?;\n            }\n            Ok(r)\n        }\n\n        ExprKind::FunctionCall {\n            name, args, tail, ..\n        } => {\n            // The parser (db-core's `parser::row`, #17) accepts inline\n            // `OVER (...)` and `FILTER (WHERE ...)` (db-core#67); the\n            // planner has no window pass yet (V9) and no FILTER support,\n            // and compiling the call as a plain scalar/aggregate would\n            // return wrong rows silently — refuse instead.\n            if let Some(tail) = tail.as_deref() {\n                let reason = if tail.over.is_some() {\n                    \"window functions (OVER) not yet supported\"\n                } else {\n                    \"FILTER (WHERE ...) on a function call not yet supported\"\n                };\n                return Err(CodegenError::Unsupported {\n                    reason: reason.to_string(),\n                });\n            }\n            // Aggregates need a grouping/accumulator pass this V2\n            // compiler doesn't have. Rejecting them is not just a\n            // missing-feature guard: compiling one as an ordinary\n            // scalar `Function` call emits it *per row*, so\n            // `SELECT count(*) FROM t` silently returns one row per\n            // input row instead of a single count — wrong output is\n            // worse than a refusal.\n            if is_aggregate_call(name, args) {\n                return Err(CodegenError::Unsupported {\n                    reason: format!(\"aggregate function {}\", name.to_ascii_lowercase()),\n                });\n            }\n            let arg_exprs = match args {\n                crate::parser::ast::FunctionArgs::Star => &[][..],\n                crate::parser::ast::FunctionArgs::List(list) => list.as_slice(),\n            };\n            // sqlite3 refuses an unknown function when it prepares the\n            // statement, not when a row reaches it (#562).\n            if let Some(message) = crate::functions::prepare_error(name, arg_exprs.len()) {\n                return Err(CodegenError::Rejected(message));\n            }\n            // sqlite3 evaluates these lazily: an argument past the one\n            // that decides never runs, so it cannot raise an error (#651).\n            let lower = name.to_ascii_lowercase();\n            match (lower.as_str(), arg_exprs.len()) {\n                (\"iif\" | \"if\", n) if n >= 2 => {\n                    return compile_value(em, reg, scope, &iif_as_case(expr, arg_exprs));\n                }\n                (\"coalesce\", n) | (\"ifnull\", n) if n >= 2 => {\n                    return compile_coalesce(em, reg, scope, arg_exprs);\n                }\n                _ => {}\n            }\n            // Which arguments carry sqlite3's JSON subtype (#651).\n            let (json, rewritten) = super::json_subtype::mark(&lower, arg_exprs)?;\n            let arg_exprs = rewritten.as_deref().unwrap_or(arg_exprs);\n            // `Function` reads its arguments from a contiguous register\n            // window starting at P2, so the args must land next to each\n            // other. Reserving the window up front and *then* compiling\n            // into it does not work: `compile_value` allocates its own\n            // destination, so every argument landed past the reservation.\n            // Instead, compile the args first and take the window from\n            // where they actually landed — consecutive simple args are\n            // naturally adjacent this way. When that does not hold (an\n            // argument whose own lowering allocates its destination\n            // before its operands, e.g. `coalesce(i, -1)` alongside\n            // another such call), fall back to copying each arg into a\n            // freshly reserved contiguous run (#141).\n            let mut arg_regs = Vec::with_capacity(arg_exprs.len());\n            for arg in arg_exprs.iter() {\n                arg_regs.push(compile_value(em, reg, scope, arg)?);\n            }\n            let mut first = match arg_regs.first().copied() {\n                Some(r) => r,\n                // Zero-arg call (or `f(*)`): P2 still has to point at a\n                // register, and nothing reads it.\n                None => reg.alloc(),\n            };\n            let already_contiguous = arg_regs\n                .iter()\n                .enumerate()\n                .all(|(i, &r)| r == first.saturating_add(i32::try_from(i).unwrap_or(i32::MAX)));\n            if !already_contiguous {\n                let dests: Vec<i32> = (0..arg_regs.len()).map(|_| reg.alloc()).collect();\n                if let Some(&dest_first) = dests.first() {\n                    first = dest_first;\n                }\n                for (&r, &dest) in arg_regs.iter().zip(&dests) {\n                    em.emit(Instruction::new(Opcode::Copy, r, dest, 0));\n                }\n            }\n            let dest = reg.alloc();\n            em.emit(Instruction::with_p4(\n                Opcode::Function,\n                0,\n                first,\n                dest,\n                P4::Str(if json.is_empty() {\n                    format!(\"{lower}({})\", arg_exprs.len())\n                } else {\n                    let positions: Vec<String> = json.iter().map(usize::to_string).collect();\n                    format!(\"{lower}({});json={}\", arg_exprs.len(), positions.join(\",\"))\n                }),\n            ));\n            Ok(dest)\n        }\n\n        ExprKind::Like {\n            expr: inner,\n            pattern,\n            glob,\n            negated,\n            escape,\n        } => {\n            let (name, arity) = match escape {\n                Some(_) if !*glob => (\"like\", 3),\n                _ if *glob => (\"glob\", 2),\n                _ => (\"like\", 2),\n            };\n            // Registry argument order is (pattern, text[, escape]) —\n            // the reverse of SQL's `text LIKE pattern` syntax. Compile\n            // operands in that order so the bump allocator hands out a\n            // contiguous run matching `Function`'s expected layout.\n            // The operands come back wherever their own lowering put\n            // them (`1 - 2 LIKE 'x'` allocates the text past the pattern),\n            // so when they are not already adjacent, copy them into a\n            // freshly reserved contiguous run (#945; same fallback as the\n            // plain `Function` arm).\n            let mut regs = vec![compile_value(em, reg, scope, pattern)?];\n            regs.push(compile_value(em, reg, scope, inner)?);\n            if let Some(e) = escape {\n                regs.push(compile_value(em, reg, scope, e)?);\n            }\n            let mut pat_r = regs.first().copied().unwrap_or_default();\n            let adjacent = regs\n                .iter()\n                .enumerate()\n                .all(|(i, &r)| r == pat_r.saturating_add(i32::try_from(i).unwrap_or(i32::MAX)));\n            if !adjacent {\n                let dests: Vec<i32> = regs.iter().map(|_| reg.alloc()).collect();\n                for (&r, &d) in regs.iter().zip(&dests) {\n                    em.emit(Instruction::new(Opcode::Copy, r, d, 0));\n                }\n                pat_r = dests.first().copied().unwrap_or(pat_r);\n            }\n            let dest = reg.alloc();\n            let p4 = P4::Str(format!(\"{name}({arity})\"));\n            em.emit(Instruction::with_p4(Opcode::Function, 0, pat_r, dest, p4));\n            if *negated {\n                let out = compile_negate_value(em, reg, dest);\n                return Ok(out);\n            }\n            Ok(dest)\n        }\n\n        ExprKind::Unary { op, expr: inner } => match op {\n            UnaryOp::Plus => compile_value(em, reg, scope, inner),\n            UnaryOp::Minus => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let zero = reg.alloc();\n                em.emit(Instruction::new(Opcode::Integer, 0, zero, 0));\n                let dest = reg.alloc();\n                // Subtract: r[P3] = r[P2] - r[P1] -> 0 - r = -r via\n                // P1=r, P2=zero.\n                em.emit(Instruction::new(Opcode::Subtract, r, zero, dest));\n                Ok(dest)\n            }\n            // `Not` is the whole reason this is not routed through\n            // `compile_bool_to_value`: it is the oracle's own lowering\n            // for `SELECT NOT x` (one instruction, verified against the\n            // pinned 3.53.4 `EXPLAIN`), and it propagates NULL in a\n            // register, which jump-mode code cannot do at all.\n            UnaryOp::Not => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let dest = reg.alloc();\n                em.emit(Instruction::new(Opcode::Not, r, dest, 0));\n                Ok(dest)\n            }\n            UnaryOp::BitNot => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let dest = reg.alloc();\n                em.emit(Instruction::new(Opcode::BitNot, r, dest, 0));\n                Ok(dest)\n            }\n        },\n\n        ExprKind::Binary { op, lhs, rhs }\n            if matches!(\n                op,\n                BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod\n            ) =>\n        {\n            let l = compile_operand(em, reg, scope, lhs)?;\n            let r = compile_operand(em, reg, scope, rhs)?;\n            let dest = reg.alloc();\n            // The caller's own `matches!` filter guarantees `op` is one\n            // of these five; any other value is a codegen-internal\n            // error, not a reachable SQL-input case.\n            let opcode = match op {\n                BinaryOp::Add => Opcode::Add,\n                BinaryOp::Sub => Opcode::Subtract,\n                BinaryOp::Mul => Opcode::Multiply,\n                BinaryOp::Div => Opcode::Divide,\n                BinaryOp::Mod => Opcode::Remainder,\n                _ => {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"arithmetic lowering reached with a non-arithmetic operator\"\n                            .to_string(),\n                    })\n                }\n            };\n            // Subtract/Divide/Remainder read as `r[P2] <op> r[P1]`\n            // (SQLite's own operand order, per arithmetic.rs) — pass\n            // (rhs=P1, lhs=P2) so `lhs <op> rhs` is what's computed.\n            match opcode {\n                Opcode::Subtract | Opcode::Divide | Opcode::Remainder => {\n                    em.emit(Instruction::new(opcode, r, l, dest));\n                }\n                _ => {\n                    em.emit(Instruction::new(opcode, l, r, dest));\n                }\n            }\n            Ok(dest)\n        }\n\n        ExprKind::Binary { op, lhs, rhs }\n            if matches!(\n                op,\n                BinaryOp::BitAnd\n                    | BinaryOp::BitOr\n                    | BinaryOp::Shl\n                    | BinaryOp::Shr\n                    | BinaryOp::Concat\n            ) =>\n        {\n            let l = compile_operand(em, reg, scope, lhs)?;\n            let r = compile_operand(em, reg, scope, rhs)?;\n            let dest = reg.alloc();\n            let opcode = match op {\n                BinaryOp::BitAnd => Opcode::BitAnd,\n                BinaryOp::BitOr => Opcode::BitOr,\n                BinaryOp::Shl => Opcode::ShiftLeft,\n                BinaryOp::Shr => Opcode::ShiftRight,\n                BinaryOp::Concat => Opcode::Concat,\n                _ => {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"bitwise/concat lowering reached with a non-bitwise operator\"\n                            .to_string(),\n                    })\n                }\n            };\n            // ShiftLeft/ShiftRight/Concat read as `r[P2] <op> r[P1]`\n            // (SQLite's own operand order, verified against harvested\n            // EXPLAIN) — pass (rhs=P1, lhs=P2) so `lhs <op> rhs` is what's\n            // computed. BitAnd/BitOr are commutative, so operand order\n            // doesn't change the result.\n            match opcode {\n                Opcode::ShiftLeft | Opcode::ShiftRight | Opcode::Concat => {\n                    em.emit(Instruction::new(opcode, r, l, dest));\n                }\n                _ => {\n                    em.emit(Instruction::new(opcode, l, r, dest));\n                }\n            }\n            Ok(dest)\n        }\n\n        // Comparisons and the logical connectives are conditions used\n        // in a value context: they answer true/false/unknown, which\n        // `compile_bool_to_value` materializes three-valued. Before\n        // #134 they fell into the catch-all below and compiled to a\n        // bare NULL register, so `SELECT price = 10` answered NULL for\n        // every row, NULL operand or not.\n        ExprKind::Binary {\n            op:\n                BinaryOp::Eq\n                | BinaryOp::Ne\n                | BinaryOp::Lt\n                | BinaryOp::Le\n                | BinaryOp::Gt\n                | BinaryOp::Ge\n                | BinaryOp::And\n                | BinaryOp::Or,\n            ..\n        } => compile_bool_to_value(em, reg, scope, expr),\n\n        // Unreachable in practice: `BinaryOp` has no variant left\n        // uncovered by the two arms above (#139). Kept as a defensive\n        // fallback rather than a `_ => unreachable!()` so a future\n        // `BinaryOp` addition fails soft (wrong answer) instead of\n        // panicking mid-query.\n        ExprKind::Binary { .. } => {\n            let r = reg.alloc();\n            em.emit(Instruction::new(Opcode::Null, 0, r, 0));\n            Ok(r)\n        }\n\n        // #142: `CAST` forces its target affinity via the harvested\n        // `Cast` opcode (P2 = the affinity's ASCII byte, matching the\n        // oracle's own `EXPLAIN` shape: `Cast r[N], affinity(r[N])`),\n        // never `MustBeInt`/`RealAffinity` — those are a guard opcode\n        // (aborts instead of truncating, wrong for `CAST('apple' AS\n        // INTEGER)` = `0`) and a column-load coercion opcode\n        // respectively, neither of which implements `CAST`'s own lossy\n        // conversion rule (`src/vdbe/cast.rs`).\n        ExprKind::Cast {\n            expr: inner,\n            type_name,\n        } => {\n            let r = compile_value(em, reg, scope, inner)?;\n            let affinity = affinity_of(type_name);\n            let p2 = i32::from(affinity.to_p4_byte());\n            em.emit(Instruction::new(Opcode::Cast, r, p2, 0));\n            Ok(r)\n        }\n\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            let dest = reg.alloc();\n            let end_label = em.new_label();\n            for (when_expr, then_expr) in whens {\n                let next_label = em.new_label();\n                let cond = match operand {\n                    Some(op_expr) => Expr {\n                        kind: ExprKind::Binary {\n                            op: BinaryOp::Eq,\n                            lhs: op_expr.clone(),\n                            rhs: Box::new(when_expr.clone()),\n                        },\n                        span: when_expr.span,\n                    },\n                    None => when_expr.clone(),\n                };\n                // A `WHEN` whose condition is unknown is not a match,\n                // exactly like a false one — `NullTarget::False`, the\n                // same setting `WHERE` uses.\n                compile_cond(\n                    em,\n                    reg,\n                    scope,\n                    &cond,\n                    CondTargets::null_is_false(Target::Fallthrough, Target::Jump(next_label)),\n                )?;\n                emit_branch_into(em, reg, scope, then_expr, dest)?;\n                em.goto(end_label);\n                em.place(next_label);\n            }\n            // `dest` is a register slot the scan loop reuses every\n            // iteration — a prior row's CASE result would otherwise\n            // leak into this row's output when no WHEN matches and\n            // there's no ELSE (registers don't reset between loop\n            // iterations), so the no-match path always explicitly\n            // (re)writes NULL rather than relying on \"never written\".\n            match else_ {\n                Some(else_expr) => emit_branch_into(em, reg, scope, else_expr, dest)?,\n                None => {\n                    // This used to fake a NULL with an out-of-range\n                    // `Column` read; `Null` (#134) says what it means,\n                    // and is what the oracle emits here.\n                    em.emit(Instruction::new(Opcode::Null, 0, dest, 0));\n                }\n            }\n            em.place(end_label);\n            Ok(dest)\n        }\n\n        // Boolean-valued expressions used in a value context (e.g. `a\n        // = b` as a result column) materialize 0/1 via the jump-mode\n        // compiler, matching Requirement 11's shape even when the\n        // condition's answer must land in a register.\n        ExprKind::Is { .. }\n        | ExprKind::IsNull { .. }\n        | ExprKind::Between { .. }\n        | ExprKind::In { .. }\n        | ExprKind::Exists { .. }\n        | ExprKind::InSubquery { .. }\n        | ExprKind::InSubqueryMulti { .. } => compile_bool_to_value(em, reg, scope, expr),\n\n        // #238: a scalar subquery in value position — `SELECT (SELECT\n        // max(x) FROM t)`, `x = (SELECT ...)`, etc. #306: if this\n        // subquery was hoisted (materialized once, before the enclosing\n        // scan's `Rewind`, because it's uncorrelated), its result is\n        // already sitting in a register — reuse it instead of\n        // re-running the subquery's whole scan on every outer row.\n        ExprKind::Subquery(subquery) => {\n            let key = crate::codegen::row::subquery::select_id(subquery);\n            match scope.hoisted.get(&key) {\n                Some(crate::codegen::row::subquery::HoistedSubquery::Scalar { reg: r }) => Ok(*r),\n                _ => match scope.memoized.get(&key) {\n                    // #314: correlated, but memoized per distinct value\n                    // of the one outer column it's correlated against.\n                    Some(memo) => crate::codegen::row::subquery::compile_memoized_scalar_subquery(\n                        em, reg, scope, subquery, memo,\n                    ),\n                    None => crate::codegen::row::subquery::compile_scalar_subquery(\n                        em, reg, scope, subquery,\n                    ),\n                },\n            }\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -5472,7 +5492,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_0814ab36",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 467,
+    "line": 517,
     "decision": "matches!(\n                op,\n                BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod\n            )",
     "conditions": 1,
     "vectors_required": 2,
@@ -5482,7 +5502,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_a9b1f4ca",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 506,
+    "line": 556,
     "decision": "matches!(\n                op,\n                BinaryOp::BitAnd\n                    | BinaryOp::BitOr\n                    | BinaryOp::Shl\n                    | BinaryOp::Shr\n                    | BinaryOp::Concat\n            )",
     "conditions": 1,
     "vectors_required": 2,
@@ -5492,8 +5512,18 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_db38b4f4",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 236,
+    "line": 282,
     "decision": "let Some(instr) = literal_instruction(lit, r)?",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_expr_expr_value_compile_value_d946f352",
+    "file": "src/codegen/row/expr/expr_value.rs",
+    "line": 296,
+    "decision": "let Some(value) = OuterValue::of(kind)",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -5502,7 +5532,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_318bd4ab",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 250,
+    "line": 300,
     "decision": "match kind {\n                ParamKind::Anonymous => Some(reg.anonymous_param()),\n                ParamKind::Numbered(n) => Some(reg.numbered_param(*n)),\n                ParamKind::Colon(_) | ParamKind::At(_) | ParamKind::Dollar(_) => None,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5512,7 +5542,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_4bf5dc02",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 255,
+    "line": 305,
     "decision": "let Some(index) = index",
     "conditions": 1,
     "vectors_required": 2,
@@ -5522,7 +5552,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_5eb0ceb1",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 267,
+    "line": 317,
     "decision": "forced_null",
     "conditions": 1,
     "vectors_required": 2,
@@ -5532,7 +5562,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_fe003375",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 274,
+    "line": 324,
     "decision": "scope.is_record_cursor(cursor)",
     "conditions": 1,
     "vectors_required": 2,
@@ -5542,7 +5572,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_54e09d13",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 290,
+    "line": 340,
     "decision": "let Some(tail) = tail.as_deref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -5552,7 +5582,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_b6c46bad",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 291,
+    "line": 341,
     "decision": "tail.over.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -5562,7 +5592,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_31493ac7",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 307,
+    "line": 357,
     "decision": "is_aggregate_call(name, args)",
     "conditions": 1,
     "vectors_required": 2,
@@ -5572,7 +5602,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_3805c978",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 312,
+    "line": 362,
     "decision": "match args {\n                crate::parser::ast::FunctionArgs::Star => &[][..],\n                crate::parser::ast::FunctionArgs::List(list) => list.as_slice(),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5582,7 +5612,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_f0ff461d",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 318,
+    "line": 368,
     "decision": "let Some(message) = crate::functions::prepare_error(name, arg_exprs.len())",
     "conditions": 1,
     "vectors_required": 2,
@@ -5592,7 +5622,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_58e6a08c",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 324,
+    "line": 374,
     "decision": "match (lower.as_str(), arg_exprs.len()) {\n                (\"iif\" | \"if\", n) if n >= 2 => {\n                    return compile_value(em, reg, scope, &iif_as_case(expr, arg_exprs));\n                }\n                (\"coalesce\", n) | (\"ifnull\", n) if n >= 2 => {\n                    return compile_coalesce(em, reg, scope, arg_exprs);\n                }\n                _ => {}\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5602,7 +5632,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_3c4eb680",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 325,
+    "line": 375,
     "decision": "n >= 2",
     "conditions": 1,
     "vectors_required": 2,
@@ -5612,7 +5642,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_3c4eb680_2",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 328,
+    "line": 378,
     "decision": "n >= 2",
     "conditions": 1,
     "vectors_required": 2,
@@ -5622,7 +5652,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_5129d992",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 352,
+    "line": 402,
     "decision": "match arg_regs.first().copied() {\n                Some(r) => r,\n                // Zero-arg call (or `f(*)`): P2 still has to point at a\n                // register, and nothing reads it.\n                None => reg.alloc(),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5632,7 +5662,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_65f7eca0",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 362,
+    "line": 412,
     "decision": "!already_contiguous",
     "conditions": 1,
     "vectors_required": 2,
@@ -5642,7 +5672,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_bd0fdf93",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 364,
+    "line": 414,
     "decision": "let Some(&dest_first) = dests.first()",
     "conditions": 1,
     "vectors_required": 2,
@@ -5652,7 +5682,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_c1f79b0c",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 377,
+    "line": 427,
     "decision": "json.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -5662,7 +5692,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_4888c5ab",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 394,
+    "line": 444,
     "decision": "match escape {\n                Some(_) if !*glob => (\"like\", 3),\n                _ if *glob => (\"glob\", 2),\n                _ => (\"like\", 2),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5672,7 +5702,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_653e7b8a",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 395,
+    "line": 445,
     "decision": "!*glob",
     "conditions": 1,
     "vectors_required": 2,
@@ -5682,7 +5712,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_f16f4292",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 396,
+    "line": 446,
     "decision": "*glob",
     "conditions": 1,
     "vectors_required": 2,
@@ -5692,7 +5722,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_ef9b411b",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 410,
+    "line": 460,
     "decision": "let Some(e) = escape",
     "conditions": 1,
     "vectors_required": 2,
@@ -5702,7 +5732,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_b71777d7",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 418,
+    "line": 468,
     "decision": "!adjacent",
     "conditions": 1,
     "vectors_required": 2,
@@ -5712,7 +5742,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_f798da58",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 428,
+    "line": 478,
     "decision": "*negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -5722,7 +5752,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_9d6ecd71",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 435,
+    "line": 485,
     "decision": "match op {\n            UnaryOp::Plus => compile_value(em, reg, scope, inner),\n            UnaryOp::Minus => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let zero = reg.alloc();\n                em.emit(Instruction::new(Opcode::Integer, 0, zero, 0));\n                let dest = reg.alloc();\n                // Subtract: r[P3] = r[P2] - r[P1] -> 0 - r = -r via\n                // P1=r, P2=zero.\n                em.emit(Instruction::new(Opcode::Subtract, r, zero, dest));\n                Ok(dest)\n            }\n            // `Not` is the whole reason this is not routed through\n            // `compile_bool_to_value`: it is the oracle's own lowering\n            // for `SELECT NOT x` (one instruction, verified against the\n            // pinned 3.53.4 `EXPLAIN`), and it propagates NULL in a\n            // register, which jump-mode code cannot do at all.\n            UnaryOp::Not => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let dest = reg.alloc();\n                em.emit(Instruction::new(Opcode::Not, r, dest, 0));\n                Ok(dest)\n            }\n            UnaryOp::BitNot => {\n                let r = compile_value(em, reg, scope, inner)?;\n                let dest = reg.alloc();\n                em.emit(Instruction::new(Opcode::BitNot, r, dest, 0));\n                Ok(dest)\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5732,7 +5762,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_c0074660",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 478,
+    "line": 528,
     "decision": "match op {\n                BinaryOp::Add => Opcode::Add,\n                BinaryOp::Sub => Opcode::Subtract,\n                BinaryOp::Mul => Opcode::Multiply,\n                BinaryOp::Div => Opcode::Divide,\n                BinaryOp::Mod => Opcode::Remainder,\n                _ => {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"arithmetic lowering reached with a non-arithmetic operator\"\n                            .to_string(),\n                    })\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5742,7 +5772,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_d3210041",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 494,
+    "line": 544,
     "decision": "match opcode {\n                Opcode::Subtract | Opcode::Divide | Opcode::Remainder => {\n                    em.emit(Instruction::new(opcode, r, l, dest));\n                }\n                _ => {\n                    em.emit(Instruction::new(opcode, l, r, dest));\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5752,7 +5782,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_f89802e6",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 518,
+    "line": 568,
     "decision": "match op {\n                BinaryOp::BitAnd => Opcode::BitAnd,\n                BinaryOp::BitOr => Opcode::BitOr,\n                BinaryOp::Shl => Opcode::ShiftLeft,\n                BinaryOp::Shr => Opcode::ShiftRight,\n                BinaryOp::Concat => Opcode::Concat,\n                _ => {\n                    return Err(CodegenError::Unsupported {\n                        reason: \"bitwise/concat lowering reached with a non-bitwise operator\"\n                            .to_string(),\n                    })\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5762,7 +5792,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_b4123d12",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 536,
+    "line": 586,
     "decision": "match opcode {\n                Opcode::ShiftLeft | Opcode::ShiftRight | Opcode::Concat => {\n                    em.emit(Instruction::new(opcode, r, l, dest));\n                }\n                _ => {\n                    em.emit(Instruction::new(opcode, l, r, dest));\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5772,7 +5802,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_73143188",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 605,
+    "line": 655,
     "decision": "match operand {\n                    Some(op_expr) => Expr {\n                        kind: ExprKind::Binary {\n                            op: BinaryOp::Eq,\n                            lhs: op_expr.clone(),\n                            rhs: Box::new(when_expr.clone()),\n                        },\n                        span: when_expr.span,\n                    },\n                    None => when_expr.clone(),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5782,7 +5812,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_598a31b4",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 636,
+    "line": 686,
     "decision": "match else_ {\n                Some(else_expr) => emit_branch_into(em, reg, scope, else_expr, dest)?,\n                None => {\n                    // This used to fake a NULL with an out-of-range\n                    // `Column` read; `Null` (#134) says what it means,\n                    // and is what the oracle emits here.\n                    em.emit(Instruction::new(Opcode::Null, 0, dest, 0));\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5792,7 +5822,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_37b3e79f",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 669,
+    "line": 719,
     "decision": "match scope.hoisted.get(&key) {\n                Some(crate::codegen::row::subquery::HoistedSubquery::Scalar { reg: r }) => Ok(*r),\n                _ => match scope.memoized.get(&key) {\n                    // #314: correlated, but memoized per distinct value\n                    // of the one outer column it's correlated against.\n                    Some(memo) => crate::codegen::row::subquery::compile_memoized_scalar_subquery(\n                        em, reg, scope, subquery, memo,\n                    ),\n                    None => crate::codegen::row::subquery::compile_scalar_subquery(\n                        em, reg, scope, subquery,\n                    ),\n                },\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5802,7 +5832,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_value_0e8c9c3b",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 671,
+    "line": 721,
     "decision": "match scope.memoized.get(&key) {\n                    // #314: correlated, but memoized per distinct value\n                    // of the one outer column it's correlated against.\n                    Some(memo) => crate::codegen::row::subquery::compile_memoized_scalar_subquery(\n                        em, reg, scope, subquery, memo,\n                    ),\n                    None => crate::codegen::row::subquery::compile_scalar_subquery(\n                        em, reg, scope, subquery,\n                    ),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5812,7 +5842,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_coalesce_ed87a82e",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 727,
+    "line": 777,
     "decision": "i.saturating_add(1) < args.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -5822,7 +5852,7 @@
   {
     "id": "codegen_row_expr_expr_value_emit_branch_into_646d06ee",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 751,
+    "line": 801,
     "decision": "match &expr.kind {\n        ExprKind::Literal(Literal::Integer(i)) => match i32::try_from(*i) {\n            Ok(p1) => {\n                em.emit(Instruction::new(Opcode::Integer, p1, dest, 0));\n            }\n            Err(_) => {\n                em.emit(Instruction::with_p4(Opcode::Int64, 0, dest, 0, P4::Int(*i)));\n            }\n        },\n        ExprKind::Literal(Literal::True) => {\n            em.emit(Instruction::new(Opcode::Integer, 1, dest, 0));\n        }\n        ExprKind::Literal(Literal::False) => {\n            em.emit(Instruction::new(Opcode::Integer, 0, dest, 0));\n        }\n        ExprKind::Literal(Literal::Str(s)) => {\n            em.emit(Instruction::with_p4(\n                Opcode::String8,\n                0,\n                dest,\n                0,\n                P4::Str(s.clone()),\n            ));\n        }\n        ExprKind::Literal(Literal::Float(f, _)) => {\n            em.emit(Instruction::with_p4(Opcode::Real, 0, dest, 0, P4::Real(*f)));\n        }\n        ExprKind::Literal(Literal::Blob(bytes)) => {\n            let len = i32::try_from(bytes.len()).map_err(|_| CodegenError::Unsupported {\n                reason: format!(\n                    \"blob literal of {} bytes does not fit in a P1 operand\",\n                    bytes.len()\n                ),\n            })?;\n            em.emit(Instruction::with_p4(\n                Opcode::Blob,\n                len,\n                dest,\n                0,\n                P4::Blob(bytes.clone()),\n            ));\n        }\n        // `dest` is shared across branches and reused every scan\n        // iteration, so an explicit NULL branch has to overwrite it.\n        // Emitting nothing (the pre-#134 behavior, correct only for a\n        // never-written fresh register) leaked the previous row's\n        // result out of `SELECT CASE WHEN c THEN x ELSE NULL END`.\n        ExprKind::Literal(Literal::Null) => {\n            em.emit(Instruction::new(Opcode::Null, 0, dest, 0));\n        }\n        ExprKind::Column { table, name, .. } => {\n            let (cursor, idx, schema, forced_null) = scope.resolve(table.as_deref(), name)?;\n            if forced_null {\n                em.emit(Instruction::new(Opcode::Null, 0, dest, 0));\n            } else if scope.is_record_cursor(cursor) {\n                emit_record_read(em, schema, cursor, idx, dest)?;\n            } else {\n                emit_column_read(em, schema, cursor, idx, dest)?;\n            }\n        }\n        _ => {\n            let r = compile_value(em, reg, scope, expr)?;\n            em.emit(Instruction::new(Opcode::Copy, r, dest, 0));\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5832,7 +5862,7 @@
   {
     "id": "codegen_row_expr_expr_value_emit_branch_into_9b6e058b",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 752,
+    "line": 802,
     "decision": "match i32::try_from(*i) {\n            Ok(p1) => {\n                em.emit(Instruction::new(Opcode::Integer, p1, dest, 0));\n            }\n            Err(_) => {\n                em.emit(Instruction::with_p4(Opcode::Int64, 0, dest, 0, P4::Int(*i)));\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5842,7 +5872,7 @@
   {
     "id": "codegen_row_expr_expr_value_emit_branch_into_5eb0ceb1",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 803,
+    "line": 853,
     "decision": "forced_null",
     "conditions": 1,
     "vectors_required": 2,
@@ -5852,7 +5882,7 @@
   {
     "id": "codegen_row_expr_expr_value_emit_branch_into_fe003375",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 805,
+    "line": 855,
     "decision": "scope.is_record_cursor(cursor)",
     "conditions": 1,
     "vectors_required": 2,
@@ -5862,7 +5892,7 @@
   {
     "id": "codegen_row_expr_expr_value_is_definite_c5426b82",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 825,
+    "line": 875,
     "decision": "match &expr.kind {\n        ExprKind::Paren(inner) => is_definite(inner),\n        // #238: EXISTS is always definitely true or false (see\n        // `subquery::compile_exists`'s doc comment) — unlike\n        // `InSubquery`, whose NULL-LHS case really is unknown.\n        ExprKind::Is { .. } | ExprKind::IsNull { .. } | ExprKind::Exists { .. } => true,\n        _ => false,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -5872,7 +5902,7 @@
   {
     "id": "codegen_row_expr_expr_value_compile_bool_to_value_6d887164",
     "file": "src/codegen/row/expr/expr_value.rs",
-    "line": 858,
+    "line": 908,
     "decision": "is_definite(expr)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14892,7 +14922,7 @@
   {
     "id": "codegen_row_subquery_correlation_subquery_is_correlated_bdd98ba4",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 52,
+    "line": 53,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -14902,7 +14932,7 @@
   {
     "id": "codegen_row_subquery_correlation_subquery_is_correlated_b9dafaef",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 56,
+    "line": 57,
     "decision": "match col {\n            ResultColumn::Expr { expr, .. } => {\n                walk_expr_for_correlation(expr, schema, &own_qualifiers, &mut correlated);\n            }\n            // `*`/`table.*` project only the subquery's own columns —\n            // never a reference to the enclosing scope.\n            ResultColumn::Star | ResultColumn::TableStar { .. } => {}\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14912,7 +14942,7 @@
   {
     "id": "codegen_row_subquery_correlation_subquery_is_correlated_c66f8e3c",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 64,
+    "line": 65,
     "decision": "correlated",
     "conditions": 1,
     "vectors_required": 2,
@@ -14922,7 +14952,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_bfe78b0c",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 77,
+    "line": 78,
     "decision": "*correlated",
     "conditions": 1,
     "vectors_required": 2,
@@ -14932,7 +14962,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_0af3cc28",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 80,
+    "line": 81,
     "decision": "match &expr.kind {\n        ExprKind::Column { table, name, .. } => {\n            let qualifier_ok = match table {\n                Some(t) => own_qualifiers.iter().any(|q| q.eq_ignore_ascii_case(t)),\n                None => true,\n            };\n            if !qualifier_ok || !schema.columns.iter().any(|c| c.eq_ignore_ascii_case(name)) {\n                *correlated = true;\n            }\n        }\n        ExprKind::Literal(_) | ExprKind::Param(_) => {}\n        ExprKind::FunctionCall { args, .. } => {\n            if let FunctionArgs::List(list) = args {\n                for a in list {\n                    walk_expr_for_correlation(a, schema, own_qualifiers, correlated);\n                }\n            }\n        }\n        ExprKind::Unary { expr: e, .. }\n        | ExprKind::IsNull { expr: e, .. }\n        | ExprKind::Cast { expr: e, .. }\n        | ExprKind::Collate { expr: e, .. }\n        | ExprKind::Paren(e) => walk_expr_for_correlation(e, schema, own_qualifiers, correlated),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            walk_expr_for_correlation(lhs, schema, own_qualifiers, correlated);\n            walk_expr_for_correlation(rhs, schema, own_qualifiers, correlated);\n        }\n        ExprKind::Between {\n            expr: e, lo, hi, ..\n        } => {\n            walk_expr_for_correlation(e, schema, own_qualifiers, correlated);\n            walk_expr_for_correlation(lo, schema, own_qualifiers, correlated);\n            walk_expr_for_correlation(hi, schema, own_qualifiers, correlated);\n        }\n        ExprKind::In { expr: e, list, .. } => {\n            walk_expr_for_correlation(e, schema, own_qualifiers, correlated);\n            for item in list {\n                walk_expr_for_correlation(item, schema, own_qualifiers, correlated);\n            }\n        }\n        ExprKind::Like {\n            expr: e,\n            pattern,\n            escape,\n            ..\n        } => {\n            walk_expr_for_correlation(e, schema, own_qualifiers, correlated);\n            walk_expr_for_correlation(pattern, schema, own_qualifiers, correlated);\n            if let Some(esc) = escape {\n                walk_expr_for_correlation(esc, schema, own_qualifiers, correlated);\n            }\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            if let Some(o) = operand {\n                walk_expr_for_correlation(o, schema, own_qualifiers, correlated);\n            }\n            for (w, t) in whens {\n                walk_expr_for_correlation(w, schema, own_qualifiers, correlated);\n                walk_expr_for_correlation(t, schema, own_qualifiers, correlated);\n            }\n            if let Some(e) = else_ {\n                walk_expr_for_correlation(e, schema, own_qualifiers, correlated);\n            }\n        }\n        // Nested subquery-bearing expressions: conservatively correlated\n        // rather than reasoning through another scope level (out of\n        // scope for #306's hoist pass).\n        ExprKind::Subquery(_)\n        | ExprKind::Exists { .. }\n        | ExprKind::InSubquery { .. }\n        | ExprKind::InSubqueryMulti { .. } => {\n            *correlated = true;\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14942,7 +14972,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_30fff6da",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 82,
+    "line": 83,
     "decision": "match table {\n                Some(t) => own_qualifiers.iter().any(|q| q.eq_ignore_ascii_case(t)),\n                None => true,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14952,7 +14982,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_6b2b445a",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 86,
+    "line": 87,
     "decision": "!qualifier_ok || !schema.columns.iter().any(|c| c.eq_ignore_ascii_case(name))",
     "conditions": 2,
     "vectors_required": 3,
@@ -14962,7 +14992,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_a77e706f",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 92,
+    "line": 93,
     "decision": "let FunctionArgs::List(list) = args",
     "conditions": 1,
     "vectors_required": 2,
@@ -14972,7 +15002,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_e05c35b7",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 128,
+    "line": 129,
     "decision": "let Some(esc) = escape",
     "conditions": 1,
     "vectors_required": 2,
@@ -14982,7 +15012,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_1bf37598",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 137,
+    "line": 138,
     "decision": "let Some(o) = operand",
     "conditions": 1,
     "vectors_required": 2,
@@ -14992,7 +15022,7 @@
   {
     "id": "codegen_row_subquery_correlation_walk_expr_for_correlation_56705ec3",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 144,
+    "line": 145,
     "decision": "let Some(e) = else_",
     "conditions": 1,
     "vectors_required": 2,
@@ -15020,10 +15050,10 @@
     "wildcard_risk": true
   },
   {
-    "id": "codegen_row_subquery_correlation_try_hoist_conjunct_3d7f9e07",
+    "id": "codegen_row_subquery_correlation_try_hoist_conjunct_4350f850",
     "file": "src/codegen/row/subquery/correlation.rs",
     "line": 228,
-    "decision": "match &conjunct.kind {\n        ExprKind::InSubquery { subquery, .. } if subquery_hoistable(subquery, outer_scope) => {\n            let (eph_cursor, nonempty) =\n                materialize_in_subquery_index(em, reg, outer_scope, subquery)?;\n            Ok(Some((\n                select_id(subquery),\n                HoistedSubquery::In(HoistedSet {\n                    eph_cursor,\n                    nonempty: Some(nonempty),\n                }),\n            )))\n        }\n        ExprKind::Binary { op, lhs, rhs } if is_comparison_op(*op) => {\n            for side in [lhs.as_ref(), rhs.as_ref()] {\n                if let ExprKind::Subquery(subquery) = &side.kind {\n                    if subquery_hoistable(subquery, outer_scope) {\n                        let dest = compile_scalar_subquery(em, reg, outer_scope, subquery)?;\n                        return Ok(Some((\n                            select_id(subquery),\n                            HoistedSubquery::Scalar { reg: dest },\n                        )));\n                    }\n                }\n            }\n            Ok(None)\n        }\n        // #915: a long `x IN (<integer literals>)` over an integer column\n        // becomes one set built here and a `Found` per row, not a\n        // comparison per member per row (a 1,000-member list over 250k\n        // rows ran past the VM step limit).\n        ExprKind::In { expr, list, .. }\n            if list.len() >= IN_LIST_SET_MIN\n                && list\n                    .iter()\n                    .all(|item| matches!(item.kind, ExprKind::Literal(Literal::Integer(_))))\n                && expr_affinity(outer_scope, expr) == Some(Affinity::Integer) =>\n        {\n            let eph_cursor = materialize_in_literal_set(em, reg, outer_scope, list)?;\n            Ok(Some((\n                in_list_id(conjunct),\n                HoistedSubquery::In(HoistedSet {\n                    eph_cursor,\n                    nonempty: None,\n                }),\n            )))\n        }\n        _ => Ok(None),\n    }",
+    "decision": "match &conjunct.kind {\n        ExprKind::InSubquery {\n            expr: lhs,\n            subquery,\n            ..\n        } if subquery_hoistable(subquery, outer_scope) => {\n            let (eph_cursor, nonempty, comparison) =\n                materialize_in_subquery_index(em, reg, outer_scope, lhs, subquery)?;\n            Ok(Some((\n                select_id(subquery),\n                HoistedSubquery::In(HoistedSet {\n                    eph_cursor,\n                    nonempty: Some(nonempty),\n                    comparison,\n                }),\n            )))\n        }\n        ExprKind::Binary { op, lhs, rhs } if is_comparison_op(*op) => {\n            for side in [lhs.as_ref(), rhs.as_ref()] {\n                if let ExprKind::Subquery(subquery) = &side.kind {\n                    if subquery_hoistable(subquery, outer_scope) {\n                        let dest = compile_scalar_subquery(em, reg, outer_scope, subquery)?;\n                        return Ok(Some((\n                            select_id(subquery),\n                            HoistedSubquery::Scalar { reg: dest },\n                        )));\n                    }\n                }\n            }\n            Ok(None)\n        }\n        // #915: a long `x IN (<integer literals>)` over an integer column\n        // becomes one set built here and a `Found` per row, not a\n        // comparison per member per row (a 1,000-member list over 250k\n        // rows ran past the VM step limit).\n        ExprKind::In { expr, list, .. }\n            if list.len() >= IN_LIST_SET_MIN\n                && list\n                    .iter()\n                    .all(|item| matches!(item.kind, ExprKind::Literal(Literal::Integer(_))))\n                && expr_affinity(outer_scope, expr) == Some(Affinity::Integer) =>\n        {\n            let eph_cursor = materialize_in_literal_set(em, reg, outer_scope, list)?;\n            Ok(Some((\n                in_list_id(conjunct),\n                HoistedSubquery::In(HoistedSet {\n                    eph_cursor,\n                    nonempty: None,\n                    comparison: Comparison {\n                        collation: Collation::Binary,\n                        affinity: Affinity::Blob,\n                    },\n                }),\n            )))\n        }\n        _ => Ok(None),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -15032,7 +15062,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_16c45122",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 229,
+    "line": 233,
     "decision": "subquery_hoistable(subquery, outer_scope)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15042,7 +15072,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_952d3096",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 240,
+    "line": 245,
     "decision": "is_comparison_op(*op)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15052,7 +15082,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_1ae2d49a",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 259,
+    "line": 264,
     "decision": "list.len() >= IN_LIST_SET_MIN\n                && list\n                    .iter()\n                    .all(|item| matches!(item.kind, ExprKind::Literal(Literal::Integer(_))))\n                && expr_affinity(outer_scope, expr) == Some(Affinity::Integer)",
     "conditions": 3,
     "vectors_required": 4,
@@ -15062,7 +15092,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_b7bae6e4",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 242,
+    "line": 247,
     "decision": "let ExprKind::Subquery(subquery) = &side.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -15072,7 +15102,7 @@
   {
     "id": "codegen_row_subquery_correlation_try_hoist_conjunct_16c45122_2",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 243,
+    "line": 248,
     "decision": "subquery_hoistable(subquery, outer_scope)",
     "conditions": 1,
     "vectors_required": 2,
@@ -15082,7 +15112,7 @@
   {
     "id": "codegen_row_subquery_correlation_hoist_uncorrelated_where_subqueries_d22c2f1a",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 318,
+    "line": 327,
     "decision": "let Some((key, hoisted)) = try_hoist_conjunct(em, reg, outer_scope, conjunct)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -15092,7 +15122,7 @@
   {
     "id": "codegen_row_subquery_correlation_sel_2e123bd1",
     "file": "src/codegen/row/subquery/correlation.rs",
-    "line": 349,
+    "line": 358,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16370,9 +16400,19 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_subquery_memoize_subquery_memoizable_857d9e55",
+    "id": "codegen_row_subquery_memoize_subquery_memoizable_01b3e0f6",
     "file": "src/codegen/row/subquery/memoize.rs",
     "line": 308,
+    "decision": "!subquery.compound.is_empty()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_memoize_subquery_memoizable_857d9e55",
+    "file": "src/codegen/row/subquery/memoize.rs",
+    "line": 312,
     "decision": "!subquery_is_correlated(subquery, Some(&resolved))",
     "conditions": 1,
     "vectors_required": 2,
@@ -16382,7 +16422,7 @@
   {
     "id": "codegen_row_subquery_memoize_try_memoize_conjunct_7d7d3711",
     "file": "src/codegen/row/subquery/memoize.rs",
-    "line": 331,
+    "line": 335,
     "decision": "!is_comparison_op(*op)",
     "conditions": 1,
     "vectors_required": 2,
@@ -16392,7 +16432,7 @@
   {
     "id": "codegen_row_subquery_memoize_try_memoize_conjunct_b7bae6e4",
     "file": "src/codegen/row/subquery/memoize.rs",
-    "line": 335,
+    "line": 339,
     "decision": "let ExprKind::Subquery(subquery) = &side.kind",
     "conditions": 1,
     "vectors_required": 2,
@@ -16402,7 +16442,7 @@
   {
     "id": "codegen_row_subquery_memoize_try_memoize_conjunct_cfa4010d",
     "file": "src/codegen/row/subquery/memoize.rs",
-    "line": 336,
+    "line": 340,
     "decision": "let Some(probe_column) = subquery_memoizable(subquery, outer_schema, outer_scope)",
     "conditions": 1,
     "vectors_required": 2,
@@ -16412,8 +16452,98 @@
   {
     "id": "codegen_row_subquery_memoize_memoize_correlated_where_subqueries_8b3043ee",
     "file": "src/codegen/row/subquery/memoize.rs",
-    "line": 385,
+    "line": 389,
     "decision": "let Some((key, memo)) =\n            try_memoize_conjunct(em, reg, outer_scope, outer_schema, conjunct)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_own_scope_3d3914c5",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 27,
+    "decision": "let (TableRefKind::Name(_), Some(alias)) = (&table_ref.kind, &table_ref.alias)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_each_outer_reference_02858217",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 58,
+    "decision": "match column {\n            ResultColumn::Expr { alias, .. } => alias.clone(),\n            ResultColumn::Star | ResultColumn::TableStar { .. } => None,\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_each_outer_reference_343f1180",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 72,
+    "decision": "is_own || is_alias || outer_scope.resolve(table.as_deref(), name).is_err()",
+    "conditions": 3,
+    "vectors_required": 4,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_each_outer_reference_75099f30",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 78,
+    "decision": "let ResultColumn::Expr { expr, alias } = result",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_each_outer_reference_c83e2e60",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 80,
+    "decision": "let (None, ExprKind::Column { name, .. }) = (&alias, &expr.kind)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_each_outer_reference_98c85bf6",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 87,
+    "decision": "match &mut join.constraint {\n        Some(JoinConstraint::On(on)) => Some(on),\n        _ => None,\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_subquery_outer_in_comparisons_6e2a10c3",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 186,
+    "decision": "match column {\n            ResultColumn::Expr { expr, .. } => columns.push((\n                expr_affinity(&scope, expr),\n                collation_of(expr),\n                expr_collation(&scope, expr),\n            )),\n            ResultColumn::Star | ResultColumn::TableStar { .. } => {\n                let of_star = |b: &&TableBinding| match column {\n                    ResultColumn::TableStar { table } => b.matches_qualifier(table),\n                    _ => true,\n                };\n                for binding in scope.tables.iter().filter(of_star) {\n                    let schema = &binding.schema;\n                    columns.extend((0..schema.columns.len()).map(|i| {\n                        (\n                            schema.column_types.get(i).map(|t| affinity_of(t)),\n                            None,\n                            schema.column_collations.get(i).copied(),\n                        )\n                    }));\n                }\n            }\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_outer_in_comparisons_fbf4a85b",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 193,
+    "decision": "match column {\n                    ResultColumn::TableStar { table } => b.matches_qualifier(table),\n                    _ => true,\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_subquery_outer_with_affinity_ed454697",
+    "file": "src/codegen/row/subquery/outer.rs",
+    "line": 237,
+    "decision": "affinity == Affinity::Blob",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -16682,7 +16812,7 @@
   {
     "id": "codegen_row_subquery_scalar_single_result_expr_c879ff44",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 24,
+    "line": 27,
     "decision": "match subselect.columns.as_slice() {\n        [ResultColumn::Expr { expr, .. }] => Ok(expr),\n        _ => Err(CodegenError::Unsupported {\n            reason: \"a scalar/IN subquery must project exactly one expression column\".to_string(),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16692,7 +16822,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_result_exprs_579556fc",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 39,
+    "line": 42,
     "decision": "match c {\n            ResultColumn::Expr { expr, .. } => Ok(expr),\n            _ => Err(CodegenError::Unsupported {\n                reason: \"a multi-column IN subquery's result columns must be plain expressions \\\n                         (no * / table.*)\"\n                    .to_string(),\n            }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16702,7 +16832,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_contiguous_301bb25e",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 71,
+    "line": 74,
     "decision": "*r != want",
     "conditions": 1,
     "vectors_required": 2,
@@ -16712,7 +16842,7 @@
   {
     "id": "codegen_row_subquery_scalar_materialize_compound_expression_a64f6db0",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 97,
+    "line": 100,
     "decision": "subselect.columns.iter().all(is_expr)\n            && arm.columns.iter().all(is_expr)\n            && arm.columns.len() != subselect.columns.len()",
     "conditions": 3,
     "vectors_required": 4,
@@ -16722,7 +16852,7 @@
   {
     "id": "codegen_row_subquery_scalar_materialize_compound_expression_cc3c5578",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 113,
+    "line": 117,
     "decision": "match columns {\n        Some(expected) if expected != found => Err(CodegenError::Unsupported {\n            reason: format!(\n                \"the subquery must project {expected} column(s), but it projects {found}\"\n            ),\n        }),\n        _ => Ok(cursor),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -16732,7 +16862,7 @@
   {
     "id": "codegen_row_subquery_scalar_materialize_compound_expression_571933c7",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 114,
+    "line": 118,
     "decision": "expected != found",
     "conditions": 1,
     "vectors_required": 2,
@@ -16742,7 +16872,7 @@
   {
     "id": "codegen_row_subquery_scalar_scalar_compound_efe42030",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 129,
+    "line": 133,
     "decision": "!select.order_by.is_empty() || select.limit.is_some()",
     "conditions": 2,
     "vectors_required": 3,
@@ -16752,7 +16882,7 @@
   {
     "id": "codegen_row_subquery_scalar_scalar_compound_3970e1ca",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 140,
+    "line": 144,
     "decision": "has_union && !ends_in_union",
     "conditions": 2,
     "vectors_required": 3,
@@ -16760,19 +16890,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_subquery_scalar_materialize_compound_in_set_eba38839",
-    "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 189,
-    "decision": "opcode == Opcode::FilterAdd",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_75a0d280",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 219,
+    "line": 227,
     "decision": "!subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -16782,7 +16902,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 231,
+    "line": 239,
     "decision": "!subselect.order_by.is_empty() || subselect.limit.is_some()",
     "conditions": 2,
     "vectors_required": 3,
@@ -16792,7 +16912,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_a854cb38",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 244,
+    "line": 252,
     "decision": "subselect.where_clause.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -16802,7 +16922,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_da51fc79",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 271,
+    "line": 279,
     "decision": "select_has_aggregate(subselect)",
     "conditions": 1,
     "vectors_required": 2,
@@ -16812,7 +16932,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_708a4979",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 297,
+    "line": 305,
     "decision": "try_compile_index_only_count(em, reg, subselect, &schema, cursors, &catalog, &mut sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -16822,7 +16942,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_22c5a5d6",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 301,
+    "line": 309,
     "decision": "try_compile_index_only_sum(em, reg, subselect, &schema, cursors, &mut sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -16832,7 +16952,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_0aa11878",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 349,
+    "line": 357,
     "decision": "let Some(access) = seek_access",
     "conditions": 1,
     "vectors_required": 2,
@@ -16842,7 +16962,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 363,
+    "line": 371,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -16852,7 +16972,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_scalar_subquery_bdd98ba4_2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 388,
+    "line": 396,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -16862,7 +16982,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_75a0d280",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 430,
+    "line": 438,
     "decision": "!subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -16872,7 +16992,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_5f337291",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 432,
+    "line": 440,
     "decision": "negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -16882,7 +17002,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_f26d549d",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 443,
+    "line": 451,
     "decision": "let Target::Jump(fl) = exists_false",
     "conditions": 1,
     "vectors_required": 2,
@@ -16892,7 +17012,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 446,
+    "line": 454,
     "decision": "t_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16902,7 +17022,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_5f337291_2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 463,
+    "line": 471,
     "decision": "negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -16912,7 +17032,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_0aa11878",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 475,
+    "line": 483,
     "decision": "let Some(access) = seek_access",
     "conditions": 1,
     "vectors_required": 2,
@@ -16922,7 +17042,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 498,
+    "line": 506,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -16932,7 +17052,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_f26d549d_2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 512,
+    "line": 520,
     "decision": "let Target::Jump(fl) = exists_false",
     "conditions": 1,
     "vectors_required": 2,
@@ -16942,7 +17062,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f_2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 515,
+    "line": 523,
     "decision": "t_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16952,7 +17072,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_bdd98ba4_2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 537,
+    "line": 545,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -16962,7 +17082,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_f26d549d_3",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 552,
+    "line": 560,
     "decision": "let Target::Jump(fl) = exists_false",
     "conditions": 1,
     "vectors_required": 2,
@@ -16972,7 +17092,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_exists_ebd65e7f_3",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 555,
+    "line": 563,
     "decision": "t_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -16982,7 +17102,7 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_5f337291",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 623,
+    "line": 634,
     "decision": "negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -16992,7 +17112,7 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_ce924704",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 628,
+    "line": 639,
     "decision": "match targets.on_null {\n        NullTarget::True => true_label,\n        NullTarget::False => false_label,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17002,7 +17122,7 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_3c0a8897",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 672,
+    "line": 683,
     "decision": "let Some(nonempty) = nonempty",
     "conditions": 1,
     "vectors_required": 2,
@@ -17012,7 +17132,7 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_5456fdc6",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 678,
+    "line": 689,
     "decision": "false_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -17022,7 +17142,7 @@
   {
     "id": "codegen_row_subquery_scalar_emit_hoisted_in_probe_7d177ee8",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 681,
+    "line": 692,
     "decision": "true_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -17032,7 +17152,7 @@
   {
     "id": "codegen_row_subquery_scalar_materialize_in_subquery_index_75a0d280",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 733,
+    "line": 750,
     "decision": "!subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -17042,7 +17162,7 @@
   {
     "id": "codegen_row_subquery_scalar_materialize_in_subquery_index_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 769,
+    "line": 787,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -17052,7 +17172,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_5f337291",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 833,
+    "line": 838,
     "decision": "negated",
     "conditions": 1,
     "vectors_required": 2,
@@ -17062,7 +17182,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_ce924704",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 838,
+    "line": 843,
     "decision": "match targets.on_null {\n        NullTarget::True => true_label,\n        NullTarget::False => false_label,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17072,7 +17192,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_3aafb071",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 853,
+    "line": 859,
     "decision": "subselect.compound.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -17082,7 +17202,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_7fce4a44",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 862,
+    "line": 868,
     "decision": "col_exprs.len() != lhs_exprs.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -17092,7 +17212,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_bdd98ba4",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 889,
+    "line": 895,
     "decision": "let Some(where_expr) = &subselect.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -17102,7 +17222,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_5456fdc6",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 936,
+    "line": 942,
     "decision": "false_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -17112,7 +17232,7 @@
   {
     "id": "codegen_row_subquery_scalar_compile_in_subquery_multi_7d177ee8",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 939,
+    "line": 945,
     "decision": "true_is_new",
     "conditions": 1,
     "vectors_required": 2,
@@ -17122,7 +17242,7 @@
   {
     "id": "codegen_row_subquery_scalar_select_61e1dc48",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1016,
+    "line": 1023,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(s) => *s,\n            other => panic!(\"failed to parse {sql:?}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17132,7 +17252,7 @@
   {
     "id": "codegen_row_subquery_scalar_scalar_subquery_star_projection_is_unsupported_3350393b",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1155,
+    "line": 1162,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"exactly one expression column\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17142,7 +17262,7 @@
   {
     "id": "codegen_row_subquery_scalar_exists_from_less_is_unsupported_352430e3",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1212,
+    "line": 1219,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"EXISTS (SELECT ...) requires a FROM clause\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17152,7 +17272,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_column_in_subquery_arity_mismatch_is_unsupported_a2b5b755",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1265,
+    "line": 1272,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"left-hand tuple has 2 column(s)\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17162,7 +17282,7 @@
   {
     "id": "codegen_row_subquery_scalar_multi_column_in_subquery_star_is_unsupported_a51adcd2",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1281,
+    "line": 1288,
     "decision": "match err {\n            CodegenError::Unsupported { reason } => {\n                assert!(reason.contains(\"no * / table.*\"));\n            }\n            other => panic!(\"expected Unsupported, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17172,7 +17292,7 @@
   {
     "id": "codegen_row_subquery_scalar_sel_2e123bd1",
     "file": "src/codegen/row/subquery/scalar.rs",
-    "line": 1314,
+    "line": 1321,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17370,10 +17490,20 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_subquery_walk_expr_mut_bb81c176",
+    "id": "codegen_row_subquery_walk_expr_mut_0fa6e87f",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 85,
-    "decision": "match &mut expr.kind {\n        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => Ok(()),\n        ExprKind::Subquery(subquery) | ExprKind::Exists { subquery, .. } => f(subquery),\n        ExprKind::InSubquery { expr, subquery, .. } => {\n            expr_mut(expr, f)?;\n            f(subquery)\n        }\n        ExprKind::InSubqueryMulti {\n            exprs, subquery, ..\n        } => {\n            for e in exprs {\n                expr_mut(e, f)?;\n            }\n            f(subquery)\n        }\n        ExprKind::Unary { expr, .. }\n        | ExprKind::IsNull { expr, .. }\n        | ExprKind::Cast { expr, .. }\n        | ExprKind::Collate { expr, .. }\n        | ExprKind::Paren(expr) => expr_mut(expr, f),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            expr_mut(lhs, f)?;\n            expr_mut(rhs, f)\n        }\n        ExprKind::Between { expr, lo, hi, .. } => {\n            expr_mut(expr, f)?;\n            expr_mut(lo, f)?;\n            expr_mut(hi, f)\n        }\n        ExprKind::In { expr, list, .. } => {\n            expr_mut(expr, f)?;\n            list.iter_mut().try_for_each(|e| expr_mut(e, f))\n        }\n        ExprKind::Like {\n            expr,\n            pattern,\n            escape,\n            ..\n        } => {\n            expr_mut(expr, f)?;\n            expr_mut(pattern, f)?;\n            escape.iter_mut().try_for_each(|e| expr_mut(e, f))\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            operand.iter_mut().try_for_each(|e| expr_mut(e, f))?;\n            for (w, t) in whens {\n                expr_mut(w, f)?;\n                expr_mut(t, f)?;\n            }\n            else_.iter_mut().try_for_each(|e| expr_mut(e, f))\n        }\n        ExprKind::FunctionCall { args, tail, .. } => {\n            if let FunctionArgs::List(list) = args {\n                list.iter_mut().try_for_each(|e| expr_mut(e, f))?;\n            }\n            if let Some(tail) = tail {\n                tail.filter.iter_mut().try_for_each(|e| expr_mut(e, f))?;\n                if let Some(over) = &mut tail.over {\n                    over.partition_by\n                        .iter_mut()\n                        .try_for_each(|e| expr_mut(e, f))?;\n                    over.order_by\n                        .iter_mut()\n                        .try_for_each(|t| expr_mut(&mut t.expr, f))?;\n                }\n            }\n            Ok(())\n        }\n    }",
+    "line": 95,
+    "decision": "matches!(expr.kind, ExprKind::Column { .. })",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_subquery_walk_expr_mut_2a28fbf7",
+    "file": "src/codegen/row/subquery/walk.rs",
+    "line": 98,
+    "decision": "match &mut expr.kind {\n        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => Ok(()),\n        ExprKind::Subquery(subquery) | ExprKind::Exists { subquery, .. } => f(subquery),\n        ExprKind::InSubquery { expr, subquery, .. } => {\n            expr_mut(expr, c, f)?;\n            f(subquery)\n        }\n        ExprKind::InSubqueryMulti {\n            exprs, subquery, ..\n        } => {\n            for e in exprs {\n                expr_mut(e, c, f)?;\n            }\n            f(subquery)\n        }\n        ExprKind::Unary { expr, .. }\n        | ExprKind::IsNull { expr, .. }\n        | ExprKind::Cast { expr, .. }\n        | ExprKind::Collate { expr, .. }\n        | ExprKind::Paren(expr) => expr_mut(expr, c, f),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            expr_mut(lhs, c, f)?;\n            expr_mut(rhs, c, f)\n        }\n        ExprKind::Between { expr, lo, hi, .. } => {\n            expr_mut(expr, c, f)?;\n            expr_mut(lo, c, f)?;\n            expr_mut(hi, c, f)\n        }\n        ExprKind::In { expr, list, .. } => {\n            expr_mut(expr, c, f)?;\n            list.iter_mut().try_for_each(|e| expr_mut(e, c, f))\n        }\n        ExprKind::Like {\n            expr,\n            pattern,\n            escape,\n            ..\n        } => {\n            expr_mut(expr, c, f)?;\n            expr_mut(pattern, c, f)?;\n            escape.iter_mut().try_for_each(|e| expr_mut(e, c, f))\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            operand.iter_mut().try_for_each(|e| expr_mut(e, c, f))?;\n            for (w, t) in whens {\n                expr_mut(w, c, f)?;\n                expr_mut(t, c, f)?;\n            }\n            else_.iter_mut().try_for_each(|e| expr_mut(e, c, f))\n        }\n        ExprKind::FunctionCall { args, tail, .. } => {\n            if let FunctionArgs::List(list) = args {\n                list.iter_mut().try_for_each(|e| expr_mut(e, c, f))?;\n            }\n            if let Some(tail) = tail {\n                tail.filter.iter_mut().try_for_each(|e| expr_mut(e, c, f))?;\n                if let Some(over) = &mut tail.over {\n                    over.partition_by\n                        .iter_mut()\n                        .try_for_each(|e| expr_mut(e, c, f))?;\n                    over.order_by\n                        .iter_mut()\n                        .try_for_each(|t| expr_mut(&mut t.expr, c, f))?;\n                }\n            }\n            Ok(())\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -17382,7 +17512,7 @@
   {
     "id": "codegen_row_subquery_walk_expr_mut_a77e706f",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 141,
+    "line": 154,
     "decision": "let FunctionArgs::List(list) = args",
     "conditions": 1,
     "vectors_required": 2,
@@ -17392,7 +17522,7 @@
   {
     "id": "codegen_row_subquery_walk_expr_mut_756219c6",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 144,
+    "line": 157,
     "decision": "let Some(tail) = tail",
     "conditions": 1,
     "vectors_required": 2,
@@ -17402,7 +17532,7 @@
   {
     "id": "codegen_row_subquery_walk_expr_mut_442de5a8",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 146,
+    "line": 159,
     "decision": "let Some(over) = &mut tail.over",
     "conditions": 1,
     "vectors_required": 2,
@@ -17412,7 +17542,7 @@
   {
     "id": "codegen_row_subquery_walk_any_expression_subquery_62e9cd11",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 171,
+    "line": 184,
     "decision": "let ResultColumn::Expr { expr, .. } = column",
     "conditions": 1,
     "vectors_required": 2,
@@ -17422,7 +17552,7 @@
   {
     "id": "codegen_row_subquery_walk_any_expression_subquery_62e9cd11_2",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 180,
+    "line": 193,
     "decision": "let ResultColumn::Expr { expr, .. } = column",
     "conditions": 1,
     "vectors_required": 2,
@@ -17432,7 +17562,7 @@
   {
     "id": "codegen_row_subquery_walk_join_ons_0d4c3c0e",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 217,
+    "line": 230,
     "decision": "match &j.constraint {\n            Some(JoinConstraint::On(on)) => Some(on),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17442,7 +17572,7 @@
   {
     "id": "codegen_row_subquery_walk_expr_any_5c7f0a5d",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 228,
+    "line": 241,
     "decision": "match &expr.kind {\n        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => false,\n        ExprKind::Subquery(subquery) | ExprKind::Exists { subquery, .. } => pred(subquery),\n        ExprKind::InSubquery { expr, subquery, .. } => expr_any(expr, pred) || pred(subquery),\n        ExprKind::InSubqueryMulti {\n            exprs, subquery, ..\n        } => exprs.iter().any(|e| expr_any(e, pred)) || pred(subquery),\n        ExprKind::Unary { expr, .. }\n        | ExprKind::IsNull { expr, .. }\n        | ExprKind::Cast { expr, .. }\n        | ExprKind::Collate { expr, .. }\n        | ExprKind::Paren(expr) => expr_any(expr, pred),\n        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {\n            expr_any(lhs, pred) || expr_any(rhs, pred)\n        }\n        ExprKind::Between { expr, lo, hi, .. } => {\n            expr_any(expr, pred) || expr_any(lo, pred) || expr_any(hi, pred)\n        }\n        ExprKind::In { expr, list, .. } => {\n            expr_any(expr, pred) || list.iter().any(|e| expr_any(e, pred))\n        }\n        ExprKind::Like {\n            expr,\n            pattern,\n            escape,\n            ..\n        } => {\n            expr_any(expr, pred)\n                || expr_any(pattern, pred)\n                || escape.iter().any(|e| expr_any(e, pred))\n        }\n        ExprKind::Case {\n            operand,\n            whens,\n            else_,\n        } => {\n            operand.iter().any(|e| expr_any(e, pred))\n                || whens\n                    .iter()\n                    .any(|(w, t)| expr_any(w, pred) || expr_any(t, pred))\n                || else_.iter().any(|e| expr_any(e, pred))\n        }\n        ExprKind::FunctionCall { args, tail, .. } => {\n            let in_args = match args {\n                FunctionArgs::List(list) => list.iter().any(|e| expr_any(e, pred)),\n                FunctionArgs::Star => false,\n            };\n            in_args\n                || tail.as_ref().is_some_and(|tail| {\n                    tail.filter.iter().any(|e| expr_any(e, pred))\n                        || tail.over.as_ref().is_some_and(|over| {\n                            over.partition_by.iter().any(|e| expr_any(e, pred))\n                                || over.order_by.iter().any(|t| expr_any(&t.expr, pred))\n                        })\n                })\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17452,7 +17582,7 @@
   {
     "id": "codegen_row_subquery_walk_expr_any_3e134f6b",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 271,
+    "line": 284,
     "decision": "match args {\n                FunctionArgs::List(list) => list.iter().any(|e| expr_any(e, pred)),\n                FunctionArgs::Star => false,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -17462,7 +17592,7 @@
   {
     "id": "codegen_row_subquery_walk_parsed_549e9e32",
     "file": "src/codegen/row/subquery/walk.rs",
-    "line": 294,
+    "line": 307,
     "decision": "match parse_select(sql) {\n            ParseOutcome::Accepted(select) => *select,\n            other => panic!(\"{sql}: {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -22790,10 +22920,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "engine_row_read_only_is_read_only_91318582",
+    "id": "engine_row_read_only_is_read_only_5da7385f",
     "file": "src/engine/row/read_only.rs",
     "line": 14,
-    "decision": "match opcode {\n        // control\n        O::Init | O::Goto | O::Once | O::BeginSubrtn | O::Gosub | O::Return | O::Halt\n        | O::IfNot | O::IfNotZero | O::IfPos | O::DecrJumpZero | O::Compare | O::Jump\n        | O::IsNull | O::NotNull | O::MustBeInt | O::OffsetLimit\n        // cursors: the `*Insert` and `FilterAdd` ones fill ephemeral cursors\n        | O::OpenRead | O::OpenEphemeral | O::OpenDup | O::OpenPseudo | O::Rewind | O::Last\n        | O::Next | O::Column | O::Rowid | O::SeekRowid | O::NullRow | O::Sequence\n        | O::Found | O::IdxInsert | O::Filter | O::FilterAdd | O::IdxLE | O::Count\n        | O::NoConflict | O::SeekIndexEq | O::IdxRowid | O::SeekIndexGE\n        | O::IdxCompareGT | O::IdxCompareGE | O::IdxRewind | O::IdxLast | O::IdxNext\n        | O::IdxPrev | O::AutoIndexInsert | O::AutoIndexSeek | O::AutoIndexRowid\n        | O::AutoIndexNext\n        // values\n        | O::Eq | O::Ge | O::Gt | O::Le | O::Lt | O::RealAffinity | O::Add | O::Subtract\n        | O::Multiply | O::Divide | O::Remainder | O::Not | O::BitAnd | O::BitOr\n        | O::ShiftLeft | O::ShiftRight | O::BitNot | O::Concat | O::Cast | O::Function\n        | O::Integer | O::Int64 | O::Real | O::Blob | O::Null | O::String8 | O::Variable\n        | O::MakeRecord | O::ResultRow | O::Copy\n        // aggregates, sorter, hash aggregation\n        | O::AggStep | O::AggFinal | O::AggReset | O::SorterOpen | O::SorterInsert\n        | O::SorterSort | O::SorterNext | O::SorterData | O::Sort | O::HashAggOpen\n        | O::HashAggFind | O::HashAggStep | O::HashAggRewind | O::HashAggData\n        | O::HashAggNext => true,\n        O::Transaction\n        | O::AutoCommit\n        | O::SetJournalMode\n        | O::IntegrityCheck\n        | O::Synchronous\n        | O::Checkpoint\n        | O::WalAutocheckpoint\n        | O::OpenWrite\n        | O::Delete\n        | O::Insert\n        | O::Update\n        | O::NewRowid\n        | O::IdxDelete\n        | O::CreateTable\n        | O::DropTable\n        | O::CreateIndex\n        | O::DropIndex\n        | O::CreateView\n        | O::DropView\n        | O::Analyze => false,\n    }",
+    "decision": "match opcode {\n        // control\n        O::Init | O::Goto | O::Once | O::BeginSubrtn | O::Gosub | O::Return | O::Halt\n        | O::IfNot | O::IfNotZero | O::IfPos | O::DecrJumpZero | O::Compare | O::Jump\n        | O::IsNull | O::NotNull | O::MustBeInt | O::OffsetLimit\n        // cursors: the `*Insert` and `FilterAdd` ones fill ephemeral cursors\n        | O::OpenRead | O::OpenEphemeral | O::OpenDup | O::OpenPseudo | O::Rewind | O::Last\n        | O::Next | O::Column | O::Rowid | O::SeekRowid | O::NullRow | O::Sequence\n        | O::Found | O::IdxInsert | O::Filter | O::FilterAdd | O::IdxLE | O::Count\n        | O::NoConflict | O::SeekIndexEq | O::IdxRowid | O::SeekIndexGE\n        | O::IdxCompareGT | O::IdxCompareGE | O::IdxRewind | O::IdxLast | O::IdxNext\n        | O::IdxPrev | O::AutoIndexInsert | O::AutoIndexSeek | O::AutoIndexRowid\n        | O::AutoIndexNext\n        // values\n        | O::Eq | O::Ge | O::Gt | O::Le | O::Lt | O::RealAffinity | O::Affinity | O::Add | O::Subtract\n        | O::Multiply | O::Divide | O::Remainder | O::Not | O::BitAnd | O::BitOr\n        | O::ShiftLeft | O::ShiftRight | O::BitNot | O::Concat | O::Cast | O::Function\n        | O::Integer | O::Int64 | O::Real | O::Blob | O::Null | O::String8 | O::Variable\n        | O::MakeRecord | O::ResultRow | O::Copy\n        // aggregates, sorter, hash aggregation\n        | O::AggStep | O::AggFinal | O::AggReset | O::SorterOpen | O::SorterInsert\n        | O::SorterSort | O::SorterNext | O::SorterData | O::Sort | O::HashAggOpen\n        | O::HashAggFind | O::HashAggStep | O::HashAggRewind | O::HashAggData\n        | O::HashAggNext => true,\n        O::Transaction\n        | O::AutoCommit\n        | O::SetJournalMode\n        | O::IntegrityCheck\n        | O::Synchronous\n        | O::Checkpoint\n        | O::WalAutocheckpoint\n        | O::OpenWrite\n        | O::Delete\n        | O::Insert\n        | O::Update\n        | O::NewRowid\n        | O::IdxDelete\n        | O::CreateTable\n        | O::DropTable\n        | O::CreateIndex\n        | O::DropIndex\n        | O::CreateView\n        | O::DropView\n        | O::Analyze => false,\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -72690,10 +72820,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_explain_opcode_name_11c7ebd4",
+    "id": "vm_row_explain_opcode_name_3ea05028",
     "file": "src/vm/row/explain.rs",
     "line": 148,
-    "decision": "match opcode {\n        Opcode::Init => \"Init\",\n        Opcode::Goto => \"Goto\",\n        Opcode::Once => \"Once\",\n        Opcode::BeginSubrtn => \"BeginSubrtn\",\n        Opcode::Gosub => \"Gosub\",\n        Opcode::Return => \"Return\",\n        Opcode::Halt => \"Halt\",\n        Opcode::Transaction => \"Transaction\",\n        Opcode::AutoCommit => \"AutoCommit\",\n        Opcode::SetJournalMode => \"SetJournalMode\",\n        Opcode::IntegrityCheck => \"IntegrityCheck\",\n        Opcode::Synchronous => \"Synchronous\",\n        Opcode::Checkpoint => \"Checkpoint\",\n        Opcode::WalAutocheckpoint => \"WalAutocheckpoint\",\n        Opcode::IfNot => \"IfNot\",\n        Opcode::IfNotZero => \"IfNotZero\",\n        Opcode::IfPos => \"IfPos\",\n        Opcode::DecrJumpZero => \"DecrJumpZero\",\n        Opcode::Compare => \"Compare\",\n        Opcode::Jump => \"Jump\",\n        Opcode::IsNull => \"IsNull\",\n        Opcode::NotNull => \"NotNull\",\n        Opcode::MustBeInt => \"MustBeInt\",\n        Opcode::OffsetLimit => \"OffsetLimit\",\n        Opcode::OpenRead => \"OpenRead\",\n        Opcode::OpenWrite => \"OpenWrite\",\n        Opcode::OpenEphemeral => \"OpenEphemeral\",\n        Opcode::OpenDup => \"OpenDup\",\n        Opcode::OpenPseudo => \"OpenPseudo\",\n        Opcode::Rewind => \"Rewind\",\n        Opcode::Last => \"Last\",\n        Opcode::Next => \"Next\",\n        Opcode::Column => \"Column\",\n        Opcode::Rowid => \"Rowid\",\n        Opcode::SeekRowid => \"SeekRowid\",\n        Opcode::SeekIndexEq => \"SeekIndexEq\",\n        Opcode::SeekIndexGE => \"SeekIndexGE\",\n        Opcode::IdxCompareGT => \"IdxCompareGT\",\n        Opcode::IdxCompareGE => \"IdxCompareGE\",\n        Opcode::IdxRowid => \"IdxRowid\",\n        Opcode::IdxRewind => \"IdxRewind\",\n        Opcode::IdxLast => \"IdxLast\",\n        Opcode::IdxNext => \"IdxNext\",\n        Opcode::IdxPrev => \"IdxPrev\",\n        Opcode::AutoIndexInsert => \"AutoIndexInsert\",\n        Opcode::AutoIndexSeek => \"AutoIndexSeek\",\n        Opcode::AutoIndexRowid => \"AutoIndexRowid\",\n        Opcode::AutoIndexNext => \"AutoIndexNext\",\n        Opcode::NullRow => \"NullRow\",\n        Opcode::Sequence => \"Sequence\",\n        Opcode::Found => \"Found\",\n        Opcode::Filter => \"Filter\",\n        Opcode::FilterAdd => \"FilterAdd\",\n        Opcode::IdxInsert => \"IdxInsert\",\n        Opcode::IdxDelete => \"IdxDelete\",\n        Opcode::Count => \"Count\",\n        Opcode::NoConflict => \"NoConflict\",\n        Opcode::IdxLE => \"IdxLE\",\n        Opcode::Delete => \"Delete\",\n        Opcode::Insert => \"Insert\",\n        Opcode::Update => \"Update\",\n        Opcode::NewRowid => \"NewRowid\",\n        Opcode::CreateTable => \"CreateTable\",\n        Opcode::CreateView => \"CreateView\",\n        Opcode::DropView => \"DropView\",\n        Opcode::DropTable => \"DropTable\",\n        Opcode::CreateIndex => \"CreateIndex\",\n        Opcode::DropIndex => \"DropIndex\",\n        Opcode::Analyze => \"Analyze\",\n        Opcode::Eq => \"Eq\",\n        Opcode::Ge => \"Ge\",\n        Opcode::Gt => \"Gt\",\n        Opcode::Le => \"Le\",\n        Opcode::Lt => \"Lt\",\n        Opcode::RealAffinity => \"RealAffinity\",\n        Opcode::Add => \"Add\",\n        Opcode::Subtract => \"Subtract\",\n        Opcode::Multiply => \"Multiply\",\n        Opcode::Divide => \"Divide\",\n        Opcode::Remainder => \"Remainder\",\n        Opcode::Not => \"Not\",\n        Opcode::BitAnd => \"BitAnd\",\n        Opcode::BitOr => \"BitOr\",\n        Opcode::ShiftLeft => \"ShiftLeft\",\n        Opcode::ShiftRight => \"ShiftRight\",\n        Opcode::BitNot => \"BitNot\",\n        Opcode::Concat => \"Concat\",\n        Opcode::Cast => \"Cast\",\n        Opcode::Function => \"Function\",\n        Opcode::AggStep => \"AggStep\",\n        Opcode::AggFinal => \"AggFinal\",\n        Opcode::AggReset => \"AggReset\",\n        Opcode::Integer => \"Integer\",\n        Opcode::Int64 => \"Int64\",\n        Opcode::Real => \"Real\",\n        Opcode::Blob => \"Blob\",\n        Opcode::Null => \"Null\",\n        Opcode::String8 => \"String8\",\n        Opcode::Variable => \"Variable\",\n        Opcode::MakeRecord => \"MakeRecord\",\n        Opcode::ResultRow => \"ResultRow\",\n        Opcode::Copy => \"Copy\",\n        Opcode::SorterOpen => \"SorterOpen\",\n        Opcode::SorterInsert => \"SorterInsert\",\n        Opcode::SorterSort => \"SorterSort\",\n        Opcode::SorterNext => \"SorterNext\",\n        Opcode::SorterData => \"SorterData\",\n        Opcode::Sort => \"Sort\",\n        Opcode::HashAggOpen => \"HashAggOpen\",\n        Opcode::HashAggFind => \"HashAggFind\",\n        Opcode::HashAggStep => \"HashAggStep\",\n        Opcode::HashAggRewind => \"HashAggRewind\",\n        Opcode::HashAggData => \"HashAggData\",\n        Opcode::HashAggNext => \"HashAggNext\",\n    }",
+    "decision": "match opcode {\n        Opcode::Init => \"Init\",\n        Opcode::Goto => \"Goto\",\n        Opcode::Once => \"Once\",\n        Opcode::BeginSubrtn => \"BeginSubrtn\",\n        Opcode::Gosub => \"Gosub\",\n        Opcode::Return => \"Return\",\n        Opcode::Halt => \"Halt\",\n        Opcode::Transaction => \"Transaction\",\n        Opcode::AutoCommit => \"AutoCommit\",\n        Opcode::SetJournalMode => \"SetJournalMode\",\n        Opcode::IntegrityCheck => \"IntegrityCheck\",\n        Opcode::Synchronous => \"Synchronous\",\n        Opcode::Checkpoint => \"Checkpoint\",\n        Opcode::WalAutocheckpoint => \"WalAutocheckpoint\",\n        Opcode::IfNot => \"IfNot\",\n        Opcode::IfNotZero => \"IfNotZero\",\n        Opcode::IfPos => \"IfPos\",\n        Opcode::DecrJumpZero => \"DecrJumpZero\",\n        Opcode::Compare => \"Compare\",\n        Opcode::Jump => \"Jump\",\n        Opcode::IsNull => \"IsNull\",\n        Opcode::NotNull => \"NotNull\",\n        Opcode::MustBeInt => \"MustBeInt\",\n        Opcode::OffsetLimit => \"OffsetLimit\",\n        Opcode::OpenRead => \"OpenRead\",\n        Opcode::OpenWrite => \"OpenWrite\",\n        Opcode::OpenEphemeral => \"OpenEphemeral\",\n        Opcode::OpenDup => \"OpenDup\",\n        Opcode::OpenPseudo => \"OpenPseudo\",\n        Opcode::Rewind => \"Rewind\",\n        Opcode::Last => \"Last\",\n        Opcode::Next => \"Next\",\n        Opcode::Column => \"Column\",\n        Opcode::Rowid => \"Rowid\",\n        Opcode::SeekRowid => \"SeekRowid\",\n        Opcode::SeekIndexEq => \"SeekIndexEq\",\n        Opcode::SeekIndexGE => \"SeekIndexGE\",\n        Opcode::IdxCompareGT => \"IdxCompareGT\",\n        Opcode::IdxCompareGE => \"IdxCompareGE\",\n        Opcode::IdxRowid => \"IdxRowid\",\n        Opcode::IdxRewind => \"IdxRewind\",\n        Opcode::IdxLast => \"IdxLast\",\n        Opcode::IdxNext => \"IdxNext\",\n        Opcode::IdxPrev => \"IdxPrev\",\n        Opcode::AutoIndexInsert => \"AutoIndexInsert\",\n        Opcode::AutoIndexSeek => \"AutoIndexSeek\",\n        Opcode::AutoIndexRowid => \"AutoIndexRowid\",\n        Opcode::AutoIndexNext => \"AutoIndexNext\",\n        Opcode::NullRow => \"NullRow\",\n        Opcode::Sequence => \"Sequence\",\n        Opcode::Found => \"Found\",\n        Opcode::Filter => \"Filter\",\n        Opcode::FilterAdd => \"FilterAdd\",\n        Opcode::IdxInsert => \"IdxInsert\",\n        Opcode::IdxDelete => \"IdxDelete\",\n        Opcode::Count => \"Count\",\n        Opcode::NoConflict => \"NoConflict\",\n        Opcode::IdxLE => \"IdxLE\",\n        Opcode::Delete => \"Delete\",\n        Opcode::Insert => \"Insert\",\n        Opcode::Update => \"Update\",\n        Opcode::NewRowid => \"NewRowid\",\n        Opcode::CreateTable => \"CreateTable\",\n        Opcode::CreateView => \"CreateView\",\n        Opcode::DropView => \"DropView\",\n        Opcode::DropTable => \"DropTable\",\n        Opcode::CreateIndex => \"CreateIndex\",\n        Opcode::DropIndex => \"DropIndex\",\n        Opcode::Analyze => \"Analyze\",\n        Opcode::Eq => \"Eq\",\n        Opcode::Ge => \"Ge\",\n        Opcode::Gt => \"Gt\",\n        Opcode::Le => \"Le\",\n        Opcode::Lt => \"Lt\",\n        Opcode::RealAffinity => \"RealAffinity\",\n        Opcode::Affinity => \"Affinity\",\n        Opcode::Add => \"Add\",\n        Opcode::Subtract => \"Subtract\",\n        Opcode::Multiply => \"Multiply\",\n        Opcode::Divide => \"Divide\",\n        Opcode::Remainder => \"Remainder\",\n        Opcode::Not => \"Not\",\n        Opcode::BitAnd => \"BitAnd\",\n        Opcode::BitOr => \"BitOr\",\n        Opcode::ShiftLeft => \"ShiftLeft\",\n        Opcode::ShiftRight => \"ShiftRight\",\n        Opcode::BitNot => \"BitNot\",\n        Opcode::Concat => \"Concat\",\n        Opcode::Cast => \"Cast\",\n        Opcode::Function => \"Function\",\n        Opcode::AggStep => \"AggStep\",\n        Opcode::AggFinal => \"AggFinal\",\n        Opcode::AggReset => \"AggReset\",\n        Opcode::Integer => \"Integer\",\n        Opcode::Int64 => \"Int64\",\n        Opcode::Real => \"Real\",\n        Opcode::Blob => \"Blob\",\n        Opcode::Null => \"Null\",\n        Opcode::String8 => \"String8\",\n        Opcode::Variable => \"Variable\",\n        Opcode::MakeRecord => \"MakeRecord\",\n        Opcode::ResultRow => \"ResultRow\",\n        Opcode::Copy => \"Copy\",\n        Opcode::SorterOpen => \"SorterOpen\",\n        Opcode::SorterInsert => \"SorterInsert\",\n        Opcode::SorterSort => \"SorterSort\",\n        Opcode::SorterNext => \"SorterNext\",\n        Opcode::SorterData => \"SorterData\",\n        Opcode::Sort => \"Sort\",\n        Opcode::HashAggOpen => \"HashAggOpen\",\n        Opcode::HashAggFind => \"HashAggFind\",\n        Opcode::HashAggStep => \"HashAggStep\",\n        Opcode::HashAggRewind => \"HashAggRewind\",\n        Opcode::HashAggData => \"HashAggData\",\n        Opcode::HashAggNext => \"HashAggNext\",\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -72702,7 +72832,7 @@
   {
     "id": "vm_row_explain_comment_for_a9136fc7",
     "file": "src/vm/row/explain.rs",
-    "line": 271,
+    "line": 272,
     "decision": "match opcode {\n        Opcode::Init => format!(\"start at {p2}\"),\n        Opcode::Goto => format!(\"goto {p2}\"),\n        Opcode::Gosub => format!(\"r[{p1}] = return addr, goto {p2}\"),\n        Opcode::OpenRead => format!(\"cursor {p1} on root page {p2}\"),\n        Opcode::OpenWrite => format!(\"cursor {p1} write on root page {p2}\"),\n        Opcode::OpenEphemeral => format!(\"cursor {p1} ephemeral\"),\n        Opcode::OpenDup => format!(\"cursor {p1} duplicates cursor {p2}\"),\n        Opcode::OpenPseudo => format!(\"cursor {p1} pseudo, reads r[{p2}]\"),\n        Opcode::Rewind => format!(\"cursor {p1} rewind, jump {p2} if empty\"),\n        Opcode::Last => format!(\"cursor {p1} to last row, jump {p2} if empty\"),\n        Opcode::Next => format!(\"cursor {p1} next, jump {p2} if row found\"),\n        Opcode::Column => format!(\"r[{p3}] = cursor {p1} column {p2}\"),\n        Opcode::Rowid => format!(\"r[{p2}] = cursor {p1} rowid\"),\n        Opcode::ResultRow => format!(\"output r[{p1}..{p1}+{p2}]\"),\n        Opcode::Compare => format!(\"r[{p1}..{p1}+{p3}] <=> r[{p2}..{p2}+{p3}]\"),\n        Opcode::Jump => format!(\"if <, goto {p1}; if =, goto {p2}; if >, goto {p3}\"),\n        Opcode::Eq => format!(\"if r[{p1}]=r[{p3}] goto {p2}\"),\n        Opcode::Ge => format!(\"if r[{p1}]>=r[{p3}] goto {p2}\"),\n        Opcode::Gt => format!(\"if r[{p1}]>r[{p3}] goto {p2}\"),\n        Opcode::Le => format!(\"if r[{p1}]<=r[{p3}] goto {p2}\"),\n        Opcode::Lt => format!(\"if r[{p1}]<r[{p3}] goto {p2}\"),\n        Opcode::Add => format!(\"r[{p3}] = r[{p1}] + r[{p2}]\"),\n        Opcode::Subtract => format!(\"r[{p3}] = r[{p2}] - r[{p1}]\"),\n        Opcode::Multiply => format!(\"r[{p3}] = r[{p1}] * r[{p2}]\"),\n        Opcode::Divide => format!(\"r[{p3}] = r[{p2}] / r[{p1}]\"),\n        Opcode::Remainder => format!(\"r[{p3}] = r[{p2}] % r[{p1}]\"),\n        Opcode::Function => format!(\"r[{p3}] = func(r[{p2}..])\"),\n        Opcode::Integer => format!(\"r[{p2}] = {p1}\"),\n        Opcode::Variable => format!(\"r[{p2}] = parameter({p1})\"),\n        Opcode::String8 => format!(\"r[{p2}] = <string>\"),\n        Opcode::Halt => \"halt\".to_string(),\n        Opcode::SorterOpen => format!(\"cursor {p1} sorter open\"),\n        Opcode::SorterInsert => format!(\"cursor {p1} sorter insert r[{p2}]\"),\n        Opcode::SorterSort | Opcode::Sort => format!(\"cursor {p1} sort, jump {p2} if empty\"),\n        Opcode::SorterNext => format!(\"cursor {p1} sorter next, jump {p2} if row found\"),\n        Opcode::SorterData => format!(\"r[{p2}] = cursor {p1} sorted row\"),\n        Opcode::HashAggOpen => format!(\"cursor {p1} hash aggregation open\"),\n        Opcode::HashAggFind => format!(\"cursor {p1} locate group for r[{p2}]\"),\n        Opcode::HashAggStep => format!(\"cursor {p3} group accumulator {p1} += r[{p2}]\"),\n        Opcode::HashAggRewind => format!(\"cursor {p1} first group, jump {p2} if none\"),\n        Opcode::HashAggData => format!(\"r[{p2}] = cursor {p1} group row\"),\n        Opcode::HashAggNext => format!(\"cursor {p1} next group, jump {p2} if group found\"),\n        Opcode::Found => format!(\"cursor {p1} found key at r[{p3}..], jump {p2}\"),\n        Opcode::Filter => {\n            format!(\n                \"cursor {p1} bloom filter test key at r[{p3}..], jump {p2} if definitely absent\"\n            )\n        }\n        Opcode::FilterAdd => format!(\"cursor {p1} bloom filter add key at r[{p3}..]\"),\n        Opcode::IdxInsert => format!(\"cursor {p1} insert key r[{p2}..]\"),\n        Opcode::IdxDelete => format!(\"cursor {p1} delete key r[{p2}..]\"),\n        Opcode::Count => format!(\"r[{p2}] = count of b-tree rooted at page {p1}\"),\n        Opcode::NoConflict => format!(\"cursor {p1} no matching key at r[{p3}..], jump {p2}\"),\n        Opcode::SeekIndexEq => {\n            format!(\"cursor {p1} seek index key at r[{p3}..], jump {p2} if miss\")\n        }\n        Opcode::SeekIndexGE => {\n            format!(\"cursor {p1} seek index key >= r[{p3}..], jump {p2} if none\")\n        }\n        Opcode::IdxCompareGT => {\n            format!(\"cursor {p1} index key > r[{p3}..], jump {p2} if so\")\n        }\n        Opcode::IdxCompareGE => {\n            format!(\"cursor {p1} index key >= r[{p3}..], jump {p2} if so\")\n        }\n        Opcode::IdxRowid => format!(\"r[{p2}] = cursor {p1} indexed rowid\"),\n        Opcode::IdxRewind => format!(\"cursor {p1} index rewind, jump {p2} if empty\"),\n        Opcode::IdxLast => format!(\"cursor {p1} to last index entry, jump {p2} if empty\"),\n        Opcode::IdxNext => format!(\"cursor {p1} index next, jump {p2} if entry found\"),\n        Opcode::IdxPrev => format!(\"cursor {p1} index prev, jump {p2} if entry found\"),\n        Opcode::AutoIndexInsert => {\n            format!(\"cursor {p1} auto-index insert key r[{p2}] rowid r[{p3}]\")\n        }\n        Opcode::AutoIndexSeek => {\n            format!(\"cursor {p1} auto-index seek key at r[{p3}..], jump {p2} if miss\")\n        }\n        Opcode::AutoIndexRowid => format!(\"r[{p2}] = cursor {p1} auto-index rowid\"),\n        Opcode::AutoIndexNext => format!(\"cursor {p1} auto-index next, jump {p2} if row found\"),\n        Opcode::Insert => format!(\"cursor {p1} insert rowid r[{p2}] record r[{p3}]\"),\n        Opcode::Update => format!(\"cursor {p1} update rowid r[{p2}] record r[{p3}]\"),\n        Opcode::NewRowid => format!(\"r[{p2}] = cursor {p1} new rowid\"),\n        Opcode::Delete => format!(\"cursor {p1} delete current row\"),\n        Opcode::Copy => format!(\"r[{p2}] = r[{p1}]\"),\n        Opcode::AggReset => format!(\"aggregate slot {p1} reset\"),\n        _ => String::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -72760,10 +72890,10 @@
     "wildcard_risk": true
   },
   {
-    "id": "vm_row_program_register_operands_cd6c00b9",
+    "id": "vm_row_program_register_operands_bebb27ec",
     "file": "src/vm/row/program.rs",
-    "line": 854,
-    "decision": "match self {\n            // Control: jump targets, flags, modes -- no registers.\n            Opcode::Init\n            | Opcode::Goto\n            | Opcode::Once\n            | Opcode::BeginSubrtn\n            | Opcode::Halt\n            | Opcode::Transaction\n            | Opcode::AutoCommit\n            | Opcode::SetJournalMode\n            | Opcode::IntegrityCheck\n            | Opcode::Synchronous\n            | Opcode::Checkpoint\n            | Opcode::WalAutocheckpoint\n            | Opcode::AggReset\n            | Opcode::Jump => NONE,\n            Opcode::Gosub\n            | Opcode::Return\n            | Opcode::IfNot\n            | Opcode::IfNotZero\n            | Opcode::IfPos\n            | Opcode::DecrJumpZero\n            | Opcode::IsNull\n            | Opcode::NotNull\n            | Opcode::MustBeInt\n            | Opcode::RealAffinity\n            | Opcode::Cast => P1,\n            Opcode::OffsetLimit => P1_P2_P3,\n\n            // Cursors: `p1` is the slot; `p2` a root page / jump target /\n            // source slot unless noted.\n            Opcode::OpenRead\n            | Opcode::OpenWrite\n            | Opcode::OpenEphemeral\n            | Opcode::OpenDup\n            | Opcode::Rewind\n            | Opcode::Last\n            | Opcode::Next\n            | Opcode::NullRow\n            | Opcode::Delete\n            | Opcode::IdxRewind\n            | Opcode::IdxLast\n            | Opcode::IdxNext\n            | Opcode::IdxPrev\n            | Opcode::AutoIndexNext\n            | Opcode::SorterSort\n            | Opcode::SorterNext\n            | Opcode::Sort\n            | Opcode::HashAggOpen\n            | Opcode::HashAggRewind\n            | Opcode::HashAggNext\n            | Opcode::CreateTable\n            | Opcode::DropTable\n            | Opcode::CreateIndex\n            | Opcode::DropIndex\n            | Opcode::CreateView\n            | Opcode::DropView\n            | Opcode::Analyze => NONE,\n            Opcode::OpenPseudo\n            | Opcode::Rowid\n            | Opcode::Sequence\n            | Opcode::NewRowid\n            | Opcode::Count\n            | Opcode::IdxRowid\n            | Opcode::AutoIndexRowid\n            | Opcode::IdxInsert\n            | Opcode::IdxDelete\n            | Opcode::SorterInsert\n            | Opcode::SorterData\n            | Opcode::HashAggFind\n            | Opcode::HashAggData => P2,\n            // `SorterOpen`'s `p2` is the LIMIT register when `p5 != 0`;\n            // treating it as a register when `p5 == 0` (codegen emits 0\n            // there) over-reserves nothing.\n            Opcode::SorterOpen => P2,\n            Opcode::Column\n            | Opcode::SeekRowid\n            | Opcode::Found\n            | Opcode::Filter\n            | Opcode::FilterAdd\n            | Opcode::IdxLE\n            | Opcode::NoConflict\n            | Opcode::SeekIndexEq\n            | Opcode::SeekIndexGE\n            | Opcode::IdxCompareGT\n            | Opcode::IdxCompareGE\n            | Opcode::AutoIndexSeek\n            | Opcode::AggFinal => P3,\n            Opcode::Insert | Opcode::AutoIndexInsert | Opcode::Update => P2_P3,\n\n            // Compare: `r[p1] <op> r[p3]`, jump `p2`.\n            Opcode::Eq | Opcode::Ge | Opcode::Gt | Opcode::Le | Opcode::Lt => P1_P3,\n\n            // Arithmetic: two sources, one destination.\n            Opcode::Add\n            | Opcode::Subtract\n            | Opcode::Multiply\n            | Opcode::Divide\n            | Opcode::Remainder\n            | Opcode::BitAnd\n            | Opcode::BitOr\n            | Opcode::ShiftLeft\n            | Opcode::ShiftRight\n            | Opcode::Concat => P1_P2_P3,\n            Opcode::Not | Opcode::BitNot | Opcode::Copy | Opcode::Compare => P1_P2,\n\n            // Functions/aggregates: `p2` is the first argument register;\n            // `AggStep`'s `p1` is an aggregate slot, `HashAggStep`'s `p3` a\n            // cursor slot.\n            Opcode::Function => P2_P3,\n            Opcode::AggStep | Opcode::HashAggStep => P2,\n\n            // Loads: `p1` is the literal for `Integer`, unused otherwise.\n            Opcode::Integer\n            | Opcode::Int64\n            | Opcode::Real\n            | Opcode::Blob\n            | Opcode::String8\n            | Opcode::Variable => P2,\n            Opcode::Null => P2_P3,\n            // `p1..p1+p2` source range, `p3` destination / `p2` count.\n            Opcode::MakeRecord => P1_P3,\n            Opcode::ResultRow => P1,\n        }",
+    "line": 857,
+    "decision": "match self {\n            // Control: jump targets, flags, modes -- no registers.\n            Opcode::Init\n            | Opcode::Goto\n            | Opcode::Once\n            | Opcode::BeginSubrtn\n            | Opcode::Halt\n            | Opcode::Transaction\n            | Opcode::AutoCommit\n            | Opcode::SetJournalMode\n            | Opcode::IntegrityCheck\n            | Opcode::Synchronous\n            | Opcode::Checkpoint\n            | Opcode::WalAutocheckpoint\n            | Opcode::AggReset\n            | Opcode::Jump => NONE,\n            Opcode::Gosub\n            | Opcode::Return\n            | Opcode::IfNot\n            | Opcode::IfNotZero\n            | Opcode::IfPos\n            | Opcode::DecrJumpZero\n            | Opcode::IsNull\n            | Opcode::NotNull\n            | Opcode::MustBeInt\n            | Opcode::RealAffinity\n            | Opcode::Affinity\n            | Opcode::Cast => P1,\n            Opcode::OffsetLimit => P1_P2_P3,\n\n            // Cursors: `p1` is the slot; `p2` a root page / jump target /\n            // source slot unless noted.\n            Opcode::OpenRead\n            | Opcode::OpenWrite\n            | Opcode::OpenEphemeral\n            | Opcode::OpenDup\n            | Opcode::Rewind\n            | Opcode::Last\n            | Opcode::Next\n            | Opcode::NullRow\n            | Opcode::Delete\n            | Opcode::IdxRewind\n            | Opcode::IdxLast\n            | Opcode::IdxNext\n            | Opcode::IdxPrev\n            | Opcode::AutoIndexNext\n            | Opcode::SorterSort\n            | Opcode::SorterNext\n            | Opcode::Sort\n            | Opcode::HashAggOpen\n            | Opcode::HashAggRewind\n            | Opcode::HashAggNext\n            | Opcode::CreateTable\n            | Opcode::DropTable\n            | Opcode::CreateIndex\n            | Opcode::DropIndex\n            | Opcode::CreateView\n            | Opcode::DropView\n            | Opcode::Analyze => NONE,\n            Opcode::OpenPseudo\n            | Opcode::Rowid\n            | Opcode::Sequence\n            | Opcode::NewRowid\n            | Opcode::Count\n            | Opcode::IdxRowid\n            | Opcode::AutoIndexRowid\n            | Opcode::IdxInsert\n            | Opcode::IdxDelete\n            | Opcode::SorterInsert\n            | Opcode::SorterData\n            | Opcode::HashAggFind\n            | Opcode::HashAggData => P2,\n            // `SorterOpen`'s `p2` is the LIMIT register when `p5 != 0`;\n            // treating it as a register when `p5 == 0` (codegen emits 0\n            // there) over-reserves nothing.\n            Opcode::SorterOpen => P2,\n            Opcode::Column\n            | Opcode::SeekRowid\n            | Opcode::Found\n            | Opcode::Filter\n            | Opcode::FilterAdd\n            | Opcode::IdxLE\n            | Opcode::NoConflict\n            | Opcode::SeekIndexEq\n            | Opcode::SeekIndexGE\n            | Opcode::IdxCompareGT\n            | Opcode::IdxCompareGE\n            | Opcode::AutoIndexSeek\n            | Opcode::AggFinal => P3,\n            Opcode::Insert | Opcode::AutoIndexInsert | Opcode::Update => P2_P3,\n\n            // Compare: `r[p1] <op> r[p3]`, jump `p2`.\n            Opcode::Eq | Opcode::Ge | Opcode::Gt | Opcode::Le | Opcode::Lt => P1_P3,\n\n            // Arithmetic: two sources, one destination.\n            Opcode::Add\n            | Opcode::Subtract\n            | Opcode::Multiply\n            | Opcode::Divide\n            | Opcode::Remainder\n            | Opcode::BitAnd\n            | Opcode::BitOr\n            | Opcode::ShiftLeft\n            | Opcode::ShiftRight\n            | Opcode::Concat => P1_P2_P3,\n            Opcode::Not | Opcode::BitNot | Opcode::Copy | Opcode::Compare => P1_P2,\n\n            // Functions/aggregates: `p2` is the first argument register;\n            // `AggStep`'s `p1` is an aggregate slot, `HashAggStep`'s `p3` a\n            // cursor slot.\n            Opcode::Function => P2_P3,\n            Opcode::AggStep | Opcode::HashAggStep => P2,\n\n            // Loads: `p1` is the literal for `Integer`, unused otherwise.\n            Opcode::Integer\n            | Opcode::Int64\n            | Opcode::Real\n            | Opcode::Blob\n            | Opcode::String8\n            | Opcode::Variable => P2,\n            Opcode::Null => P2_P3,\n            // `p1..p1+p2` source range, `p3` destination / `p2` count.\n            Opcode::MakeRecord => P1_P3,\n            Opcode::ResultRow => P1,\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -72772,7 +72902,7 @@
   {
     "id": "vm_row_program_max_register_80558028",
     "file": "src/vm/row/program.rs",
-    "line": 995,
+    "line": 999,
     "decision": "ops.p1",
     "conditions": 1,
     "vectors_required": 2,
@@ -72782,7 +72912,7 @@
   {
     "id": "vm_row_program_max_register_80558651",
     "file": "src/vm/row/program.rs",
-    "line": 998,
+    "line": 1002,
     "decision": "ops.p2",
     "conditions": 1,
     "vectors_required": 2,
@@ -72792,7 +72922,7 @@
   {
     "id": "vm_row_program_max_register_80558286",
     "file": "src/vm/row/program.rs",
-    "line": 1001,
+    "line": 1005,
     "decision": "ops.p3",
     "conditions": 1,
     "vectors_required": 2,
@@ -72802,7 +72932,7 @@
   {
     "id": "vm_row_program_max_register_a5a36431",
     "file": "src/vm/row/program.rs",
-    "line": 1004,
+    "line": 1008,
     "decision": "matches!(self.opcode, Opcode::ResultRow | Opcode::MakeRecord)",
     "conditions": 1,
     "vectors_required": 2,
@@ -72812,7 +72942,7 @@
   {
     "id": "vm_row_program_max_register_02cd45a2",
     "file": "src/vm/row/program.rs",
-    "line": 1007,
+    "line": 1011,
     "decision": "let Some(last) = self\n                .p2\n                .checked_sub(1)\n                .filter(|n| *n >= 0)\n                .and_then(|n| self.p1.checked_add(n))",
     "conditions": 1,
     "vectors_required": 2,
@@ -73622,7 +73752,7 @@
   {
     "id": "vm_row_vm_binary_op_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1112,
+    "line": 1121,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -73632,7 +73762,7 @@
   {
     "id": "vm_row_vm_binary_op_reversed_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1132,
+    "line": 1141,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -73642,7 +73772,7 @@
   {
     "id": "vm_row_vm_arith_not_c701bad6",
     "file": "src/vm/row/vm.rs",
-    "line": 1143,
+    "line": 1152,
     "decision": "match vm.register(instr.p1)? {\n        Value::Null => Value::Null,\n        other => Value::Integer(i64::from(is_falsy(other))),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73652,7 +73782,7 @@
   {
     "id": "vm_row_vm_bit_not_df16c880",
     "file": "src/vm/row/vm.rs",
-    "line": 1152,
+    "line": 1161,
     "decision": "match vm.register(instr.p1)? {\n        Value::Null => Value::Null,\n        other => coerce::bit_not(other),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73662,7 +73792,7 @@
   {
     "id": "vm_row_vm_count_rows_9b493d1b",
     "file": "src/vm/row/vm.rs",
-    "line": 1163,
+    "line": 1172,
     "decision": "let Some(n) = cursor.count()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -73672,7 +73802,7 @@
   {
     "id": "vm_row_vm_count_rows_9d5359fa",
     "file": "src/vm/row/vm.rs",
-    "line": 1168,
+    "line": 1177,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -73682,7 +73812,7 @@
   {
     "id": "vm_row_vm_register_as_i64_9cb12e00",
     "file": "src/vm/row/vm.rs",
-    "line": 1176,
+    "line": 1185,
     "decision": "match vm.register(reg)? {\n        Value::Integer(i) => Ok(*i),\n        other => Err(ExecError::TypeMismatch {\n            opcode: \"control counter\",\n            found: value_kind(other),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73692,7 +73822,7 @@
   {
     "id": "vm_row_vm_seek_key_collations_d7611819",
     "file": "src/vm/row/vm.rs",
-    "line": 1201,
+    "line": 1210,
     "decision": "match p4 {\n        P4::SeekKey(collations) => Ok(Cow::Borrowed(collations.as_slice())),\n        P4::Int(n) => {\n            let count = Vm::bounded_count(\n                opcode,\n                i32::try_from(*n).map_err(|_| ExecError::MalformedInstruction {\n                    opcode,\n                    reason: format!(\"key count {n} does not fit in p4\"),\n                })?,\n            )?;\n            Ok(match BINARY_COLLATIONS.get(..count) {\n                Some(binary) => Cow::Borrowed(binary),\n                None => Cow::Owned(vec![Collation::Binary; count]),\n            })\n        }\n        other => Err(ExecError::MalformedInstruction {\n            opcode,\n            reason: format!(\"expected a SeekKey or Int P4 (key columns), got {other:?}\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73702,7 +73832,7 @@
   {
     "id": "vm_row_vm_seek_key_collations_d467c7dd",
     "file": "src/vm/row/vm.rs",
-    "line": 1211,
+    "line": 1220,
     "decision": "match BINARY_COLLATIONS.get(..count) {\n                Some(binary) => Cow::Borrowed(binary),\n                None => Cow::Owned(vec![Collation::Binary; count]),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73712,7 +73842,7 @@
   {
     "id": "vm_row_vm_into_vec_aa9325f1",
     "file": "src/vm/row/vm.rs",
-    "line": 1254,
+    "line": 1263,
     "decision": "match self {\n            KeyBuf::One(one) => one.into(),\n            KeyBuf::Many(many) => many,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73722,7 +73852,7 @@
   {
     "id": "vm_row_vm_deref_6148a107",
     "file": "src/vm/row/vm.rs",
-    "line": 1265,
+    "line": 1274,
     "decision": "match self {\n            KeyBuf::One(one) => one,\n            KeyBuf::Many(many) => many,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73732,7 +73862,7 @@
   {
     "id": "vm_row_vm_key_from_registers_2cd89f8b",
     "file": "src/vm/row/vm.rs",
-    "line": 1281,
+    "line": 1290,
     "decision": "let [_] = collations.as_ref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -73742,7 +73872,7 @@
   {
     "id": "vm_row_vm_try_to_integer_b0f472d1",
     "file": "src/vm/row/vm.rs",
-    "line": 1303,
+    "line": 1312,
     "decision": "match v {\n        Value::Integer(i) => Some(*i),\n        #[allow(clippy::cast_possible_truncation)]\n        Value::Real(r) if r.fract() == 0.0 && r.is_finite() && in_i64_range(*r) => Some(*r as i64),\n        Value::Text(s) => match crate::coerce::numeric_text(s) {\n            Some(Value::Integer(i)) => Some(i),\n            Some(real) => try_to_integer(&real),\n            None => None,\n        },\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73752,7 +73882,7 @@
   {
     "id": "vm_row_vm_try_to_integer_260fb969",
     "file": "src/vm/row/vm.rs",
-    "line": 1306,
+    "line": 1315,
     "decision": "r.fract() == 0.0 && r.is_finite() && in_i64_range(*r)",
     "conditions": 3,
     "vectors_required": 4,
@@ -73762,7 +73892,7 @@
   {
     "id": "vm_row_vm_try_to_integer_5ee6b01e",
     "file": "src/vm/row/vm.rs",
-    "line": 1307,
+    "line": 1316,
     "decision": "match crate::coerce::numeric_text(s) {\n            Some(Value::Integer(i)) => Some(i),\n            Some(real) => try_to_integer(&real),\n            None => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73772,7 +73902,7 @@
   {
     "id": "vm_row_vm_parse_function_descriptor_67681780",
     "file": "src/vm/row/vm.rs",
-    "line": 1320,
+    "line": 1329,
     "decision": "!descriptor.ends_with(')')",
     "conditions": 1,
     "vectors_required": 2,
@@ -73780,10 +73910,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_step_32f9c9ab",
+    "id": "vm_row_vm_step_6a3921ad",
     "file": "src/vm/row/vm.rs",
-    "line": 1351,
-    "decision": "match instr.opcode {\n        Opcode::Init\n        | Opcode::Goto\n        | Opcode::Once\n        | Opcode::BeginSubrtn\n        | Opcode::Gosub\n        | Opcode::Return\n        | Opcode::Halt\n        | Opcode::Jump\n        | Opcode::IsNull\n        | Opcode::NotNull\n        | Opcode::IfNot\n        | Opcode::MustBeInt\n        | Opcode::OffsetLimit\n        | Opcode::IfPos\n        | Opcode::IfNotZero\n        | Opcode::DecrJumpZero => step_control(vm, pc, instr),\n        Opcode::Compare\n        | Opcode::Eq\n        | Opcode::Ge\n        | Opcode::Gt\n        | Opcode::Le\n        | Opcode::Lt\n        | Opcode::RealAffinity\n        | Opcode::Cast\n        | Opcode::Add\n        | Opcode::Subtract\n        | Opcode::Multiply\n        | Opcode::Divide\n        | Opcode::Remainder\n        | Opcode::Not\n        | Opcode::BitAnd\n        | Opcode::BitOr\n        | Opcode::ShiftLeft\n        | Opcode::ShiftRight\n        | Opcode::BitNot\n        | Opcode::Concat\n        | Opcode::Function => step_expr(vm, instr),\n        Opcode::Integer\n        | Opcode::Int64\n        | Opcode::Real\n        | Opcode::Blob\n        | Opcode::Null\n        | Opcode::String8\n        | Opcode::Variable\n        | Opcode::Copy\n        | Opcode::MakeRecord\n        | Opcode::ResultRow => step_value(vm, instr),\n        Opcode::Next => step_next(vm, instr),\n        Opcode::Column => step_column(vm, instr),\n        Opcode::Rewind\n        | Opcode::Last\n        | Opcode::Rowid\n        | Opcode::SeekRowid\n        | Opcode::NullRow\n        | Opcode::Sequence\n        | Opcode::Count\n        | Opcode::AutoIndexInsert\n        | Opcode::AutoIndexSeek\n        | Opcode::AutoIndexRowid\n        | Opcode::AutoIndexNext\n        | Opcode::OpenRead\n        | Opcode::OpenWrite\n        | Opcode::OpenDup\n        | Opcode::OpenPseudo\n        | Opcode::OpenEphemeral\n        | Opcode::IdxRewind\n        | Opcode::IdxLast\n        | Opcode::IdxNext\n        | Opcode::IdxPrev\n        | Opcode::IdxRowid\n        | Opcode::SeekIndexEq\n        | Opcode::SeekIndexGE\n        | Opcode::IdxCompareGT\n        | Opcode::IdxCompareGE\n        | Opcode::IdxLE\n        | Opcode::Found\n        | Opcode::Filter\n        | Opcode::FilterAdd\n        | Opcode::NoConflict => step_cursor_ops(vm, instr),\n        Opcode::SorterOpen\n        | Opcode::SorterInsert\n        | Opcode::SorterSort\n        | Opcode::Sort\n        | Opcode::HashAggRewind\n        | Opcode::SorterNext\n        | Opcode::HashAggNext\n        | Opcode::SorterData\n        | Opcode::HashAggOpen\n        | Opcode::HashAggFind\n        | Opcode::HashAggStep\n        | Opcode::HashAggData\n        | Opcode::AggStep\n        | Opcode::AggFinal\n        | Opcode::AggReset => step_sort_agg(vm, instr),\n        Opcode::Insert\n        | Opcode::Update\n        | Opcode::Delete\n        | Opcode::NewRowid\n        | Opcode::IdxInsert\n        | Opcode::IdxDelete => step_write(vm, instr),\n        Opcode::Transaction\n        | Opcode::AutoCommit\n        | Opcode::SetJournalMode\n        | Opcode::Synchronous\n        | Opcode::Checkpoint\n        | Opcode::WalAutocheckpoint\n        | Opcode::IntegrityCheck\n        | Opcode::CreateTable\n        | Opcode::CreateView\n        | Opcode::DropView\n        | Opcode::CreateIndex\n        | Opcode::DropTable\n        | Opcode::DropIndex\n        | Opcode::Analyze => step_schema(vm, instr),\n    }",
+    "line": 1360,
+    "decision": "match instr.opcode {\n        Opcode::Init\n        | Opcode::Goto\n        | Opcode::Once\n        | Opcode::BeginSubrtn\n        | Opcode::Gosub\n        | Opcode::Return\n        | Opcode::Halt\n        | Opcode::Jump\n        | Opcode::IsNull\n        | Opcode::NotNull\n        | Opcode::IfNot\n        | Opcode::MustBeInt\n        | Opcode::OffsetLimit\n        | Opcode::IfPos\n        | Opcode::IfNotZero\n        | Opcode::DecrJumpZero => step_control(vm, pc, instr),\n        Opcode::Compare\n        | Opcode::Eq\n        | Opcode::Ge\n        | Opcode::Gt\n        | Opcode::Le\n        | Opcode::Lt\n        | Opcode::RealAffinity\n        | Opcode::Affinity\n        | Opcode::Cast\n        | Opcode::Add\n        | Opcode::Subtract\n        | Opcode::Multiply\n        | Opcode::Divide\n        | Opcode::Remainder\n        | Opcode::Not\n        | Opcode::BitAnd\n        | Opcode::BitOr\n        | Opcode::ShiftLeft\n        | Opcode::ShiftRight\n        | Opcode::BitNot\n        | Opcode::Concat\n        | Opcode::Function => step_expr(vm, instr),\n        Opcode::Integer\n        | Opcode::Int64\n        | Opcode::Real\n        | Opcode::Blob\n        | Opcode::Null\n        | Opcode::String8\n        | Opcode::Variable\n        | Opcode::Copy\n        | Opcode::MakeRecord\n        | Opcode::ResultRow => step_value(vm, instr),\n        Opcode::Next => step_next(vm, instr),\n        Opcode::Column => step_column(vm, instr),\n        Opcode::Rewind\n        | Opcode::Last\n        | Opcode::Rowid\n        | Opcode::SeekRowid\n        | Opcode::NullRow\n        | Opcode::Sequence\n        | Opcode::Count\n        | Opcode::AutoIndexInsert\n        | Opcode::AutoIndexSeek\n        | Opcode::AutoIndexRowid\n        | Opcode::AutoIndexNext\n        | Opcode::OpenRead\n        | Opcode::OpenWrite\n        | Opcode::OpenDup\n        | Opcode::OpenPseudo\n        | Opcode::OpenEphemeral\n        | Opcode::IdxRewind\n        | Opcode::IdxLast\n        | Opcode::IdxNext\n        | Opcode::IdxPrev\n        | Opcode::IdxRowid\n        | Opcode::SeekIndexEq\n        | Opcode::SeekIndexGE\n        | Opcode::IdxCompareGT\n        | Opcode::IdxCompareGE\n        | Opcode::IdxLE\n        | Opcode::Found\n        | Opcode::Filter\n        | Opcode::FilterAdd\n        | Opcode::NoConflict => step_cursor_ops(vm, instr),\n        Opcode::SorterOpen\n        | Opcode::SorterInsert\n        | Opcode::SorterSort\n        | Opcode::Sort\n        | Opcode::HashAggRewind\n        | Opcode::SorterNext\n        | Opcode::HashAggNext\n        | Opcode::SorterData\n        | Opcode::HashAggOpen\n        | Opcode::HashAggFind\n        | Opcode::HashAggStep\n        | Opcode::HashAggData\n        | Opcode::AggStep\n        | Opcode::AggFinal\n        | Opcode::AggReset => step_sort_agg(vm, instr),\n        Opcode::Insert\n        | Opcode::Update\n        | Opcode::Delete\n        | Opcode::NewRowid\n        | Opcode::IdxInsert\n        | Opcode::IdxDelete => step_write(vm, instr),\n        Opcode::Transaction\n        | Opcode::AutoCommit\n        | Opcode::SetJournalMode\n        | Opcode::Synchronous\n        | Opcode::Checkpoint\n        | Opcode::WalAutocheckpoint\n        | Opcode::IntegrityCheck\n        | Opcode::CreateTable\n        | Opcode::CreateView\n        | Opcode::DropView\n        | Opcode::CreateIndex\n        | Opcode::DropTable\n        | Opcode::DropIndex\n        | Opcode::Analyze => step_schema(vm, instr),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -73792,7 +73922,7 @@
   {
     "id": "vm_row_vm_step_next_9d5359fa",
     "file": "src/vm/row/vm.rs",
-    "line": 1475,
+    "line": 1485,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -73802,7 +73932,7 @@
   {
     "id": "vm_row_vm_step_column_cfdb8da9",
     "file": "src/vm/row/vm.rs",
-    "line": 1492,
+    "line": 1502,
     "decision": "vm.is_null_row(instr.p1)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -73812,7 +73942,7 @@
   {
     "id": "vm_row_vm_step_column_9f4dc610",
     "file": "src/vm/row/vm.rs",
-    "line": 1494,
+    "line": 1504,
     "decision": "let Some(reg) = vm.pseudo_reg(instr.p1)",
     "conditions": 1,
     "vectors_required": 2,
@@ -73822,7 +73952,7 @@
   {
     "id": "vm_row_vm_execute_92c2e200",
     "file": "src/vm/row/vm.rs",
-    "line": 1532,
+    "line": 1542,
     "decision": "steps > MAX_STEPS",
     "conditions": 1,
     "vectors_required": 2,
@@ -73832,7 +73962,7 @@
   {
     "id": "vm_row_vm_execute_de5b92a8",
     "file": "src/vm/row/vm.rs",
-    "line": 1535,
+    "line": 1545,
     "decision": "match step(vm, pc, instr)? {\n            Step::Next => pc = pc.saturating_add(1),\n            Step::Jump(target) => pc = target,\n            Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),\n            Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -73842,7 +73972,7 @@
   {
     "id": "vm_row_vm_compare_then_jump_c00e5783",
     "file": "src/vm/row/vm.rs",
-    "line": 1581,
+    "line": 1591,
     "decision": "match vm.register(5).unwrap() {\n            Value::Integer(i) => *i,\n            other => panic!(\"unexpected {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74370,10 +74500,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_expr_step_expr_1045c1eb",
+    "id": "vm_row_vm_expr_step_expr_0282aea6",
     "file": "src/vm/row/vm/expr.rs",
     "line": 11,
-    "decision": "match instr.opcode {\n        Opcode::Compare => {\n            let collations = seek_key_collations(\"Compare\", &instr.p4)?;\n            let n = Vm::bounded_count(\"Compare\", instr.p3)?;\n            let mut ord = Ordering::Equal;\n            for i in 0..n.min(collations.len()) {\n                let off = i32::try_from(i).unwrap_or(i32::MAX);\n                let (Some(a), Some(b)) = (instr.p1.checked_add(off), instr.p2.checked_add(off))\n                else {\n                    break;\n                };\n                let collation = collations.get(i).copied().unwrap_or(Collation::Binary);\n                ord = compare(vm.register(a)?, vm.register(b)?, collation);\n                if ord != Ordering::Equal {\n                    break;\n                }\n            }\n            vm.last_compare = ord;\n            Ok(Step::Next)\n        }\n        Opcode::Eq => compare_jump(vm, instr, |o| o == Ordering::Equal),\n        Opcode::Ge => compare_jump(vm, instr, |o| o != Ordering::Less),\n        Opcode::Gt => compare_jump(vm, instr, |o| o == Ordering::Greater),\n        Opcode::Le => compare_jump(vm, instr, |o| o != Ordering::Greater),\n        Opcode::Lt => compare_jump(vm, instr, |o| o == Ordering::Less),\n        Opcode::RealAffinity => real_affinity(vm, instr),\n        Opcode::Cast => cast(vm, instr),\n\n        Opcode::Add => binary_op(vm, instr, coerce::checked_add),\n        Opcode::Subtract => binary_op_reversed(vm, instr, coerce::checked_sub),\n        Opcode::Multiply => binary_op(vm, instr, coerce::checked_mul),\n        Opcode::Divide => binary_op_reversed(vm, instr, coerce::checked_div),\n        Opcode::Remainder => binary_op_reversed(vm, instr, coerce::checked_rem),\n        Opcode::Not => arith_not(vm, instr),\n        Opcode::BitAnd => binary_op(vm, instr, coerce::bit_and),\n        Opcode::BitOr => binary_op(vm, instr, coerce::bit_or),\n        Opcode::ShiftLeft => binary_op_reversed(vm, instr, coerce::shift_left),\n        Opcode::ShiftRight => binary_op_reversed(vm, instr, coerce::shift_right),\n        Opcode::BitNot => bit_not(vm, instr),\n        Opcode::Concat => binary_op_reversed(vm, instr, coerce::concat),\n\n        Opcode::Function => {\n            let descriptor = match &instr.p4 {\n                P4::Str(s) => s.as_str(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"Function\",\n                        reason: format!(\"expected a \\\"name(arity)\\\" string P4, got {other:?}\"),\n                    })\n                }\n            };\n            // `name(arity);json=0,2`: the arguments at those positions\n            // carry sqlite3's JSON subtype (#651).\n            let (descriptor, json) = match descriptor.split_once(\";json=\") {\n                Some((call, positions)) => (call, Some(positions)),\n                None => (descriptor, None),\n            };\n            let (name, arity) = parse_function_descriptor(descriptor).ok_or_else(|| {\n                ExecError::MalformedInstruction {\n                    opcode: \"Function\",\n                    reason: format!(\"malformed function descriptor {descriptor:?}\"),\n                }\n            })?;\n            // The connection's counters live in the VM, not the pure\n            // function registry (#651). `total_changes` includes this\n            // statement's writes so far, as in sqlite3.\n            let connection = match (name.to_ascii_lowercase().as_str(), arity) {\n                (\"changes\", 0) => Some(vm.connection.changes),\n                (\"total_changes\", 0) => Some(vm.connection_state(false).total_changes),\n                (\"last_insert_rowid\", 0) => Some(vm.connection.last_insert_rowid),\n                _ => None,\n            };\n            if let Some(n) = connection {\n                vm.set_register(instr.p3, Value::Integer(n))?;\n                return Ok(Step::Next);\n            }\n            let mut args = Vec::with_capacity(arity);\n            for i in 0..arity {\n                let reg = instr\n                    .p2\n                    .checked_add(i32::try_from(i).unwrap_or(i32::MAX))\n                    .ok_or_else(|| ExecError::RegisterOutOfRange {\n                        opcode: \"Function\",\n                        index: instr.p2,\n                    })?;\n                args.push(vm.register(reg)?.clone());\n            }\n            let result = match json {\n                Some(positions) => {\n                    let positions = positions\n                        .split(',')\n                        .map(|p| p.parse::<usize>().ok().filter(|&p| p < arity))\n                        .collect::<Option<Vec<usize>>>()\n                        .ok_or(ExecError::MalformedInstruction {\n                            opcode: \"Function\",\n                            reason: format!(\"malformed JSON argument positions {positions:?}\"),\n                        })?;\n                    crate::functions::call_marked(name, &args, &positions)\n                }\n                None => functions::call_at(name, &args, vm.statement_now_ns),\n            };\n            let result = result.map_err(|e| match e {\n                // A limit sqlite3 reports in its own words (#659).\n                functions::FunctionError::TooBig => ExecError::TooBig,\n                e => ExecError::FunctionFailed(e),\n            })?;\n            vm.set_register(instr.p3, result)?;\n            Ok(Step::Next)\n        }\n\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_expr\"),\n        }),\n    }",
+    "decision": "match instr.opcode {\n        Opcode::Compare => {\n            let collations = seek_key_collations(\"Compare\", &instr.p4)?;\n            let n = Vm::bounded_count(\"Compare\", instr.p3)?;\n            let mut ord = Ordering::Equal;\n            for i in 0..n.min(collations.len()) {\n                let off = i32::try_from(i).unwrap_or(i32::MAX);\n                let (Some(a), Some(b)) = (instr.p1.checked_add(off), instr.p2.checked_add(off))\n                else {\n                    break;\n                };\n                let collation = collations.get(i).copied().unwrap_or(Collation::Binary);\n                ord = compare(vm.register(a)?, vm.register(b)?, collation);\n                if ord != Ordering::Equal {\n                    break;\n                }\n            }\n            vm.last_compare = ord;\n            Ok(Step::Next)\n        }\n        Opcode::Eq => compare_jump(vm, instr, |o| o == Ordering::Equal),\n        Opcode::Ge => compare_jump(vm, instr, |o| o != Ordering::Less),\n        Opcode::Gt => compare_jump(vm, instr, |o| o == Ordering::Greater),\n        Opcode::Le => compare_jump(vm, instr, |o| o != Ordering::Greater),\n        Opcode::Lt => compare_jump(vm, instr, |o| o == Ordering::Less),\n        Opcode::RealAffinity => real_affinity(vm, instr),\n        Opcode::Cast => cast(vm, instr),\n        Opcode::Affinity => affinity(vm, instr),\n\n        Opcode::Add => binary_op(vm, instr, coerce::checked_add),\n        Opcode::Subtract => binary_op_reversed(vm, instr, coerce::checked_sub),\n        Opcode::Multiply => binary_op(vm, instr, coerce::checked_mul),\n        Opcode::Divide => binary_op_reversed(vm, instr, coerce::checked_div),\n        Opcode::Remainder => binary_op_reversed(vm, instr, coerce::checked_rem),\n        Opcode::Not => arith_not(vm, instr),\n        Opcode::BitAnd => binary_op(vm, instr, coerce::bit_and),\n        Opcode::BitOr => binary_op(vm, instr, coerce::bit_or),\n        Opcode::ShiftLeft => binary_op_reversed(vm, instr, coerce::shift_left),\n        Opcode::ShiftRight => binary_op_reversed(vm, instr, coerce::shift_right),\n        Opcode::BitNot => bit_not(vm, instr),\n        Opcode::Concat => binary_op_reversed(vm, instr, coerce::concat),\n\n        Opcode::Function => {\n            let descriptor = match &instr.p4 {\n                P4::Str(s) => s.as_str(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"Function\",\n                        reason: format!(\"expected a \\\"name(arity)\\\" string P4, got {other:?}\"),\n                    })\n                }\n            };\n            // `name(arity);json=0,2`: the arguments at those positions\n            // carry sqlite3's JSON subtype (#651).\n            let (descriptor, json) = match descriptor.split_once(\";json=\") {\n                Some((call, positions)) => (call, Some(positions)),\n                None => (descriptor, None),\n            };\n            let (name, arity) = parse_function_descriptor(descriptor).ok_or_else(|| {\n                ExecError::MalformedInstruction {\n                    opcode: \"Function\",\n                    reason: format!(\"malformed function descriptor {descriptor:?}\"),\n                }\n            })?;\n            // The connection's counters live in the VM, not the pure\n            // function registry (#651). `total_changes` includes this\n            // statement's writes so far, as in sqlite3.\n            let connection = match (name.to_ascii_lowercase().as_str(), arity) {\n                (\"changes\", 0) => Some(vm.connection.changes),\n                (\"total_changes\", 0) => Some(vm.connection_state(false).total_changes),\n                (\"last_insert_rowid\", 0) => Some(vm.connection.last_insert_rowid),\n                _ => None,\n            };\n            if let Some(n) = connection {\n                vm.set_register(instr.p3, Value::Integer(n))?;\n                return Ok(Step::Next);\n            }\n            let mut args = Vec::with_capacity(arity);\n            for i in 0..arity {\n                let reg = instr\n                    .p2\n                    .checked_add(i32::try_from(i).unwrap_or(i32::MAX))\n                    .ok_or_else(|| ExecError::RegisterOutOfRange {\n                        opcode: \"Function\",\n                        index: instr.p2,\n                    })?;\n                args.push(vm.register(reg)?.clone());\n            }\n            let result = match json {\n                Some(positions) => {\n                    let positions = positions\n                        .split(',')\n                        .map(|p| p.parse::<usize>().ok().filter(|&p| p < arity))\n                        .collect::<Option<Vec<usize>>>()\n                        .ok_or(ExecError::MalformedInstruction {\n                            opcode: \"Function\",\n                            reason: format!(\"malformed JSON argument positions {positions:?}\"),\n                        })?;\n                    crate::functions::call_marked(name, &args, &positions)\n                }\n                None => functions::call_at(name, &args, vm.statement_now_ns),\n            };\n            let result = result.map_err(|e| match e {\n                // A limit sqlite3 reports in its own words (#659).\n                functions::FunctionError::TooBig => ExecError::TooBig,\n                e => ExecError::FunctionFailed(e),\n            })?;\n            vm.set_register(instr.p3, result)?;\n            Ok(Step::Next)\n        }\n\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_expr\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -74392,7 +74522,7 @@
   {
     "id": "vm_row_vm_expr_step_expr_ca9ff4a8",
     "file": "src/vm/row/vm/expr.rs",
-    "line": 53,
+    "line": 54,
     "decision": "match &instr.p4 {\n                P4::Str(s) => s.as_str(),\n                other => {\n                    return Err(ExecError::MalformedInstruction {\n                        opcode: \"Function\",\n                        reason: format!(\"expected a \\\"name(arity)\\\" string P4, got {other:?}\"),\n                    })\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74402,7 +74532,7 @@
   {
     "id": "vm_row_vm_expr_step_expr_8eb06614",
     "file": "src/vm/row/vm/expr.rs",
-    "line": 64,
+    "line": 65,
     "decision": "match descriptor.split_once(\";json=\") {\n                Some((call, positions)) => (call, Some(positions)),\n                None => (descriptor, None),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74412,7 +74542,7 @@
   {
     "id": "vm_row_vm_expr_step_expr_40b0d3a9",
     "file": "src/vm/row/vm/expr.rs",
-    "line": 77,
+    "line": 78,
     "decision": "match (name.to_ascii_lowercase().as_str(), arity) {\n                (\"changes\", 0) => Some(vm.connection.changes),\n                (\"total_changes\", 0) => Some(vm.connection_state(false).total_changes),\n                (\"last_insert_rowid\", 0) => Some(vm.connection.last_insert_rowid),\n                _ => None,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74422,7 +74552,7 @@
   {
     "id": "vm_row_vm_expr_step_expr_6d2cedc2",
     "file": "src/vm/row/vm/expr.rs",
-    "line": 83,
+    "line": 84,
     "decision": "let Some(n) = connection",
     "conditions": 1,
     "vectors_required": 2,
@@ -74432,7 +74562,7 @@
   {
     "id": "vm_row_vm_expr_step_expr_35a1073f",
     "file": "src/vm/row/vm/expr.rs",
-    "line": 98,
+    "line": 99,
     "decision": "match json {\n                Some(positions) => {\n                    let positions = positions\n                        .split(',')\n                        .map(|p| p.parse::<usize>().ok().filter(|&p| p < arity))\n                        .collect::<Option<Vec<usize>>>()\n                        .ok_or(ExecError::MalformedInstruction {\n                            opcode: \"Function\",\n                            reason: format!(\"malformed JSON argument positions {positions:?}\"),\n                        })?;\n                    crate::functions::call_marked(name, &args, &positions)\n                }\n                None => functions::call_at(name, &args, vm.statement_now_ns),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -74442,7 +74572,7 @@
   {
     "id": "vm_row_vm_expr_step_expr_442676c6",
     "file": "src/vm/row/vm/expr.rs",
-    "line": 112,
+    "line": 113,
     "decision": "match e {\n                // A limit sqlite3 reports in its own words (#659).\n                functions::FunctionError::TooBig => ExecError::TooBig,\n                e => ExecError::FunctionFailed(e),\n            }",
     "conditions": 0,
     "vectors_required": 0,

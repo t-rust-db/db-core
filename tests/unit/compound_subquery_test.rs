@@ -186,9 +186,6 @@ fn what_cannot_run_is_refused() {
         "SELECT k FROM a WHERE k IN (SELECT w FROM b UNION SELECT w, w FROM b)",
         // Too many columns for the expression.
         "SELECT k FROM a WHERE k IN (SELECT w, w FROM b UNION SELECT 1, 1)",
-        // An arm reading the outer row.
-        "SELECT k FROM a WHERE EXISTS (SELECT w FROM b WHERE w = a.k UNION SELECT w FROM b WHERE 0)",
-        "SELECT k FROM a WHERE k IN (SELECT w FROM b WHERE 0 UNION SELECT w FROM b WHERE b.w = a.k)",
     ] {
         assert!(engine.run_query(sql).is_err(), "{sql}");
     }
