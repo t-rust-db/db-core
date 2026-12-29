@@ -6,8 +6,9 @@ use std::cmp::Ordering;
 
 use super::aggregate::{finalize, step, AggState, AggregateError};
 use super::cast::cast_to_numeric;
-use super::cursor::compare_keys;
+use super::cursor::{compare_keys, Cursor};
 use super::program::SortKeyColumn;
+use super::vm::ExecError;
 use crate::types::{FrameExclude, FrameUnit};
 use crate::value::{Collation, Value};
 
@@ -438,6 +439,42 @@ fn evaluate(
         };
         if let Some(slot) = out.get_mut(row) {
             *slot = value;
+        }
+    }
+    Ok(())
+}
+
+/// Reads every row of `source` and computes the plan's window functions
+/// over them.
+pub(super) fn materialize<C: Cursor + ?Sized>(
+    plan: &WindowPlan,
+    source: &mut C,
+) -> Result<Vec<Vec<Value>>, ExecError> {
+    let mut rows = Vec::new();
+    let mut more = source.rewind()?;
+    while more {
+        let mut row = Vec::with_capacity(plan.width);
+        for column in 0..plan.width {
+            row.push(source.column(column)?.unwrap_or(Value::Null));
+        }
+        rows.push(row);
+        more = source.next()?;
+    }
+    Ok(run(plan, rows)?)
+}
+
+/// Inserts `rows` into `dest`, numbered from 1 in their order.
+pub(super) fn store<C: Cursor + ?Sized>(
+    rows: Vec<Vec<Value>>,
+    dest: &mut C,
+) -> Result<(), ExecError> {
+    for (at, row) in rows.into_iter().enumerate() {
+        let rowid = i64::try_from(at).unwrap_or(i64::MAX).saturating_add(1);
+        if !dest.insert(rowid, row)? {
+            return Err(ExecError::MalformedInstruction {
+                opcode: "Window",
+                reason: "cursor slot does not support insertion".to_string(),
+            });
         }
     }
     Ok(())

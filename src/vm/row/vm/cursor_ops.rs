@@ -3,7 +3,7 @@
 //! [`super::step`]'s cursor ops opcode family (#661, #670).
 
 use super::*;
-use crate::vm::row::OPFLAG_P2ISREG;
+use crate::vm::row::{window, OPFLAG_P2ISREG};
 
 /// [`step`] for one family: opening, moving and reading table and index cursors. `step` sends
 /// only these opcodes here.
@@ -69,28 +69,8 @@ pub(super) fn step_cursor_ops(vm: &mut Vm, instr: &Instruction) -> Result<Step, 
                     reason: "P4 is not a window plan".to_string(),
                 });
             };
-            let mut rows = Vec::new();
-            let source = vm.cursor_mut(instr.p1)?;
-            let mut more = source.rewind()?;
-            while more {
-                let mut row = Vec::with_capacity(plan.width);
-                for column in 0..plan.width {
-                    row.push(source.column(column)?.unwrap_or(Value::Null));
-                }
-                rows.push(row);
-                more = source.next()?;
-            }
-            let rows = crate::vm::row::window::run(plan, rows)?;
-            let dest = vm.cursor_mut(instr.p2)?;
-            for (at, row) in rows.into_iter().enumerate() {
-                let rowid = i64::try_from(at).unwrap_or(i64::MAX).saturating_add(1);
-                if !dest.insert(rowid, row)? {
-                    return Err(ExecError::MalformedInstruction {
-                        opcode: "Window",
-                        reason: "cursor slot does not support insertion".to_string(),
-                    });
-                }
-            }
+            let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;
+            window::store(rows, vm.cursor_mut(instr.p2)?.as_mut())?;
             Ok(Step::Next)
         }
         Opcode::Count => {
