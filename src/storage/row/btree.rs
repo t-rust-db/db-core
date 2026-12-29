@@ -18,6 +18,11 @@
 //! column is a schema-aware operation that belongs above this layer,
 //! once the DDL reader (step 7) knows which column, if any, is the alias.
 
+#![allow(
+    clippy::unnecessary_lazy_evaluations,
+    reason = "an eager `ok_or` builds and drops a `BtreeError` on every cell read (#1099)"
+)]
+
 mod error;
 mod index;
 mod master;
@@ -293,7 +298,7 @@ impl<P: PageSource> TableCursor<P> {
         let cur = self
             .current
             .as_ref()
-            .ok_or(BtreeError::CursorNotPositioned {
+            .ok_or_else(|| BtreeError::CursorNotPositioned {
                 operation: "TableCursor::current_payload()",
                 required: "first()/next()/last()/prev()/seek() returning Some(rowid)",
             })?;
@@ -883,11 +888,11 @@ fn reassemble_payload<P: PageSource>(
     }
     let cell_tail = page
         .get(tail_start..)
-        .ok_or(BtreeError::PayloadTooShort { page_num })?;
+        .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?;
     let local_size = local_payload_size(usable_size, payload_len, is_index);
     let local_bytes = cell_tail
         .get(..local_size)
-        .ok_or(BtreeError::PayloadTooShort { page_num })?;
+        .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?;
     if local_size as u64 == payload_len {
         return Ok(Payload::Local {
             page: Rc::clone(page),
@@ -899,7 +904,7 @@ fn reassemble_payload<P: PageSource>(
     let overflow_end = local_size.saturating_add(4);
     let overflow_bytes: [u8; 4] = cell_tail
         .get(local_size..overflow_end)
-        .ok_or(BtreeError::PayloadTooShort { page_num })?
+        .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?
         .try_into()
         .map_err(|_| BtreeError::PayloadTooShort { page_num })?;
     let mut overflow_page = u32::from_be_bytes(overflow_bytes);
@@ -1018,7 +1023,7 @@ fn interior_child_for(
         let cell_start = read_cell_pointer(buf, cell_ptr_offset(ptr_base, i), page_num, i)?;
         let rest = buf
             .get(cell_start.saturating_add(4)..)
-            .ok_or(BtreeError::PayloadTooShort { page_num })?;
+            .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?;
         let (key, _) = decode_varint(rest)
             .map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;
         if rowid <= rowid_from_varint(key) {
@@ -1255,7 +1260,7 @@ pub(super) fn collect_leaf_cells(
             .saturating_add(if has_overflow { 4 } else { 0 });
         let cell_bytes = buf
             .get(cell_start..cell_end)
-            .ok_or(BtreeError::PayloadTooShort { page_num })?
+            .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?
             .to_vec();
         out.push((rowid, cell_bytes));
     }
@@ -1351,7 +1356,7 @@ pub(super) fn collect_interior_entries(
         let child = read_u32(buf, cell_start, page_num)?;
         let rest = buf
             .get(cell_start.saturating_add(4)..)
-            .ok_or(BtreeError::PayloadTooShort { page_num })?;
+            .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?;
         let (key, _) = decode_varint(rest)
             .map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;
         out.push((child, rowid_from_varint(key)));
@@ -1384,7 +1389,7 @@ pub(super) fn put(
     let len = buf.len();
     let slice = buf
         .get_mut(offset..end)
-        .ok_or(BtreeError::PageTooShort { page_num, len })?;
+        .ok_or_else(|| BtreeError::PageTooShort { page_num, len })?;
     slice.copy_from_slice(bytes);
     Ok(())
 }
@@ -1478,7 +1483,7 @@ pub(super) fn write_page_common(
     // every leaf/interior rewrite of that page's b-tree content.
     let len = buf.len();
     buf.get_mut(header_start..)
-        .ok_or(BtreeError::PageTooShort { page_num, len })?
+        .ok_or_else(|| BtreeError::PageTooShort { page_num, len })?
         .fill(0);
     put_u8(buf, header_start, page_type, page_num)?;
     // bytes header_start+1..+3 (first freeblock) stay 0 — see module doc.
@@ -1544,7 +1549,7 @@ fn read_u16(page: &[u8], offset: usize, page_num: u32) -> Result<u16, BtreeError
     let end = offset.saturating_add(2);
     let bytes: [u8; 2] = page
         .get(offset..end)
-        .ok_or(BtreeError::PageTooShort {
+        .ok_or_else(|| BtreeError::PageTooShort {
             page_num,
             len: page.len(),
         })?
@@ -1602,7 +1607,7 @@ fn read_fragmented_bytes(
 ) -> Result<u8, BtreeError> {
     page.get(header_start.saturating_add(7))
         .copied()
-        .ok_or(BtreeError::PageTooShort {
+        .ok_or_else(|| BtreeError::PageTooShort {
             page_num,
             len: page.len(),
         })
@@ -1858,7 +1863,7 @@ fn page1_header_start(page_num: u32) -> usize {
 fn read_page_type(page: &[u8], header_start: usize, page_num: u32) -> Result<u8, BtreeError> {
     page.get(header_start)
         .copied()
-        .ok_or(BtreeError::PageTooShort {
+        .ok_or_else(|| BtreeError::PageTooShort {
             page_num,
             len: page.len(),
         })
@@ -1869,7 +1874,7 @@ fn read_num_cells(page: &[u8], header_start: usize, page_num: u32) -> Result<usi
     let end = header_start.saturating_add(5);
     let bytes: [u8; 2] = page
         .get(start..end)
-        .ok_or(BtreeError::PageTooShort {
+        .ok_or_else(|| BtreeError::PageTooShort {
             page_num,
             len: page.len(),
         })?
@@ -1899,7 +1904,7 @@ fn read_u32(page: &[u8], offset: usize, page_num: u32) -> Result<u32, BtreeError
     let end = offset.saturating_add(4);
     let bytes: [u8; 4] = page
         .get(offset..end)
-        .ok_or(BtreeError::PageTooShort {
+        .ok_or_else(|| BtreeError::PageTooShort {
             page_num,
             len: page.len(),
         })?
@@ -1921,7 +1926,7 @@ fn read_cell_pointer(
     let end = ptr_off.saturating_add(2);
     let bytes: [u8; 2] = page
         .get(ptr_off..end)
-        .ok_or(BtreeError::InvalidCellPointer {
+        .ok_or_else(|| BtreeError::InvalidCellPointer {
             page_num,
             index: cell_index,
         })?
@@ -1952,7 +1957,7 @@ fn decode_cell_head(
 ) -> Result<(i64, u64, usize), BtreeError> {
     let cell = page
         .get(cell_start..)
-        .ok_or(BtreeError::InvalidCellPointer {
+        .ok_or_else(|| BtreeError::InvalidCellPointer {
             page_num,
             index: cell_start,
         })?;
@@ -1960,7 +1965,7 @@ fn decode_cell_head(
         decode_varint(cell).map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;
     let rest = cell
         .get(n1..)
-        .ok_or(BtreeError::PayloadTooShort { page_num })?;
+        .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?;
     let (rowid, n2) =
         decode_varint(rest).map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;
     Ok((

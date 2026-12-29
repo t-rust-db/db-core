@@ -388,6 +388,7 @@ fn index_desc(index: &IndexSchema) -> Vec<KeyOrder> {
 }
 
 fn compare_values(a: &Value, b: &Value) -> std::cmp::Ordering {
+    use crate::compare::compare_int_real;
     use std::cmp::Ordering;
     match (a, b) {
         (Value::Null, Value::Null) => Ordering::Equal,
@@ -395,12 +396,8 @@ fn compare_values(a: &Value, b: &Value) -> std::cmp::Ordering {
         (_, Value::Null) => Ordering::Greater,
         (Value::Integer(x), Value::Integer(y)) => x.cmp(y),
         (Value::Real(x), Value::Real(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
-        (Value::Integer(x), Value::Real(y)) => {
-            (*x as f64).partial_cmp(y).unwrap_or(Ordering::Equal)
-        }
-        (Value::Real(x), Value::Integer(y)) => {
-            x.partial_cmp(&(*y as f64)).unwrap_or(Ordering::Equal)
-        }
+        (Value::Integer(x), Value::Real(y)) => compare_int_real(*x, *y),
+        (Value::Real(x), Value::Integer(y)) => compare_int_real(*y, *x).reverse(),
         (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),
         (Value::Blob(x), Value::Blob(y)) => x.cmp(y),
         _ => Ordering::Equal,

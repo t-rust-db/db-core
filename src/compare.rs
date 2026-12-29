@@ -24,7 +24,7 @@ fn value_rank(v: &Value) -> u8 {
 /// wrongly report `i64::MAX == (i64::MAX as f64)` even though the
 /// nearest representable double for that magnitude has already rounded
 /// past it. Mirrors sqlite3IntFloatCompare (util.c).
-fn compare_int_real(i: i64, r: f64) -> Ordering {
+pub(crate) fn compare_int_real(i: i64, r: f64) -> Ordering {
     // NaN sorts as greater than every integer too: must agree with
     // `compare_real`'s NaN-is-the-maximum convention, or a NaN `Real`
     // sitting between an `Integer` and a plain `Real` breaks transitivity.

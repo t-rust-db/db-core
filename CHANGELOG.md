@@ -4,6 +4,15 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.249.1] - 2026-12-29
+
+### Changed
+- Faster index seeks, and ungrouped aggregates over a join no longer sort their rows.
+
+### Fixed
+- Integer and real index keys beyond 2^53 are ordered exactly, as sqlite3 orders them.
+- Aggregates over a join honour `FILTER`, `DISTINCT` and the `group_concat` separator.
+
 ## [0.249.0] - 2026-12-29
 
 ### Added
