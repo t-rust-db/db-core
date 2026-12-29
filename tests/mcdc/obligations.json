@@ -7982,7 +7982,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_2a9fc23b",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 70,
+    "line": 77,
     "decision": "let Some(cursor) = distinct_cursor",
     "conditions": 1,
     "vectors_required": 2,
@@ -7992,7 +7992,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_9d292ee3",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 86,
+    "line": 93,
     "decision": "match order_cursors {\n        Some((_, order_pseudo_cursor)) => order_pseudo_cursor.saturating_add(1),\n        None => flush_cursor.saturating_add(1),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8002,7 +8002,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_5f5df4aa",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 113,
+    "line": 121,
     "decision": "let Some((order_sort_cursor, _)) = order_cursors",
     "conditions": 1,
     "vectors_required": 2,
@@ -8010,29 +8010,99 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_00b2d3e6",
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_510467d6",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 126,
-    "decision": "match key {\n                    GroupOrderKey::Offset(offset) => offset,\n                    GroupOrderKey::Expr(expr) => {\n                        order_exprs.push(expr);\n                        record_width.saturating_add(order_exprs.len().saturating_sub(1))\n                    }\n                }",
+    "line": 134,
+    "decision": "match key {\n                    GroupOrderKey::Offset(offset) => {\n                        order_offsets.push(offset);\n                        offset\n                    }\n                    GroupOrderKey::Expr(expr) => {\n                        order_exprs.push(expr);\n                        record_width.saturating_add(order_exprs.len().saturating_sub(1))\n                    }\n                }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_b0e1f07a",
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_3342071b",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 163,
-    "decision": "match joined_bare_column_offset(full_scope, expr) {\n                Some(offset) => JoinOrderPlan::ascending_offset(offset?, collation),\n                None => JoinOrderPlan::ascending_expr(expr.clone(), collation),\n            }",
+    "line": 181,
+    "decision": "implicit_group",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_00a7dfdd",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 183,
+    "decision": "let Some(cursor) = agg.eph_cursor",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_0d86c16d",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 201,
+    "decision": "let Some(where_expr) = &select.where_clause",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_ae959c35",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 211,
+    "decision": "needed.read.contains(&true)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_89df481e",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 212,
+    "decision": "let Some(first) = emit_full_joined_row(em, reg, scope, Some(&needed.read))?",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_5a429aad",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 233,
+    "decision": "!needed.bare.is_empty()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_070c5953",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 238,
+    "decision": "match bare_row {\n                    Some(hit) => {\n                        let skip = em.emit(Instruction::new(Opcode::IfNot, hit.reg, 0, 0));\n                        em.patch_p2(skip, after);\n                    }\n                    None => em.goto(after),\n                }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_3e63b61b",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 248,
+    "decision": "needed.bare.contains(&idx)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
     "wildcard_risk": false
   },
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_b201e275",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 180,
+    "line": 263,
     "decision": "let Some(full) = full",
     "conditions": 1,
     "vectors_required": 2,
@@ -8040,10 +8110,20 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_3342071b",
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_b0e1f07a",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 226,
-    "decision": "implicit_group",
+    "line": 302,
+    "decision": "match joined_bare_column_offset(full_scope, expr) {\n                    Some(offset) => JoinOrderPlan::ascending_offset(offset?, collation),\n                    None => JoinOrderPlan::ascending_expr(expr.clone(), collation),\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_b201e275_2",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 319,
+    "decision": "let Some(full) = full",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -8052,7 +8132,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_3abc57c0",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 345,
+    "line": 477,
     "decision": "let Some(hit) = bare_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -8060,20 +8140,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_3342071b_2",
+    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_02072305",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 356,
-    "decision": "implicit_group",
-    "conditions": 1,
-    "vectors_required": 2,
-    "compiler_void": false,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_0b9ce1f2",
-    "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 360,
-    "decision": "!implicit_group",
+    "line": 494,
+    "decision": "let Some((have_group_reg, zero_reg)) = tail_guard",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -8082,7 +8152,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_f845d959",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 389,
+    "line": 523,
     "decision": "let Some((order_sort_cursor, order_pseudo_cursor)) = order_cursors",
     "conditions": 1,
     "vectors_required": 2,
@@ -8092,7 +8162,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_13928563",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 415,
+    "line": 549,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -8102,7 +8172,7 @@
   {
     "id": "codegen_row_select_aggregate_join_compile_joined_grouped_scan_13928563_2",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 418,
+    "line": 552,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -8110,29 +8180,99 @@
     "wildcard_risk": false
   },
   {
-    "id": "codegen_row_select_aggregate_join_emit_joined_agg_step_95ed93b9",
+    "id": "codegen_row_select_aggregate_join_step_slot_e30c8182",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 475,
-    "decision": "match &agg.arg {\n        Some(expr) => (\n            Some(compile_value(\n                em,\n                reg,\n                row_scope,\n                &to_record_expr(expr, full_scope)?,\n            )?),\n            1usize,\n            collation_of(expr)\n                .or_else(|| expr_collation(full_scope, expr))\n                .unwrap_or(Collation::Binary),\n        ),\n        None => (None, 0usize, Collation::Binary),\n    }",
-    "conditions": 0,
-    "vectors_required": 0,
-    "compiler_void": true,
-    "wildcard_risk": false
-  },
-  {
-    "id": "codegen_row_select_aggregate_join_emit_joined_agg_step_cf95d892",
-    "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 502,
-    "decision": "reset",
+    "line": 601,
+    "decision": "let ExprKind::FunctionCall {\n        tail: Some(tail), ..\n    } = &mut call.kind",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
     "wildcard_risk": false
   },
   {
+    "id": "codegen_row_select_aggregate_join_step_slot_a60126d0",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 605,
+    "decision": "let Some(filter) = &mut tail.filter",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_a4ba9c5f",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 661,
+    "decision": "match col {\n            ResultColumn::Expr { expr, .. } => outside.push(to_record_expr(\n                &substitute_aggregates(expr, agg_slots, &synthetic_names)?,\n                full_scope,\n            )?),\n            ResultColumn::Star | ResultColumn::TableStar { .. } => star = true,\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_75087af1",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 669,
+    "decision": "let Some(having) = &select.having",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_4f14f9d5",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 676,
+    "decision": "match offsets(&outside) {\n        Some(found) if !star => found,\n        _ => (0..width).collect(),\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_7b1eca00",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 677,
+    "decision": "!star",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_922af3e1",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 685,
+    "decision": "let ExprKind::FunctionCall { args, tail, .. } = &agg.call.kind",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_a77e706f",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 686,
+    "decision": "let FunctionArgs::List(list) = args",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_columns_read_644acb25",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 692,
+    "decision": "match offsets(&inside) {\n        Some(found) => (0..width)\n            .map(|at| found.contains(&at) || bare.contains(&at))\n            .collect(),\n        None => vec![true; width],\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_select_aggregate_join_strip_paren_b50de39e",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 510,
+    "line": 702,
     "decision": "match &expr.kind {\n        ExprKind::Paren(inner) => strip_paren(inner),\n        _ => expr,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8142,7 +8282,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_75087af1",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 590,
+    "line": 782,
     "decision": "let Some(having) = &select.having",
     "conditions": 1,
     "vectors_required": 2,
@@ -8152,7 +8292,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_56f0714a",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 610,
+    "line": 802,
     "decision": "match distinct_cursor {\n        Some(cursor) => {\n            let (first, count) = project_grouped_result_columns(\n                em,\n                reg,\n                select,\n                full_scope,\n                dedup_star,\n                agg_slots,\n                flush_cursor,\n            )?;\n            let collations = joined_result_collations(select, full_scope, dedup_star);\n            emit_dedup_check(em, cursor, first, collations, skip_label);\n            Some((first, count))\n        }\n        None => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8162,7 +8302,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_0ecf0282",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 628,
+    "line": 820,
     "decision": "let Some(order_sort_cursor) = order_sort_cursor",
     "conditions": 1,
     "vectors_required": 2,
@@ -8172,7 +8312,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_32234a81",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 629,
+    "line": 821,
     "decision": "order_exprs.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -8182,7 +8322,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_de1ce4a5",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 664,
+    "line": 856,
     "decision": "let Some(limit) = limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -8192,7 +8332,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_de1ce4a5_2",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 667,
+    "line": 859,
     "decision": "let Some(limit) = limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -8202,7 +8342,7 @@
   {
     "id": "codegen_row_select_aggregate_join_flush_joined_group_36b0a755",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 671,
+    "line": 863,
     "decision": "match projected {\n        Some(projected) => projected,\n        None => project_grouped_result_columns(\n            em,\n            reg,\n            select,\n            full_scope,\n            dedup_star,\n            agg_slots,\n            flush_cursor,\n        )?,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8212,7 +8352,7 @@
   {
     "id": "codegen_row_select_aggregate_join_to_record_expr_53c4eb48",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 745,
+    "line": 937,
     "decision": "match &expr.kind {\n        ExprKind::Column {\n            table: None, name, ..\n        } if name.starts_with(\"__agg\") => expr.kind.clone(),\n        ExprKind::Column { table, name, .. } => {\n            let (binding_idx, local_idx) =\n                resolve_scope_column(full_scope, table.as_deref(), name)?;\n            ExprKind::Column {\n                table: None,\n                catalog: None,\n                name: record_column_name(\n                    joined_column_offset(full_scope, binding_idx)?.saturating_add(local_idx),\n                ),\n            }\n        }\n        ExprKind::Subquery(_)\n        | ExprKind::Exists { .. }\n        | ExprKind::InSubquery { .. }\n        | ExprKind::InSubqueryMulti { .. } => {\n            return Err(CodegenError::Unsupported {\n                reason: \"a subquery inside a GROUP BY/aggregate combined with a JOIN is not yet \\\n                         supported\"\n                    .to_string(),\n            });\n        }\n        _ => map_subexprs(expr, &mut |sub: &Expr| to_record_expr(sub, full_scope))?.kind,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8222,7 +8362,7 @@
   {
     "id": "codegen_row_select_aggregate_join_to_record_expr_7884e055",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 748,
+    "line": 940,
     "decision": "name.starts_with(\"__agg\")",
     "conditions": 1,
     "vectors_required": 2,
@@ -8232,7 +8372,7 @@
   {
     "id": "codegen_row_select_aggregate_join_project_grouped_result_columns_e06167b8",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 803,
+    "line": 995,
     "decision": "match col {\n            ResultColumn::Star => {\n                for (i, binding) in full_scope.tables.iter().enumerate() {\n                    let suppressed = dedup_star.get(i);\n                    let base = joined_column_offset(full_scope, i)?;\n                    for idx in 0..binding.schema.columns.len() {\n                        let Some(name) = binding.schema.columns.get(idx) else {\n                            continue;\n                        };\n                        if suppressed.is_some_and(|s| s.contains(&name.to_ascii_lowercase())) {\n                            continue;\n                        }\n                        regs.push(read_offset(em, reg, base.saturating_add(idx)));\n                    }\n                }\n            }\n            ResultColumn::TableStar { table } => {\n                let i = full_scope\n                    .tables\n                    .iter()\n                    .position(|b| b.matches_qualifier(table))\n                    .ok_or_else(|| CodegenError::UnknownColumn {\n                        name: format!(\"{table}.*\"),\n                    })?;\n                let base = joined_column_offset(full_scope, i)?;\n                // `i` was just found by name in `full_scope.tables`; a miss\n                // here is a planner bug, not an empty expansion (#232).\n                let count = full_scope\n                    .tables\n                    .get(i)\n                    .map(|b| b.schema.columns.len())\n                    .ok_or_else(|| CodegenError::Internal {\n                        reason: format!(\"binding {i} for {table}.* vanished from scope\"),\n                    })?;\n                for idx in 0..count {\n                    regs.push(read_offset(em, reg, base.saturating_add(idx)));\n                }\n            }\n            ResultColumn::Expr { expr, .. } => {\n                // #612: any expression over the group's columns and\n                // aggregates, evaluated against its flushed record.\n                regs.push(compile_value(\n                    em,\n                    reg,\n                    &flush_scope,\n                    &to_record_expr(\n                        &substitute_aggregates(expr, agg_slots, &synthetic_names)?,\n                        full_scope,\n                    )?,\n                )?);\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8242,7 +8382,7 @@
   {
     "id": "codegen_row_select_aggregate_join_project_grouped_result_columns_a4e9b51a",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 812,
+    "line": 1004,
     "decision": "suppressed.is_some_and(|s| s.contains(&name.to_ascii_lowercase()))",
     "conditions": 1,
     "vectors_required": 2,
@@ -8252,8 +8392,28 @@
   {
     "id": "codegen_row_select_aggregate_join_project_grouped_result_columns_726ff23e",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 864,
+    "line": 1056,
     "decision": "contiguous",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_matches_agg_slot_61c5a9f4",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 1088,
+    "decision": "match &slot.call.kind {\n        ExprKind::FunctionCall {\n            tail: None,\n            args: FunctionArgs::List(list),\n            ..\n        } => list.len() < 2,\n        ExprKind::FunctionCall { tail, .. } => tail.is_none(),\n        _ => true,\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_select_aggregate_join_matches_agg_slot_0611369a",
+    "file": "src/codegen/row/select/aggregate/join.rs",
+    "line": 1097,
+    "decision": "!plain",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -8262,7 +8422,7 @@
   {
     "id": "codegen_row_select_aggregate_join_matches_agg_slot_ddfa3547",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 895,
+    "line": 1100,
     "decision": "!name.eq_ignore_ascii_case(&slot.name) || *distinct != slot.eph_cursor.is_some()",
     "conditions": 2,
     "vectors_required": 3,
@@ -8272,7 +8432,7 @@
   {
     "id": "codegen_row_select_aggregate_join_matches_agg_slot_45973014",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 898,
+    "line": 1103,
     "decision": "match (args, &slot.arg) {\n        (FunctionArgs::Star, None) => Ok(true),\n        (FunctionArgs::List(list), None) => Ok(list.is_empty()),\n        (FunctionArgs::List(list), Some(slot_arg)) => {\n            let [arg_expr] = list.as_slice() else {\n                return Ok(false);\n            };\n            Ok(to_record_expr(arg_expr, full_scope)? == to_record_expr(slot_arg, full_scope)?)\n        }\n        (FunctionArgs::Star, Some(_)) => Ok(false),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8282,7 +8442,7 @@
   {
     "id": "codegen_row_select_aggregate_join_resolve_group_order_target_5e5a0415",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 937,
+    "line": 1142,
     "decision": "matches_agg_slot(full_scope, stripped, slot)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8292,7 +8452,7 @@
   {
     "id": "codegen_row_select_aggregate_join_resolve_group_order_target_9fdfceca",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 942,
+    "line": 1147,
     "decision": "match named_result_column(stripped, select, full_scope)? {\n        Some(NamedColumn::Offset(abs, collation)) => {\n            return Ok((GroupOrderKey::Offset(abs), explicit.unwrap_or(collation)));\n        }\n        Some(NamedColumn::Expr(target)) => {\n            let (key, collation) =\n                resolve_group_order_target(select, full_scope, agg_slots, total_width, &target)?;\n            return Ok((key, explicit.unwrap_or(collation)));\n        }\n        None => {}\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8302,7 +8462,7 @@
   {
     "id": "codegen_row_select_aggregate_join_resolve_group_order_target_5a8ea714",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 956,
+    "line": 1161,
     "decision": "let Some(offset) = joined_bare_column_offset(full_scope, stripped)",
     "conditions": 1,
     "vectors_required": 2,
@@ -8312,7 +8472,7 @@
   {
     "id": "codegen_row_select_aggregate_join_substitute_matching_aggregates_94fcb9e3",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 975,
+    "line": 1180,
     "decision": "matches_agg_slot(full_scope, strip_paren(expr), slot)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -8322,7 +8482,7 @@
   {
     "id": "codegen_row_select_aggregate_join_ok_e61d3dd7",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 1025,
+    "line": 1230,
     "decision": "match compile(sql, schemas) {\n            Ok(p) => p,\n            Err(e) => panic!(\"{sql}: expected Ok, got {e:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -8332,7 +8492,7 @@
   {
     "id": "codegen_row_select_aggregate_join_err_text_60f80ce7",
     "file": "src/codegen/row/select/aggregate/join.rs",
-    "line": 1032,
+    "line": 1237,
     "decision": "match compile(sql, schemas) {\n            Ok(p) => panic!(\"{sql}: expected Err, got program {p:?}\"),\n            Err(e) => format!(\"{e:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54672,7 +54832,7 @@
   {
     "id": "storage_row_btree_check_depth_921635ba",
     "file": "src/storage/row/btree.rs",
-    "line": 73,
+    "line": 78,
     "decision": "depth > MAX_BTREE_DEPTH",
     "conditions": 1,
     "vectors_required": 2,
@@ -54682,7 +54842,7 @@
   {
     "id": "storage_row_btree_deref_32b85bf4",
     "file": "src/storage/row/btree.rs",
-    "line": 108,
+    "line": 113,
     "decision": "match self {\n            #[allow(\n                clippy::indexing_slicing,\n                reason = \"start/len are computed from a validated in-bounds slice at construction (reassemble_payload)\"\n            )]\n            Payload::Local { page, start, len } => &page[*start..start.saturating_add(*len)],\n            Payload::Owned(bytes) => bytes,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54692,7 +54852,7 @@
   {
     "id": "storage_row_btree_prev_6a466888",
     "file": "src/storage/row/btree.rs",
-    "line": 265,
+    "line": 270,
     "decision": "!self.positioned_reverse",
     "conditions": 1,
     "vectors_required": 2,
@@ -54702,7 +54862,7 @@
   {
     "id": "storage_row_btree_seek_b88484d8",
     "file": "src/storage/row/btree.rs",
-    "line": 325,
+    "line": 330,
     "decision": "visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -54712,7 +54872,7 @@
   {
     "id": "storage_row_btree_seek_32233a2c",
     "file": "src/storage/row/btree.rs",
-    "line": 338,
+    "line": 343,
     "decision": "match page_type {\n                LEAF_TABLE => {\n                    let cell_ptr_base = header_start.saturating_add(8);\n                    // Leaf cells are stored in rowid-ascending order by\n                    // pointer-array index (see the module's ordering\n                    // invariant), so a binary search over `i` decodes only\n                    // O(log n) cells instead of scanning every cell on the\n                    // page — this matters a lot for repeated seeks (e.g. a\n                    // join probing the same small table per outer row).\n                    let mut lo = 0usize;\n                    let mut hi = num_cells;\n                    while lo < hi {\n                        let mid = lo.saturating_add(hi.saturating_sub(lo) / 2);\n                        let cell_start = read_cell_pointer(\n                            &page,\n                            cell_ptr_offset(cell_ptr_base, mid),\n                            page_num,\n                            mid,\n                        )?;\n                        let (rowid, payload_len, tail_start) =\n                            decode_cell_head(&page, cell_start, page_num)?;\n                        match rowid.cmp(&target_rowid) {\n                            std::cmp::Ordering::Equal => {\n                                self.current = Some(CurrentCell {\n                                    page: Rc::clone(&page),\n                                    page_num,\n                                    tail_start,\n                                    payload_len,\n                                });\n                                return Ok(Some(rowid));\n                            }\n                            std::cmp::Ordering::Less => lo = mid.saturating_add(1),\n                            std::cmp::Ordering::Greater => hi = mid,\n                        }\n                    }\n                    return Ok(None);\n                }\n                INTERIOR_TABLE => {\n                    require_interior_header(&page, header_start, page_num)?;\n                    let cell_ptr_base = header_start.saturating_add(12);\n                    let rightmost = read_u32(&page, header_start.saturating_add(8), page_num)?;\n                    // Interior separator keys are ascending by pointer-array\n                    // index too; binary search for the leftmost `i` with\n                    // `target_rowid <= key(i)` (the child to descend into),\n                    // falling back to `rightmost` when none qualifies —\n                    // same semantics as the old early-break linear scan.\n                    let mut lo = 0usize;\n                    let mut hi = num_cells;\n                    let mut next_page = rightmost;\n                    while lo < hi {\n                        let mid = lo.saturating_add(hi.saturating_sub(lo) / 2);\n                        let cell_start = read_cell_pointer(\n                            &page,\n                            cell_ptr_offset(cell_ptr_base, mid),\n                            page_num,\n                            mid,\n                        )?;\n                        let key_bytes = page.get(cell_start.saturating_add(4)..).ok_or({\n                            BtreeError::InvalidCellPointer {\n                                page_num,\n                                index: mid,\n                            }\n                        })?;\n                        let (key, _) = decode_varint(key_bytes)\n                            .map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;\n                        if target_rowid <= rowid_from_varint(key) {\n                            let child = read_u32(&page, cell_start, page_num)?;\n                            next_page = child;\n                            hi = mid;\n                        } else {\n                            lo = mid.saturating_add(1);\n                        }\n                    }\n                    page_num = next_page;\n                }\n                other => {\n                    return Err(BtreeError::UnexpectedPageType {\n                        page_num,\n                        page_type: other,\n                    })\n                }\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54722,7 +54882,7 @@
   {
     "id": "storage_row_btree_seek_3d6017f2",
     "file": "src/storage/row/btree.rs",
-    "line": 349,
+    "line": 354,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -54732,7 +54892,7 @@
   {
     "id": "storage_row_btree_seek_4353196a",
     "file": "src/storage/row/btree.rs",
-    "line": 359,
+    "line": 364,
     "decision": "match rowid.cmp(&target_rowid) {\n                            std::cmp::Ordering::Equal => {\n                                self.current = Some(CurrentCell {\n                                    page: Rc::clone(&page),\n                                    page_num,\n                                    tail_start,\n                                    payload_len,\n                                });\n                                return Ok(Some(rowid));\n                            }\n                            std::cmp::Ordering::Less => lo = mid.saturating_add(1),\n                            std::cmp::Ordering::Greater => hi = mid,\n                        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54742,7 +54902,7 @@
   {
     "id": "storage_row_btree_seek_3d6017f2_2",
     "file": "src/storage/row/btree.rs",
-    "line": 387,
+    "line": 392,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -54752,7 +54912,7 @@
   {
     "id": "storage_row_btree_seek_5757c39d",
     "file": "src/storage/row/btree.rs",
-    "line": 403,
+    "line": 408,
     "decision": "target_rowid <= rowid_from_varint(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -54762,7 +54922,7 @@
   {
     "id": "storage_row_btree_seek_ge_3d6017f2",
     "file": "src/storage/row/btree.rs",
-    "line": 452,
+    "line": 457,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -54772,7 +54932,7 @@
   {
     "id": "storage_row_btree_seek_ge_7d8613b7",
     "file": "src/storage/row/btree.rs",
-    "line": 456,
+    "line": 461,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -54782,7 +54942,7 @@
   {
     "id": "storage_row_btree_seek_ge_571dac9e",
     "file": "src/storage/row/btree.rs",
-    "line": 469,
+    "line": 474,
     "decision": "key >= target",
     "conditions": 1,
     "vectors_required": 2,
@@ -54792,7 +54952,7 @@
   {
     "id": "storage_row_btree_seek_ge_f05caacc",
     "file": "src/storage/row/btree.rs",
-    "line": 475,
+    "line": 480,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -54802,7 +54962,7 @@
   {
     "id": "storage_row_btree_seek_ge_f933deeb",
     "file": "src/storage/row/btree.rs",
-    "line": 479,
+    "line": 484,
     "decision": "lo < num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -54812,7 +54972,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_b7ea1cc4",
     "file": "src/storage/row/btree.rs",
-    "line": 502,
+    "line": 507,
     "decision": "lo > hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -54822,7 +54982,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_2abe9a94",
     "file": "src/storage/row/btree.rs",
-    "line": 514,
+    "line": 519,
     "decision": "let Some(rowid) = cur",
     "conditions": 1,
     "vectors_required": 2,
@@ -54832,7 +54992,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_b5c3f0a3",
     "file": "src/storage/row/btree.rs",
-    "line": 515,
+    "line": 520,
     "decision": "rowid > to_signed",
     "conditions": 1,
     "vectors_required": 2,
@@ -54842,7 +55002,7 @@
   {
     "id": "storage_row_btree_scan_u64_range_657955eb",
     "file": "src/storage/row/btree.rs",
-    "line": 518,
+    "line": 523,
     "decision": "!f(rowid_to_varint(rowid), self)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -54852,7 +55012,7 @@
   {
     "id": "storage_row_btree_read_page_d01b0d15",
     "file": "src/storage/row/btree.rs",
-    "line": 539,
+    "line": 544,
     "decision": "self.pages_visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -54862,7 +55022,7 @@
   {
     "id": "storage_row_btree_push_page_abf4041c",
     "file": "src/storage/row/btree.rs",
-    "line": 559,
+    "line": 564,
     "decision": "match page_type {\n            LEAF_TABLE => false,\n            INTERIOR_TABLE => true,\n            other => {\n                return Err(BtreeError::UnexpectedPageType {\n                    page_num,\n                    page_type: other,\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54872,7 +55032,7 @@
   {
     "id": "storage_row_btree_push_page_7d8613b7",
     "file": "src/storage/row/btree.rs",
-    "line": 569,
+    "line": 574,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -54882,7 +55042,7 @@
   {
     "id": "storage_row_btree_push_page_7d8613b7_2",
     "file": "src/storage/row/btree.rs",
-    "line": 573,
+    "line": 578,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -54892,7 +55052,7 @@
   {
     "id": "storage_row_btree_push_page_fb38977a",
     "file": "src/storage/row/btree.rs",
-    "line": 586,
+    "line": 591,
     "decision": "reverse",
     "conditions": 1,
     "vectors_required": 2,
@@ -54902,7 +55062,7 @@
   {
     "id": "storage_row_btree_advance_5f10a4b0",
     "file": "src/storage/row/btree.rs",
-    "line": 600,
+    "line": 605,
     "decision": "match self.stack.len() {\n                0 => {\n                    self.current = None;\n                    return Ok(None);\n                }\n                n => n.saturating_sub(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54912,7 +55072,7 @@
   {
     "id": "storage_row_btree_advance_f05caacc",
     "file": "src/storage/row/btree.rs",
-    "line": 618,
+    "line": 623,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -54922,7 +55082,7 @@
   {
     "id": "storage_row_btree_advance_1f53ae14",
     "file": "src/storage/row/btree.rs",
-    "line": 619,
+    "line": 624,
     "decision": "next_cell >= num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -54932,7 +55092,7 @@
   {
     "id": "storage_row_btree_advance_c7a8b5b5",
     "file": "src/storage/row/btree.rs",
-    "line": 627,
+    "line": 632,
     "decision": "next_cell < num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -54942,7 +55102,7 @@
   {
     "id": "storage_row_btree_advance_ac3d3aaf",
     "file": "src/storage/row/btree.rs",
-    "line": 631,
+    "line": 636,
     "decision": "!rightmost_done",
     "conditions": 1,
     "vectors_required": 2,
@@ -54952,7 +55112,7 @@
   {
     "id": "storage_row_btree_advance_rev_5f10a4b0",
     "file": "src/storage/row/btree.rs",
-    "line": 658,
+    "line": 663,
     "decision": "match self.stack.len() {\n                0 => {\n                    self.current = None;\n                    return Ok(None);\n                }\n                n => n.saturating_sub(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -54962,7 +55122,7 @@
   {
     "id": "storage_row_btree_advance_rev_f05caacc",
     "file": "src/storage/row/btree.rs",
-    "line": 670,
+    "line": 675,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -54972,7 +55132,7 @@
   {
     "id": "storage_row_btree_advance_rev_21fb2e6a",
     "file": "src/storage/row/btree.rs",
-    "line": 671,
+    "line": 676,
     "decision": "next_cell == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -54982,7 +55142,7 @@
   {
     "id": "storage_row_btree_advance_rev_ac3d3aaf",
     "file": "src/storage/row/btree.rs",
-    "line": 680,
+    "line": 685,
     "decision": "!rightmost_done",
     "conditions": 1,
     "vectors_required": 2,
@@ -54992,7 +55152,7 @@
   {
     "id": "storage_row_btree_advance_rev_f467dfc9",
     "file": "src/storage/row/btree.rs",
-    "line": 683,
+    "line": 688,
     "decision": "next_cell > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55002,7 +55162,7 @@
   {
     "id": "storage_row_btree_local_payload_size_u64_53403e33",
     "file": "src/storage/row/btree.rs",
-    "line": 782,
+    "line": 787,
     "decision": "is_index",
     "conditions": 1,
     "vectors_required": 2,
@@ -55012,7 +55172,7 @@
   {
     "id": "storage_row_btree_local_payload_size_u64_df8a15f9",
     "file": "src/storage/row/btree.rs",
-    "line": 787,
+    "line": 792,
     "decision": "payload_len <= max_local",
     "conditions": 1,
     "vectors_required": 2,
@@ -55022,7 +55182,7 @@
   {
     "id": "storage_row_btree_local_payload_size_u64_93c702c8",
     "file": "src/storage/row/btree.rs",
-    "line": 798,
+    "line": 803,
     "decision": "k <= max_local",
     "conditions": 1,
     "vectors_required": 2,
@@ -55032,7 +55192,7 @@
   {
     "id": "storage_row_btree_first_overflow_page_19a1ec7a",
     "file": "src/storage/row/btree.rs",
-    "line": 819,
+    "line": 824,
     "decision": "(local_size as u64) < payload_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -55042,7 +55202,7 @@
   {
     "id": "storage_row_btree_free_overflow_chain_1ac5105e",
     "file": "src/storage/row/btree.rs",
-    "line": 843,
+    "line": 848,
     "decision": "overflow_page != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55052,7 +55212,7 @@
   {
     "id": "storage_row_btree_free_overflow_chain_77e19db4",
     "file": "src/storage/row/btree.rs",
-    "line": 845,
+    "line": 850,
     "decision": "*visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -55062,7 +55222,7 @@
   {
     "id": "storage_row_btree_free_overflow_chain_88267fcc",
     "file": "src/storage/row/btree.rs",
-    "line": 850,
+    "line": 855,
     "decision": "!seen.insert(overflow_page)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55072,7 +55232,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_b3a61eaa",
     "file": "src/storage/row/btree.rs",
-    "line": 878,
+    "line": 883,
     "decision": "payload_len > MAX_PAYLOAD_LEN",
     "conditions": 1,
     "vectors_required": 2,
@@ -55082,7 +55242,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_5562a55e",
     "file": "src/storage/row/btree.rs",
-    "line": 891,
+    "line": 896,
     "decision": "local_size as u64 == payload_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -55092,7 +55252,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_36eb150b",
     "file": "src/storage/row/btree.rs",
-    "line": 927,
+    "line": 932,
     "decision": "remaining > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55102,7 +55262,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_60fc8c45",
     "file": "src/storage/row/btree.rs",
-    "line": 928,
+    "line": 933,
     "decision": "overflow_page == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55112,7 +55272,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_4d58f08c",
     "file": "src/storage/row/btree.rs",
-    "line": 931,
+    "line": 936,
     "decision": "!visited_overflow_pages.insert(overflow_page)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55122,7 +55282,7 @@
   {
     "id": "storage_row_btree_reassemble_payload_736e2d4a",
     "file": "src/storage/row/btree.rs",
-    "line": 938,
+    "line": 943,
     "decision": "hops > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -55132,7 +55292,7 @@
   {
     "id": "storage_row_btree_find_leaf_page_b88484d8",
     "file": "src/storage/row/btree.rs",
-    "line": 980,
+    "line": 985,
     "decision": "visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -55142,7 +55302,7 @@
   {
     "id": "storage_row_btree_find_leaf_page_f4615865",
     "file": "src/storage/row/btree.rs",
-    "line": 990,
+    "line": 995,
     "decision": "page_type == LEAF_TABLE",
     "conditions": 1,
     "vectors_required": 2,
@@ -55152,7 +55312,7 @@
   {
     "id": "storage_row_btree_find_leaf_page_f94b61a9",
     "file": "src/storage/row/btree.rs",
-    "line": 992,
+    "line": 997,
     "decision": "page_type == INTERIOR_TABLE",
     "conditions": 1,
     "vectors_required": 2,
@@ -55162,7 +55322,7 @@
   {
     "id": "storage_row_btree_interior_child_for_324cf0cc",
     "file": "src/storage/row/btree.rs",
-    "line": 1024,
+    "line": 1029,
     "decision": "rowid <= rowid_from_varint(key)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55172,7 +55332,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_77e19db4",
     "file": "src/storage/row/btree.rs",
-    "line": 1066,
+    "line": 1071,
     "decision": "*visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -55182,7 +55342,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_8003990a",
     "file": "src/storage/row/btree.rs",
-    "line": 1076,
+    "line": 1081,
     "decision": "match page_type {\n        LEAF_TABLE => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            let ptr_base = header_start.saturating_add(8);\n            for i in 0..num_cells {\n                let ptr_off = cell_ptr_offset(ptr_base, i);\n                let cell_start = read_cell_pointer(&buf, ptr_off, page_num, i)?;\n                let (_, payload_len, tail_start) = decode_cell_head(&buf, cell_start, page_num)?;\n                if let Some(overflow_page) = first_overflow_page(\n                    &buf,\n                    tail_start,\n                    payload_len,\n                    usable_size,\n                    page_num,\n                    false,\n                )? {\n                    free_overflow_chain(pager, page_num, overflow_page, visited)?;\n                }\n            }\n        }\n        INTERIOR_TABLE => {\n            let (entries, rightmost) = collect_interior_entries(&buf, header_start, page_num)?;\n            for (child, _) in &entries {\n                free_btree_pages_inner(pager, *child, usable_size, encoding, visited, child_depth)?;\n            }\n            free_btree_pages_inner(\n                pager,\n                rightmost,\n                usable_size,\n                encoding,\n                visited,\n                child_depth,\n            )?;\n        }\n        t if t == index::LEAF_INDEX => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            let ptr_base = header_start.saturating_add(8);\n            for i in 0..num_cells {\n                let ptr_off = cell_ptr_offset(ptr_base, i);\n                let cell_start = read_cell_pointer(&buf, ptr_off, page_num, i)?;\n                let (payload_len, tail_start) =\n                    index::decode_payload_len(&buf, cell_start, page_num)?;\n                if let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?\n                {\n                    free_overflow_chain(pager, page_num, overflow_page, visited)?;\n                }\n            }\n        }\n        t if t == index::INTERIOR_INDEX => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            let ptr_base = header_start.saturating_add(12);\n            for i in 0..num_cells {\n                let ptr_off = cell_ptr_offset(ptr_base, i);\n                let cell_start = read_cell_pointer(&buf, ptr_off, page_num, i)?;\n                let value_start = cell_start.saturating_add(4);\n                let (payload_len, tail_start) =\n                    index::decode_payload_len(&buf, value_start, page_num)?;\n                if let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?\n                {\n                    free_overflow_chain(pager, page_num, overflow_page, visited)?;\n                }\n            }\n            let (entries, rightmost) = index::collect_index_interior_entries(\n                &*pager,\n                &buf,\n                header_start,\n                page_num,\n                usable_size,\n                encoding,\n            )?;\n            for (child, _, _) in &entries {\n                free_btree_pages_inner(pager, *child, usable_size, encoding, visited, child_depth)?;\n            }\n            free_btree_pages_inner(\n                pager,\n                rightmost,\n                usable_size,\n                encoding,\n                visited,\n                child_depth,\n            )?;\n        }\n        _ => {\n            return Err(BtreeError::UnexpectedPageType {\n                page_num,\n                page_type,\n            })\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55192,7 +55352,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_ff42831d",
     "file": "src/storage/row/btree.rs",
-    "line": 1110,
+    "line": 1115,
     "decision": "t == index::LEAF_INDEX",
     "conditions": 1,
     "vectors_required": 2,
@@ -55202,7 +55362,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_a108a089",
     "file": "src/storage/row/btree.rs",
-    "line": 1125,
+    "line": 1130,
     "decision": "t == index::INTERIOR_INDEX",
     "conditions": 1,
     "vectors_required": 2,
@@ -55212,7 +55372,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_adcff356",
     "file": "src/storage/row/btree.rs",
-    "line": 1084,
+    "line": 1089,
     "decision": "let Some(overflow_page) = first_overflow_page(\n                    &buf,\n                    tail_start,\n                    payload_len,\n                    usable_size,\n                    page_num,\n                    false,\n                )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -55222,7 +55382,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_86369887",
     "file": "src/storage/row/btree.rs",
-    "line": 1118,
+    "line": 1123,
     "decision": "let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -55232,7 +55392,7 @@
   {
     "id": "storage_row_btree_free_btree_pages_inner_86369887_2",
     "file": "src/storage/row/btree.rs",
-    "line": 1134,
+    "line": 1139,
     "decision": "let Some(overflow_page) =\n                    first_overflow_page(&buf, tail_start, payload_len, usable_size, page_num, true)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -55242,7 +55402,7 @@
   {
     "id": "storage_row_btree_count_table_rows_inner_77e19db4",
     "file": "src/storage/row/btree.rs",
-    "line": 1196,
+    "line": 1201,
     "decision": "*visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -55252,7 +55412,7 @@
   {
     "id": "storage_row_btree_count_table_rows_inner_1faeb488",
     "file": "src/storage/row/btree.rs",
-    "line": 1206,
+    "line": 1211,
     "decision": "match page_type {\n        LEAF_TABLE => {\n            let num_cells = read_num_cells(&buf, header_start, page_num)?;\n            #[allow(\n                clippy::cast_possible_wrap,\n                reason = \"num_cells is a page's cell count, always <= u16::MAX by file-format construction\"\n            )]\n            let num_cells = num_cells as i64;\n            *total = total.saturating_add(num_cells);\n        }\n        INTERIOR_TABLE => {\n            let (entries, rightmost) = collect_interior_entries(&buf, header_start, page_num)?;\n            for (child, _) in &entries {\n                count_table_rows_inner(source, *child, visited, total, depth.saturating_add(1))?;\n            }\n            count_table_rows_inner(source, rightmost, visited, total, depth.saturating_add(1))?;\n        }\n        _ => {\n            return Err(BtreeError::UnexpectedPageType {\n                page_num,\n                page_type,\n            })\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55262,7 +55422,7 @@
   {
     "id": "storage_row_btree_collect_leaf_cells_af513832",
     "file": "src/storage/row/btree.rs",
-    "line": 1255,
+    "line": 1260,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -55272,7 +55432,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_ae549b74",
     "file": "src/storage/row/btree.rs",
-    "line": 1286,
+    "line": 1291,
     "decision": "cell_rowid == rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -55282,7 +55442,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_56d3df42",
     "file": "src/storage/row/btree.rs",
-    "line": 1289,
+    "line": 1294,
     "decision": "cell_rowid > rowid && insert_pos == num_cells",
     "conditions": 2,
     "vectors_required": 3,
@@ -55292,7 +55452,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_af513832",
     "file": "src/storage/row/btree.rs",
-    "line": 1296,
+    "line": 1301,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -55302,7 +55462,7 @@
   {
     "id": "storage_row_btree_scan_leaf_cells_c3fa768c",
     "file": "src/storage/row/btree.rs",
-    "line": 1297,
+    "line": 1302,
     "decision": "cell_end > buf.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -55312,7 +55472,7 @@
   {
     "id": "storage_row_btree_find_leaf_cell_f5b401b0",
     "file": "src/storage/row/btree.rs",
-    "line": 1323,
+    "line": 1328,
     "decision": "cell_rowid != rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -55322,7 +55482,7 @@
   {
     "id": "storage_row_btree_find_leaf_cell_19a1ec7a",
     "file": "src/storage/row/btree.rs",
-    "line": 1327,
+    "line": 1332,
     "decision": "(local_size as u64) < payload_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -55332,7 +55492,7 @@
   {
     "id": "storage_row_btree_write_page_common_9f97d939",
     "file": "src/storage/row/btree.rs",
-    "line": 1472,
+    "line": 1477,
     "decision": "needed > usable",
     "conditions": 1,
     "vectors_required": 2,
@@ -55342,7 +55502,7 @@
   {
     "id": "storage_row_btree_write_page_common_3b40d643",
     "file": "src/storage/row/btree.rs",
-    "line": 1501,
+    "line": 1506,
     "decision": "*off >= 65536",
     "conditions": 1,
     "vectors_required": 2,
@@ -55352,7 +55512,7 @@
   {
     "id": "storage_row_btree_write_page_common_0794c5c8",
     "file": "src/storage/row/btree.rs",
-    "line": 1520,
+    "line": 1525,
     "decision": "content_end >= 65536",
     "conditions": 1,
     "vectors_required": 2,
@@ -55362,7 +55522,7 @@
   {
     "id": "storage_row_btree_read_content_start_a5b1bbc4",
     "file": "src/storage/row/btree.rs",
-    "line": 1577,
+    "line": 1582,
     "decision": "v == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55372,7 +55532,7 @@
   {
     "id": "storage_row_btree_write_content_start_4730eeed",
     "file": "src/storage/row/btree.rs",
-    "line": 1586,
+    "line": 1591,
     "decision": "value >= 65536",
     "conditions": 1,
     "vectors_required": 2,
@@ -55382,7 +55542,7 @@
   {
     "id": "storage_row_btree_walk_freeblocks_1108b805",
     "file": "src/storage/row/btree.rs",
-    "line": 1633,
+    "line": 1638,
     "decision": "off != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55392,7 +55552,7 @@
   {
     "id": "storage_row_btree_walk_freeblocks_907647a7",
     "file": "src/storage/row/btree.rs",
-    "line": 1635,
+    "line": 1640,
     "decision": "n > MAX_FREEBLOCKS",
     "conditions": 1,
     "vectors_required": 2,
@@ -55402,7 +55562,7 @@
   {
     "id": "storage_row_btree_add_freeblock_d839bf34",
     "file": "src/storage/row/btree.rs",
-    "line": 1679,
+    "line": 1684,
     "decision": "insert_pos > 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55412,7 +55572,7 @@
   {
     "id": "storage_row_btree_add_freeblock_7486b092",
     "file": "src/storage/row/btree.rs",
-    "line": 1680,
+    "line": 1685,
     "decision": "let Some(&(prev_off, prev_size)) = blocks.get(insert_pos.saturating_sub(1))",
     "conditions": 1,
     "vectors_required": 2,
@@ -55422,7 +55582,7 @@
   {
     "id": "storage_row_btree_add_freeblock_fb958b9e",
     "file": "src/storage/row/btree.rs",
-    "line": 1681,
+    "line": 1686,
     "decision": "prev_off.saturating_add(prev_size) == new_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -55432,7 +55592,7 @@
   {
     "id": "storage_row_btree_add_freeblock_dec9e257",
     "file": "src/storage/row/btree.rs",
-    "line": 1689,
+    "line": 1694,
     "decision": "let Some(&(next_off, next_size)) = blocks.get(insert_pos)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55442,7 +55602,7 @@
   {
     "id": "storage_row_btree_add_freeblock_fa929836",
     "file": "src/storage/row/btree.rs",
-    "line": 1690,
+    "line": 1695,
     "decision": "new_start.saturating_add(new_size) == next_off",
     "conditions": 1,
     "vectors_required": 2,
@@ -55452,7 +55612,7 @@
   {
     "id": "storage_row_btree_splice_insert_cell_76dceda3",
     "file": "src/storage/row/btree.rs",
-    "line": 1721,
+    "line": 1726,
     "decision": "content_start < ptr_end || content_start.saturating_sub(ptr_end) < needed",
     "conditions": 2,
     "vectors_required": 3,
@@ -55462,7 +55622,7 @@
   {
     "id": "storage_row_btree_replace_leaf_cell_same_len_cc800d69",
     "file": "src/storage/row/btree.rs",
-    "line": 1774,
+    "line": 1779,
     "decision": "cell_end.saturating_sub(cell_start) != new_cell.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -55472,7 +55632,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_2567997a",
     "file": "src/storage/row/btree.rs",
-    "line": 1790,
+    "line": 1795,
     "decision": "index >= num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -55482,7 +55642,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_93677d86",
     "file": "src/storage/row/btree.rs",
-    "line": 1798,
+    "line": 1803,
     "decision": "has_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -55492,7 +55652,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_af513832",
     "file": "src/storage/row/btree.rs",
-    "line": 1808,
+    "line": 1813,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -55502,7 +55662,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_5498646f",
     "file": "src/storage/row/btree.rs",
-    "line": 1820,
+    "line": 1825,
     "decision": "let Some(slice) = buf.get_mut(cell_start..cell_end)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55512,7 +55672,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_b992bc34",
     "file": "src/storage/row/btree.rs",
-    "line": 1825,
+    "line": 1830,
     "decision": "cell_start == content_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -55522,7 +55682,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_a3c31294",
     "file": "src/storage/row/btree.rs",
-    "line": 1828,
+    "line": 1833,
     "decision": "let Some(pos) = blocks.iter().position(|&(o, _)| o == new_content_start)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55532,7 +55692,7 @@
   {
     "id": "storage_row_btree_splice_delete_cell_7975dbd9",
     "file": "src/storage/row/btree.rs",
-    "line": 1834,
+    "line": 1839,
     "decision": "cell_len < MIN_FREEBLOCK_SIZE",
     "conditions": 1,
     "vectors_required": 2,
@@ -55542,7 +55702,7 @@
   {
     "id": "storage_row_btree_page1_header_start_dec9c314",
     "file": "src/storage/row/btree.rs",
-    "line": 1851,
+    "line": 1856,
     "decision": "page_num == 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -55552,7 +55712,7 @@
   {
     "id": "storage_row_btree_require_interior_header_2fd27b70",
     "file": "src/storage/row/btree.rs",
-    "line": 1889,
+    "line": 1894,
     "decision": "page.len() < header_start.saturating_add(12)",
     "conditions": 1,
     "vectors_required": 2,
@@ -55562,7 +55722,7 @@
   {
     "id": "storage_row_btree_text_cf9777d8",
     "file": "src/storage/row/btree.rs",
-    "line": 2029,
+    "line": 2034,
     "decision": "match v {\n            Value::Text(s) => s,\n            other => panic!(\"expected text, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55572,7 +55732,7 @@
   {
     "id": "storage_row_btree_int_50ac411a",
     "file": "src/storage/row/btree.rs",
-    "line": 2036,
+    "line": 2041,
     "decision": "match v {\n            Value::Integer(i) => *i,\n            other => panic!(\"expected integer, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55582,7 +55742,7 @@
   {
     "id": "storage_row_btree_blob_0fd307c4",
     "file": "src/storage/row/btree.rs",
-    "line": 2043,
+    "line": 2048,
     "decision": "match v {\n            Value::Blob(b) => b,\n            other => panic!(\"expected blob, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55592,7 +55752,7 @@
   {
     "id": "storage_row_btree_table_multipage_full_scan_matches_oracle_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2083,
+    "line": 2088,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -55602,7 +55762,7 @@
   {
     "id": "storage_row_btree_table_multipage_last_and_prev_walk_descending_rowid_order_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2129,
+    "line": 2134,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -55612,7 +55772,7 @@
   {
     "id": "storage_row_btree_table_multipage_last_matches_full_scans_final_row_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2158,
+    "line": 2163,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -55622,7 +55782,7 @@
   {
     "id": "storage_row_btree_table_single_page_seek_binary_search_on_small_leaf_c6c2d2df",
     "file": "src/storage/row/btree.rs",
-    "line": 2242,
+    "line": 2247,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -55632,7 +55792,7 @@
   {
     "id": "storage_row_btree_sha256_of_8adec907",
     "file": "src/storage/row/btree.rs",
-    "line": 2524,
+    "line": 2529,
     "decision": "msg.len() % 64 != 56",
     "conditions": 1,
     "vectors_required": 2,
@@ -55642,7 +55802,7 @@
   {
     "id": "storage_row_btree_encode_varint_for_test_885fe06a",
     "file": "src/storage/row/btree.rs",
-    "line": 2731,
+    "line": 2736,
     "decision": "value < 0x80",
     "conditions": 1,
     "vectors_required": 2,
@@ -55652,7 +55812,7 @@
   {
     "id": "storage_row_btree_encode_varint_for_test_c6634d1d",
     "file": "src/storage/row/btree.rs",
-    "line": 2739,
+    "line": 2744,
     "decision": "value == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55662,7 +55822,7 @@
   {
     "id": "storage_row_btree_encode_varint_for_test_832a894a",
     "file": "src/storage/row/btree.rs",
-    "line": 2745,
+    "line": 2750,
     "decision": "i + 1 == chunks.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -55672,7 +55832,7 @@
   {
     "id": "storage_row_btree_local_payload_borrows_from_the_page_instead_of_copying_a3f083e9",
     "file": "src/storage/row/btree.rs",
-    "line": 2837,
+    "line": 2842,
     "decision": "match &row.payload {\n            Payload::Local { page, .. } => {\n                assert!(\n                    Rc::strong_count(page) >= 2,\n                    \"expected the row to share the page's Rc, not hold the only reference\"\n                );\n            }\n            Payload::Owned(_) => panic!(\"expected a borrowed Local payload, got an Owned copy\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55692,7 +55852,7 @@
   {
     "id": "storage_row_btree_index_seek_f05caacc",
     "file": "src/storage/row/btree/index.rs",
-    "line": 191,
+    "line": 198,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55702,7 +55862,7 @@
   {
     "id": "storage_row_btree_index_seek_e36c022c",
     "file": "src/storage/row/btree/index.rs",
-    "line": 197,
+    "line": 204,
     "decision": "i < num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -55712,7 +55872,7 @@
   {
     "id": "storage_row_btree_index_binary_search_page_3d6017f2",
     "file": "src/storage/row/btree/index.rs",
-    "line": 223,
+    "line": 230,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -55722,7 +55882,7 @@
   {
     "id": "storage_row_btree_index_binary_search_page_7d8613b7",
     "file": "src/storage/row/btree/index.rs",
-    "line": 225,
+    "line": 232,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55732,7 +55892,7 @@
   {
     "id": "storage_row_btree_index_binary_search_page_cbc99df5",
     "file": "src/storage/row/btree/index.rs",
-    "line": 232,
+    "line": 239,
     "decision": "ordering != Ordering::Less",
     "conditions": 1,
     "vectors_required": 2,
@@ -55742,7 +55902,7 @@
   {
     "id": "storage_row_btree_index_read_page_d01b0d15",
     "file": "src/storage/row/btree/index.rs",
-    "line": 243,
+    "line": 250,
     "decision": "self.pages_visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -55752,7 +55912,7 @@
   {
     "id": "storage_row_btree_index_push_page_97b9adca",
     "file": "src/storage/row/btree/index.rs",
-    "line": 257,
+    "line": 264,
     "decision": "match page_type {\n            LEAF_INDEX => false,\n            INTERIOR_INDEX => true,\n            other => {\n                return Err(BtreeError::UnexpectedPageType {\n                    page_num,\n                    page_type: other,\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55762,7 +55922,7 @@
   {
     "id": "storage_row_btree_index_push_page_7d8613b7",
     "file": "src/storage/row/btree/index.rs",
-    "line": 267,
+    "line": 274,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55772,7 +55932,7 @@
   {
     "id": "storage_row_btree_index_push_page_7d8613b7_2",
     "file": "src/storage/row/btree/index.rs",
-    "line": 271,
+    "line": 278,
     "decision": "is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55782,7 +55942,7 @@
   {
     "id": "storage_row_btree_index_advance_a9b71959",
     "file": "src/storage/row/btree/index.rs",
-    "line": 297,
+    "line": 304,
     "decision": "match self.stack.len() {\n                0 => return Ok(None),\n                n => n.saturating_sub(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55792,7 +55952,7 @@
   {
     "id": "storage_row_btree_index_advance_f05caacc",
     "file": "src/storage/row/btree/index.rs",
-    "line": 306,
+    "line": 313,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55802,7 +55962,7 @@
   {
     "id": "storage_row_btree_index_advance_d28761ac",
     "file": "src/storage/row/btree/index.rs",
-    "line": 307,
+    "line": 314,
     "decision": "step >= num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -55812,7 +55972,7 @@
   {
     "id": "storage_row_btree_index_advance_88102777",
     "file": "src/storage/row/btree/index.rs",
-    "line": 316,
+    "line": 323,
     "decision": "step > total_steps",
     "conditions": 1,
     "vectors_required": 2,
@@ -55822,7 +55982,7 @@
   {
     "id": "storage_row_btree_index_advance_28e851ac",
     "file": "src/storage/row/btree/index.rs",
-    "line": 321,
+    "line": 328,
     "decision": "step == total_steps",
     "conditions": 1,
     "vectors_required": 2,
@@ -55832,7 +55992,7 @@
   {
     "id": "storage_row_btree_index_advance_da440e11",
     "file": "src/storage/row/btree/index.rs",
-    "line": 323,
+    "line": 330,
     "decision": "step % 2 == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55842,7 +56002,7 @@
   {
     "id": "storage_row_btree_index_push_page_desc_22b72136",
     "file": "src/storage/row/btree/index.rs",
-    "line": 345,
+    "line": 352,
     "decision": "frame.is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55852,7 +56012,7 @@
   {
     "id": "storage_row_btree_index_advance_desc_a9b71959",
     "file": "src/storage/row/btree/index.rs",
-    "line": 371,
+    "line": 378,
     "decision": "match self.stack.len() {\n                0 => return Ok(None),\n                n => n.saturating_sub(1),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55862,7 +56022,7 @@
   {
     "id": "storage_row_btree_index_advance_desc_f05caacc",
     "file": "src/storage/row/btree/index.rs",
-    "line": 380,
+    "line": 387,
     "decision": "!is_interior",
     "conditions": 1,
     "vectors_required": 2,
@@ -55872,7 +56032,7 @@
   {
     "id": "storage_row_btree_index_advance_desc_913aeed6",
     "file": "src/storage/row/btree/index.rs",
-    "line": 381,
+    "line": 388,
     "decision": "step == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55882,7 +56042,7 @@
   {
     "id": "storage_row_btree_index_advance_desc_913aeed6_2",
     "file": "src/storage/row/btree/index.rs",
-    "line": 390,
+    "line": 397,
     "decision": "step == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55892,7 +56052,7 @@
   {
     "id": "storage_row_btree_index_advance_desc_73c1b8c2",
     "file": "src/storage/row/btree/index.rs",
-    "line": 396,
+    "line": 403,
     "decision": "a % 2 == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -55902,7 +56062,7 @@
   {
     "id": "storage_row_btree_index_advance_desc_9e2bef53",
     "file": "src/storage/row/btree/index.rs",
-    "line": 398,
+    "line": 405,
     "decision": "child_index == num_cells",
     "conditions": 1,
     "vectors_required": 2,
@@ -55912,7 +56072,7 @@
   {
     "id": "storage_row_btree_index_value_rank_2881d442",
     "file": "src/storage/row/btree/index.rs",
-    "line": 504,
+    "line": 513,
     "decision": "match v {\n        Value::Null => 0,\n        Value::Integer(_) | Value::Real(_) => 1,\n        Value::Text(_) => 2,\n        Value::Blob(_) => 3,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55922,7 +56082,7 @@
   {
     "id": "storage_row_btree_index_compare_values_6d9499df",
     "file": "src/storage/row/btree/index.rs",
-    "line": 514,
+    "line": 523,
     "decision": "ra != rb",
     "conditions": 1,
     "vectors_required": 2,
@@ -55930,10 +56090,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "storage_row_btree_index_compare_values_5da25b6c",
+    "id": "storage_row_btree_index_compare_values_4132ddf7",
     "file": "src/storage/row/btree/index.rs",
-    "line": 517,
-    "decision": "match (a, b) {\n        (Value::Null, Value::Null) => Ordering::Equal,\n        (Value::Integer(x), Value::Integer(y)) => x.cmp(y),\n        (Value::Real(x), Value::Real(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),\n        (Value::Integer(x), Value::Real(y)) => {\n            (*x as f64).partial_cmp(y).unwrap_or(Ordering::Equal)\n        }\n        (Value::Real(x), Value::Integer(y)) => {\n            x.partial_cmp(&(*y as f64)).unwrap_or(Ordering::Equal)\n        }\n        (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),\n        (Value::Blob(x), Value::Blob(y)) => x.cmp(y),\n        _ => Ordering::Equal, // unreachable: value_rank already separated these\n    }",
+    "line": 526,
+    "decision": "match (a, b) {\n        (Value::Null, Value::Null) => Ordering::Equal,\n        (Value::Integer(x), Value::Integer(y)) => x.cmp(y),\n        (Value::Real(x), Value::Real(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),\n        // Exact: through `f64`, 2^53 + 1 ties with 2^53.0 and the index\n        // ends up out of order for sqlite3.\n        (Value::Integer(x), Value::Real(y)) => compare_int_real(*x, *y),\n        (Value::Real(x), Value::Integer(y)) => compare_int_real(*y, *x).reverse(),\n        (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),\n        (Value::Blob(x), Value::Blob(y)) => x.cmp(y),\n        _ => Ordering::Equal, // unreachable: value_rank already separated these\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -55942,7 +56102,7 @@
   {
     "id": "storage_row_btree_index_compare_keys_by_da126b87",
     "file": "src/storage/row/btree/index.rs",
-    "line": 547,
+    "line": 554,
     "decision": "match (x, y) {\n            (Value::Text(x), Value::Text(y)) => key.collation.compare_text(x, y),\n            _ => compare_values(x, y),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -55952,7 +56112,7 @@
   {
     "id": "storage_row_btree_index_compare_keys_by_ba8f1ec8",
     "file": "src/storage/row/btree/index.rs",
-    "line": 551,
+    "line": 558,
     "decision": "c != Ordering::Equal",
     "conditions": 1,
     "vectors_required": 2,
@@ -55962,7 +56122,7 @@
   {
     "id": "storage_row_btree_index_compare_keys_by_90d95bef",
     "file": "src/storage/row/btree/index.rs",
-    "line": 552,
+    "line": 559,
     "decision": "key.desc",
     "conditions": 1,
     "vectors_required": 2,
@@ -55972,7 +56132,7 @@
   {
     "id": "storage_row_btree_index_decode_value_cell_af513832",
     "file": "src/storage/row/btree/index.rs",
-    "line": 653,
+    "line": 660,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -55982,7 +56142,7 @@
   {
     "id": "storage_row_btree_index_value_cell_len_af513832",
     "file": "src/storage/row/btree/index.rs",
-    "line": 688,
+    "line": 695,
     "decision": "has_overflow",
     "conditions": 1,
     "vectors_required": 2,
@@ -55992,7 +56152,7 @@
   {
     "id": "storage_row_btree_index_search_index_leaf_3d6017f2",
     "file": "src/storage/row/btree/index.rs",
-    "line": 721,
+    "line": 728,
     "decision": "lo < hi",
     "conditions": 1,
     "vectors_required": 2,
@@ -56002,7 +56162,7 @@
   {
     "id": "storage_row_btree_index_search_index_leaf_ffe8e40e",
     "file": "src/storage/row/btree/index.rs",
-    "line": 734,
+    "line": 741,
     "decision": "match compare_keys_by(key, &decoded.0, desc) {\n            Ordering::Equal => return Ok(LeafSearch::Found(mid, decoded)),\n            Ordering::Less => hi = mid,\n            Ordering::Greater => lo = mid.saturating_add(1),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -56012,7 +56172,7 @@
   {
     "id": "storage_row_btree_index_descend_index_tree_b88484d8",
     "file": "src/storage/row/btree/index.rs",
-    "line": 796,
+    "line": 803,
     "decision": "visited > MAX_PAGES_VISITED",
     "conditions": 1,
     "vectors_required": 2,
@@ -56022,7 +56182,7 @@
   {
     "id": "storage_row_btree_index_descend_index_tree_3e2a0607",
     "file": "src/storage/row/btree/index.rs",
-    "line": 806,
+    "line": 813,
     "decision": "page_type == LEAF_INDEX",
     "conditions": 1,
     "vectors_required": 2,
@@ -56032,7 +56192,7 @@
   {
     "id": "storage_row_btree_index_descend_index_tree_2e9b5930",
     "file": "src/storage/row/btree/index.rs",
-    "line": 811,
+    "line": 818,
     "decision": "page_type == INTERIOR_INDEX",
     "conditions": 1,
     "vectors_required": 2,
@@ -56042,7 +56202,7 @@
   {
     "id": "storage_row_btree_index_descend_index_tree_209de0b6",
     "file": "src/storage/row/btree/index.rs",
-    "line": 820,
+    "line": 827,
     "decision": "let Some(entry_index) = entries.iter().position(|(_, entry_key, _)| {\n                compare_keys_by(key, entry_key, desc) == Ordering::Equal\n            })",
     "conditions": 1,
     "vectors_required": 2,
@@ -56052,7 +56212,7 @@
   {
     "id": "storage_row_btree_index_descend_index_tree_ac8cb519",
     "file": "src/storage/row/btree/index.rs",
-    "line": 839,
+    "line": 846,
     "decision": "compare_keys_by(key, entry_key, desc) == Ordering::Less",
     "conditions": 1,
     "vectors_required": 2,
@@ -56062,7 +56222,7 @@
   {
     "id": "storage_row_btree_index_split_median_by_bytes_57e58d39",
     "file": "src/storage/row/btree/index.rs",
-    "line": 869,
+    "line": 876,
     "decision": "worst <= best.0",
     "conditions": 1,
     "vectors_required": 2,
@@ -56072,7 +56232,7 @@
   {
     "id": "storage_row_btree_index_text_cf9777d8",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1001,
+    "line": 1020,
     "decision": "match v {\n            Value::Text(s) => s,\n            other => panic!(\"expected text, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -56082,7 +56242,7 @@
   {
     "id": "storage_row_btree_index_int_50ac411a",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1008,
+    "line": 1027,
     "decision": "match v {\n            Value::Integer(i) => *i,\n            other => panic!(\"expected integer, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -56092,7 +56252,7 @@
   {
     "id": "storage_row_btree_index_secondary_index_walk_matches_oracle_binary_order_c6c2d2df",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1023,
+    "line": 1042,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -56102,7 +56262,7 @@
   {
     "id": "storage_row_btree_index_secondary_index_last_prev_matches_reversed_forward_walk_c6c2d2df",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1058,
+    "line": 1077,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -56112,7 +56272,7 @@
   {
     "id": "storage_row_btree_index_secondary_index_last_prev_matches_reversed_forward_walk_c6c2d2df_2",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1066,
+    "line": 1085,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -56122,7 +56282,7 @@
   {
     "id": "storage_row_btree_index_secondary_index_seek_between_keys_matches_full_scan_and_next_continues_c6c2d2df",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1098,
+    "line": 1117,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -56132,7 +56292,7 @@
   {
     "id": "storage_row_btree_index_without_rowid_table_is_readable_as_index_btree_c6c2d2df",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1201,
+    "line": 1220,
     "decision": "let Some(r) = row",
     "conditions": 1,
     "vectors_required": 2,
@@ -56142,7 +56302,7 @@
   {
     "id": "storage_row_btree_index_without_rowid_table_is_readable_as_index_btree_559109f7",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1217,
+    "line": 1236,
     "decision": "idx < expect_order.len() && text(&key[0]) == expect_order[idx]",
     "conditions": 2,
     "vectors_required": 3,
@@ -56152,7 +56312,7 @@
   {
     "id": "storage_row_btree_index_index_local_payload_borrows_from_the_page_instead_of_copying_a3f083e9",
     "file": "src/storage/row/btree/index.rs",
-    "line": 1238,
+    "line": 1257,
     "decision": "match &row.payload {\n            Payload::Local { page, .. } => {\n                assert!(\n                    Rc::strong_count(page) >= 2,\n                    \"expected the row to share the page's Rc, not hold the only reference\"\n                );\n            }\n            Payload::Owned(_) => panic!(\"expected a borrowed Local payload, got an Owned copy\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57880,10 +58040,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "storage_row_integrity_compare_values_772df2bb",
+    "id": "storage_row_integrity_compare_values_2a858ccf",
     "file": "src/storage/row/integrity.rs",
-    "line": 392,
-    "decision": "match (a, b) {\n        (Value::Null, Value::Null) => Ordering::Equal,\n        (Value::Null, _) => Ordering::Less,\n        (_, Value::Null) => Ordering::Greater,\n        (Value::Integer(x), Value::Integer(y)) => x.cmp(y),\n        (Value::Real(x), Value::Real(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),\n        (Value::Integer(x), Value::Real(y)) => {\n            (*x as f64).partial_cmp(y).unwrap_or(Ordering::Equal)\n        }\n        (Value::Real(x), Value::Integer(y)) => {\n            x.partial_cmp(&(*y as f64)).unwrap_or(Ordering::Equal)\n        }\n        (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),\n        (Value::Blob(x), Value::Blob(y)) => x.cmp(y),\n        _ => Ordering::Equal,\n    }",
+    "line": 393,
+    "decision": "match (a, b) {\n        (Value::Null, Value::Null) => Ordering::Equal,\n        (Value::Null, _) => Ordering::Less,\n        (_, Value::Null) => Ordering::Greater,\n        (Value::Integer(x), Value::Integer(y)) => x.cmp(y),\n        (Value::Real(x), Value::Real(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),\n        (Value::Integer(x), Value::Real(y)) => compare_int_real(*x, *y),\n        (Value::Real(x), Value::Integer(y)) => compare_int_real(*y, *x).reverse(),\n        (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),\n        (Value::Blob(x), Value::Blob(y)) => x.cmp(y),\n        _ => Ordering::Equal,\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -57892,7 +58052,7 @@
   {
     "id": "storage_row_integrity_check_freelist_8a72fd54",
     "file": "src/storage/row/integrity.rs",
-    "line": 415,
+    "line": 412,
     "decision": "header.freelist_trunk_page == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -57902,7 +58062,7 @@
   {
     "id": "storage_row_integrity_check_freelist_cc470706",
     "file": "src/storage/row/integrity.rs",
-    "line": 416,
+    "line": 413,
     "decision": "header.freelist_page_count != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -57912,7 +58072,7 @@
   {
     "id": "storage_row_integrity_check_freelist_ccf8b9e2",
     "file": "src/storage/row/integrity.rs",
-    "line": 429,
+    "line": 426,
     "decision": "trunk != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -57922,7 +58082,7 @@
   {
     "id": "storage_row_integrity_check_freelist_3225abc2",
     "file": "src/storage/row/integrity.rs",
-    "line": 431,
+    "line": 428,
     "decision": "hops > max_hops",
     "conditions": 1,
     "vectors_required": 2,
@@ -57932,7 +58092,7 @@
   {
     "id": "storage_row_integrity_check_freelist_d8800eb6",
     "file": "src/storage/row/integrity.rs",
-    "line": 437,
+    "line": 434,
     "decision": "trunk > header.page_count || !seen_trunks.insert(trunk)",
     "conditions": 2,
     "vectors_required": 3,
@@ -57942,7 +58102,7 @@
   {
     "id": "storage_row_integrity_check_freelist_8670807e",
     "file": "src/storage/row/integrity.rs",
-    "line": 443,
+    "line": 440,
     "decision": "match source.read_page(trunk) {\n            Ok(b) => b,\n            Err(e) => {\n                problems.push(format!(\"reading freelist trunk page {trunk}: {e}\"));\n                break;\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57952,7 +58112,7 @@
   {
     "id": "storage_row_integrity_check_freelist_4f9f3329",
     "file": "src/storage/row/integrity.rs",
-    "line": 450,
+    "line": 447,
     "decision": "match TrunkPage::parse(&buf) {\n            Ok(p) => p,\n            Err(e) => {\n                problems.push(format!(\"parsing freelist trunk page {trunk}: {e}\"));\n                break;\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -57962,7 +58122,7 @@
   {
     "id": "storage_row_integrity_check_freelist_97560fcb",
     "file": "src/storage/row/integrity.rs",
-    "line": 458,
+    "line": 455,
     "decision": "*leaf == 0 || *leaf > header.page_count",
     "conditions": 2,
     "vectors_required": 3,
@@ -57972,7 +58132,7 @@
   {
     "id": "storage_row_integrity_check_freelist_22f322aa",
     "file": "src/storage/row/integrity.rs",
-    "line": 467,
+    "line": 464,
     "decision": "total != header.freelist_page_count",
     "conditions": 1,
     "vectors_required": 2,
@@ -59410,9 +59570,49 @@
     "wildcard_risk": false
   },
   {
+    "id": "storage_row_record_decode_compare_serial_value_a6d52f1d",
+    "file": "src/storage/row/record/decode.rs",
+    "line": 334,
+    "decision": "let Value::Integer(other) = other",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "storage_row_record_decode_compare_serial_value_8318c36c",
+    "file": "src/storage/row/record/decode.rs",
+    "line": 335,
+    "decision": "let Some(own) = integer_at(serial_type, buf, pos)?",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "storage_row_record_decode_integer_at_62928cba",
+    "file": "src/storage/row/record/decode.rs",
+    "line": 346,
+    "decision": "match serial_type {\n        1..=4 => serial_type_len(serial_type),\n        5 => 6,\n        6 => 8,\n        8 => return Ok(Some(0)),\n        9 => return Ok(Some(1)),\n        _ => return Ok(None),\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "storage_row_record_decode_integer_at_9eb817f7",
+    "file": "src/storage/row/record/decode.rs",
+    "line": 356,
+    "decision": "negative",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "storage_row_record_decode_compare_record_561b05cd",
     "file": "src/storage/row/record/decode.rs",
-    "line": 348,
+    "line": 374,
     "decision": "header_len < n",
     "conditions": 1,
     "vectors_required": 2,
@@ -59422,7 +59622,7 @@
   {
     "id": "storage_row_record_decode_compare_record_53ec3529",
     "file": "src/storage/row/record/decode.rs",
-    "line": 357,
+    "line": 383,
     "decision": "pos < header_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -59432,7 +59632,7 @@
   {
     "id": "storage_row_record_decode_compare_record_129f7f70",
     "file": "src/storage/row/record/decode.rs",
-    "line": 359,
+    "line": 385,
     "decision": "pos.saturating_add(len) > header_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -59442,7 +59642,7 @@
   {
     "id": "storage_row_record_decode_compare_record_981eba1d",
     "file": "src/storage/row/record/decode.rs",
-    "line": 366,
+    "line": 392,
     "decision": "let Some(other) = target.get(columns)",
     "conditions": 1,
     "vectors_required": 2,
@@ -59452,7 +59652,7 @@
   {
     "id": "storage_row_record_decode_compare_record_55b4a5aa",
     "file": "src/storage/row/record/decode.rs",
-    "line": 368,
+    "line": 394,
     "decision": "match other {\n                Value::Text(text) if key.collation != Collation::Binary => {\n                    match decode_serial_value(serial_type, payload, body_pos, encoding)?.0 {\n                        Value::Text(own) => key.collation.compare_text(&own, text),\n                        own => values(&own, other),\n                    }\n                }\n                _ => compare_serial_value(serial_type, payload, body_pos, encoding, other, values)?,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -59462,7 +59662,7 @@
   {
     "id": "storage_row_record_decode_compare_record_2fa9d1f4",
     "file": "src/storage/row/record/decode.rs",
-    "line": 369,
+    "line": 395,
     "decision": "key.collation != Collation::Binary",
     "conditions": 1,
     "vectors_required": 2,
@@ -59472,7 +59672,7 @@
   {
     "id": "storage_row_record_decode_compare_record_d10dc579",
     "file": "src/storage/row/record/decode.rs",
-    "line": 370,
+    "line": 396,
     "decision": "match decode_serial_value(serial_type, payload, body_pos, encoding)?.0 {\n                        Value::Text(own) => key.collation.compare_text(&own, text),\n                        own => values(&own, other),\n                    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -59482,7 +59682,7 @@
   {
     "id": "storage_row_record_decode_compare_record_3684e8ff",
     "file": "src/storage/row/record/decode.rs",
-    "line": 377,
+    "line": 403,
     "decision": "!ordering.is_eq()",
     "conditions": 1,
     "vectors_required": 2,
@@ -59492,7 +59692,7 @@
   {
     "id": "storage_row_record_decode_compare_record_90d95bef",
     "file": "src/storage/row/record/decode.rs",
-    "line": 378,
+    "line": 404,
     "decision": "key.desc",
     "conditions": 1,
     "vectors_required": 2,
@@ -59502,7 +59702,7 @@
   {
     "id": "storage_row_record_decode_decode_varint_at_4eaa2f15",
     "file": "src/storage/row/record/decode.rs",
-    "line": 398,
+    "line": 424,
     "decision": "let Some(&byte) = buf.get(pos)",
     "conditions": 1,
     "vectors_required": 2,
@@ -59512,7 +59712,7 @@
   {
     "id": "storage_row_record_decode_decode_varint_at_5de9fb5b",
     "file": "src/storage/row/record/decode.rs",
-    "line": 399,
+    "line": 425,
     "decision": "byte < 0x80",
     "conditions": 1,
     "vectors_required": 2,
@@ -59522,7 +59722,7 @@
   {
     "id": "storage_row_record_decode_decode_varint_slow_197320f3",
     "file": "src/storage/row/record/decode.rs",
-    "line": 410,
+    "line": 436,
     "decision": "match e {\n        RecordError::UnexpectedEof { offset } => RecordError::UnexpectedEof {\n            offset: pos.saturating_add(offset),\n        },\n        other => other,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -59532,7 +59732,7 @@
   {
     "id": "storage_row_record_decode_decode_serial_value_1a825468",
     "file": "src/storage/row/record/decode.rs",
-    "line": 443,
+    "line": 469,
     "decision": "match serial_type {\n        0 => Ok((Value::Null, 0)),\n        1 => {\n            let [b0] = take_array(buf, pos)?;\n            Ok((Value::Integer(i64::from(i8::from_be_bytes([b0]))), 1))\n        }\n        2 => {\n            let b = take_array(buf, pos)?;\n            Ok((Value::Integer(i16::from_be_bytes(b) as i64), 2))\n        }\n        3 => {\n            let [b0, b1, b2] = take_array(buf, pos)?;\n            let mut v = ((b0 as i64) << 16) | ((b1 as i64) << 8) | (b2 as i64);\n            if b0 & 0x80 != 0 {\n                v = v.wrapping_sub(1 << 24); // sign-extend 24-bit; magnitude is tiny relative to i64\n            }\n            Ok((Value::Integer(v), 3))\n        }\n        4 => {\n            let b = take_array(buf, pos)?;\n            Ok((Value::Integer(i32::from_be_bytes(b) as i64), 4))\n        }\n        5 => {\n            let bytes: [u8; 6] = take_array(buf, pos)?;\n            let [b0, ..] = bytes;\n            let mut v: i64 = 0;\n            for byte in bytes {\n                v = (v << 8) | byte as i64;\n            }\n            if b0 & 0x80 != 0 {\n                v = v.wrapping_sub(1 << 48); // sign-extend 48-bit; magnitude is tiny relative to i64\n            }\n            Ok((Value::Integer(v), 6))\n        }\n        6 => {\n            let b = take_array(buf, pos)?;\n            Ok((Value::Integer(i64::from_be_bytes(b)), 8))\n        }\n        7 => {\n            let b = take_array(buf, pos)?;\n            let value = f64::from_be_bytes(b);\n            // SQLite decodes a NaN payload as NULL rather than a real NaN\n            // (sqlite3VdbeSerialGet's IsNaN(x) check) — matched here for\n            // binary-compatible read behavior.\n            if value.is_nan() {\n                Ok((Value::Null, 8))\n            } else {\n                Ok((Value::Real(value), 8))\n            }\n        }\n        8 => Ok((Value::Integer(0), 0)),\n        9 => Ok((Value::Integer(1), 0)),\n        // Types 10/11 are reserved/internal (type 10 is SQLite's virtual-table\n        // \"no-change\" marker) and never appear in a well-formed database, but\n        // upstream decodes both as NULL rather than treating them as\n        // corruption — matched here rather than erroring.\n        10 | 11 => Ok((Value::Null, 0)),\n        // n is guaranteed >= 12 here (match arms above exhaustively cover\n        // 0..=11), so n.wrapping_sub(12) never wraps; n itself is an\n        // attacker-controlled varint value, but the resulting length still\n        // flows into take()'s checked_add, so an implausible declared length\n        // errors there rather than overflowing here.\n        n if n % 2 == 0 => {\n            let len = (n.wrapping_sub(12) / 2) as usize;\n            let bytes = take(buf, pos, len)?;\n            Ok((Value::Blob(bytes.into()), len))\n        }\n        // n is guaranteed >= 13 here: odd, and 0..=11 handled above.\n        n => {\n            let len = (n.wrapping_sub(13) / 2) as usize;\n            let bytes = take(buf, pos, len)?;\n            let text = decode_text(bytes, encoding)?;\n            Ok((Value::Text(text), len))\n        }\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -59542,7 +59742,7 @@
   {
     "id": "storage_row_record_decode_decode_serial_value_73183f79",
     "file": "src/storage/row/record/decode.rs",
-    "line": 505,
+    "line": 531,
     "decision": "n % 2 == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -59552,7 +59752,7 @@
   {
     "id": "storage_row_record_decode_decode_serial_value_10ee231a",
     "file": "src/storage/row/record/decode.rs",
-    "line": 456,
+    "line": 482,
     "decision": "b0 & 0x80 != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -59562,7 +59762,7 @@
   {
     "id": "storage_row_record_decode_decode_serial_value_10ee231a_2",
     "file": "src/storage/row/record/decode.rs",
-    "line": 472,
+    "line": 498,
     "decision": "b0 & 0x80 != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -59572,7 +59772,7 @@
   {
     "id": "storage_row_record_decode_decode_serial_value_5e364c1f",
     "file": "src/storage/row/record/decode.rs",
-    "line": 487,
+    "line": 513,
     "decision": "value.is_nan()",
     "conditions": 1,
     "vectors_required": 2,
@@ -59582,7 +59782,7 @@
   {
     "id": "storage_row_record_decode_decode_text_985dc116",
     "file": "src/storage/row/record/decode.rs",
-    "line": 525,
+    "line": 551,
     "decision": "match encoding {\n        TextEncoding::Utf8 => std::str::from_utf8(bytes)\n            .map(Rc::from)\n            .map_err(|_| RecordError::InvalidUtf8),\n        TextEncoding::Utf16Le => decode_utf16(bytes, u16::from_le_bytes).map(Rc::from),\n        TextEncoding::Utf16Be => decode_utf16(bytes, u16::from_be_bytes).map(Rc::from),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -59592,7 +59792,7 @@
   {
     "id": "storage_row_record_decode_decode_utf16_bdaee985",
     "file": "src/storage/row/record/decode.rs",
-    "line": 535,
+    "line": 561,
     "decision": "!bytes.len().is_multiple_of(2)",
     "conditions": 1,
     "vectors_required": 2,
@@ -59600,9 +59800,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "storage_row_record_decode_integer_comparison_agrees_with_decoding_also_on_a_short_body_d7a6c736",
+    "file": "src/storage/row/record/decode.rs",
+    "line": 595,
+    "decision": "match (compared, decoded) {\n                    (Ok(c), Ok((v, _))) => {\n                        assert_eq!(c, crate::compare::compare(&v, &other, Collation::Binary))\n                    }\n                    (compared, decoded) => assert_eq!(\n                        format!(\"{:?}\", compared.err()),\n                        format!(\"{:?}\", decoded.err()),\n                        \"serial type {serial_type}, {len} bytes\"\n                    ),\n                }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "storage_row_record_decode_reference_5da7f8b8",
     "file": "src/storage/row/record/decode.rs",
-    "line": 554,
+    "line": 614,
     "decision": "match serial_type {\n                0 | 8 | 9 | 10 | 11 => 0,\n                1 => 1,\n                2 => 2,\n                3 => 3,\n                4 => 4,\n                5 => 6,\n                6 | 7 => 8,\n                n if n % 2 == 0 => (n.wrapping_sub(12) / 2) as usize,\n                n => (n.wrapping_sub(13) / 2) as usize,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -59612,7 +59822,7 @@
   {
     "id": "storage_row_record_decode_reference_73183f79",
     "file": "src/storage/row/record/decode.rs",
-    "line": 562,
+    "line": 622,
     "decision": "n % 2 == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -59622,7 +59832,7 @@
   {
     "id": "storage_row_record_decode_varint_bytes_09444ce9",
     "file": "src/storage/row/record/decode.rs",
-    "line": 622,
+    "line": 682,
     "decision": "i != 7",
     "conditions": 1,
     "vectors_required": 2,
@@ -59632,7 +59842,7 @@
   {
     "id": "storage_row_record_decode_varint_bytes_c6634d1d",
     "file": "src/storage/row/record/decode.rs",
-    "line": 626,
+    "line": 686,
     "decision": "value == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -59642,7 +59852,7 @@
   {
     "id": "storage_row_record_decode_record_bytes_811a56ee",
     "file": "src/storage/row/record/decode.rs",
-    "line": 650,
+    "line": 710,
     "decision": "hl_bytes.len() + header.len() == header_len",
     "conditions": 1,
     "vectors_required": 2,
@@ -59652,7 +59862,7 @@
   {
     "id": "storage_row_record_decode_real_edge_values_bit_identical_4e256b85",
     "file": "src/storage/row/record/decode.rs",
-    "line": 755,
+    "line": 815,
     "decision": "match &decoded[..] {\n                [Value::Real(r)] => assert_eq!(r.to_bits(), v.to_bits(), \"value {v} bit mismatch\"),\n                other => panic!(\"expected one Real, got {other:?}\"),\n            }",
     "conditions": 0,
     "vectors_required": 0,
