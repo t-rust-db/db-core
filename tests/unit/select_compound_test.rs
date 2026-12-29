@@ -214,3 +214,60 @@ fn compound_arm_over_a_from_subquery_materializes_per_arm() {
         .rows;
     assert_eq!(ints(&rows), vec![2, 3]);
 }
+
+/// #1112: `ORDER BY` / `LIMIT` belong to the last arm, which must be a
+/// `SELECT`; the rows are sqlite3's.
+#[test]
+fn a_values_headed_compound_takes_order_by_and_limit() {
+    let db = TempDb::new("values-head");
+    let mut e = open(&db);
+    for (sql, want) in [
+        ("VALUES(1) UNION ALL SELECT 5 LIMIT 1", vec![1]),
+        ("VALUES(1),(2) UNION SELECT 5 LIMIT 1", vec![1]),
+        ("VALUES(2) UNION ALL SELECT 1 ORDER BY 1", vec![1, 2]),
+        (
+            "VALUES(2),(3) UNION ALL SELECT 1 ORDER BY column1 LIMIT 2 OFFSET 1",
+            vec![2, 3],
+        ),
+        (
+            "VALUES(1),(2),(3),(4) UNION ALL SELECT 5 LIMIT 3",
+            vec![1, 2, 3],
+        ),
+    ] {
+        assert_eq!(ints(&e.run_query(sql).unwrap().rows), want, "{sql}");
+    }
+}
+
+/// #1112: sqlite3 refuses these, the last arm being `VALUES`.
+#[test]
+fn a_compound_ending_in_values_takes_no_order_by_or_limit() {
+    let db = TempDb::new("values-tail");
+    let mut e = open(&db);
+    for sql in [
+        "SELECT 5 UNION ALL VALUES(1) LIMIT 1",
+        "SELECT 5 UNION ALL VALUES(1) ORDER BY 1",
+        "VALUES(1) UNION VALUES(2) ORDER BY 1",
+        "VALUES(1) LIMIT 1",
+    ] {
+        assert!(e.run_query(sql).is_err(), "{sql}");
+    }
+}
+
+#[test]
+fn insert_takes_a_compound_headed_by_values() {
+    let db = TempDb::new("insert-values-compound");
+    let mut e = open(&db);
+    for (table, source, want) in [
+        ("iv_a", "VALUES(1) UNION SELECT 2", vec![1, 2]),
+        ("iv_b", "VALUES(1) UNION SELECT 2 LIMIT 1", vec![1]),
+        ("iv_c", "VALUES(3),(4) EXCEPT SELECT 4", vec![3]),
+        ("iv_d", "VALUES(1),(2) INTERSECT VALUES(2)", vec![2]),
+    ] {
+        e.run_query(&format!(
+            "CREATE TABLE {table}(a INTEGER); INSERT INTO {table} {source}"
+        ))
+        .unwrap();
+        let rows = e.run_query(&format!("SELECT a FROM {table}")).unwrap().rows;
+        assert_eq!(ints(&rows), want, "{source}");
+    }
+}

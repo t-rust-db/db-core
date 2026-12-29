@@ -325,24 +325,33 @@ fn update_and_delete_with_equality_touch_exactly_the_duplicates() {
     );
 }
 
-/// The index b-tree is BINARY-ordered (Tier 0), so no seek shape may be
-/// used on a `NOCASE` index: the walk would land on the wrong leaf.
-/// Before #298's guard, `=`/`IN`/`BETWEEN`/`>` on this fixture all
-/// returned 0 rows. Expected counts are sqlite3's on the same file.
+/// A `NOCASE` index answers equality under its own collation (#1114);
+/// ranges and `LIKE` still scan. Expected counts are sqlite3's on the
+/// same file.
 #[test]
-fn non_binary_collated_index_is_never_seeked_and_results_match_the_oracle() {
+fn nocase_index_is_seeked_for_equality_only_and_results_match_the_oracle() {
     let db = TempDb::from(NOCASE_FIXTURE, "nocase");
     let mut e = RowEngine::open(db.path()).expect("open");
-    for (sql, expected_rows) in [
-        ("SELECT name FROM n WHERE name = 'alice'", 3),
-        ("SELECT id, tag FROM n WHERE name = 'alice'", 3),
-        ("SELECT id FROM n WHERE name IN ('bob')", 2),
-        ("SELECT id FROM n WHERE name IN ('alice', 'BOB')", 5),
-        ("SELECT id FROM n WHERE name > 'alice'", 3),
-        ("SELECT id FROM n WHERE name BETWEEN 'alice' AND 'bob'", 5),
-        ("SELECT id FROM n WHERE name LIKE 'al%'", 3),
+    let seek = "SEARCH n USING INDEX n_name (name=?)";
+    for (sql, expected_plan, expected_rows) in [
+        ("SELECT name FROM n WHERE name = 'alice'", seek, 3),
+        ("SELECT id, tag FROM n WHERE name = 'alice'", seek, 3),
+        ("SELECT id FROM n WHERE name IN ('bob')", seek, 2),
+        ("SELECT id FROM n WHERE name IN ('alice', 'BOB')", seek, 5),
+        (
+            "SELECT id FROM n WHERE name = 'alice' COLLATE BINARY",
+            "SCAN n",
+            1,
+        ),
+        ("SELECT id FROM n WHERE name > 'alice'", "SCAN n", 3),
+        (
+            "SELECT id FROM n WHERE name BETWEEN 'alice' AND 'bob'",
+            "SCAN n",
+            5,
+        ),
+        ("SELECT id FROM n WHERE name LIKE 'al%'", "SCAN n", 3),
     ] {
-        assert_eq!(plan(&e, sql), "SCAN n", "{sql}");
+        assert_eq!(plan(&e, sql), expected_plan, "{sql}");
         assert_eq!(rows(&mut e, sql).len(), expected_rows, "{sql}");
     }
     assert_eq!(

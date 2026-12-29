@@ -4,6 +4,14 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.249.2] - 2026-12-29
+
+### Fixed
+- Rowid, covering-index and skip-scan seeks dropped the other `WHERE` terms, returning rows that did not match.
+- A repeated `OR` / `IN` probe returned its row twice.
+- Equality and `IN` on `NOCASE` and `RTRIM` columns use an index of the same collation; a mismatched collation no longer seeks a binary index.
+- `ORDER BY` and `LIMIT` after a compound headed by `VALUES`.
+
 ## [0.249.1] - 2026-12-29
 
 ### Changed

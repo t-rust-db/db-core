@@ -200,15 +200,15 @@ pub(in crate::codegen::row) fn choose_join_access(
         let Some((key, _)) = binding_column(&this_side, std::slice::from_ref(binding)) else {
             continue;
         };
-        // The index b-trees are ordered BINARY (#298).
-        if collation != Collation::Binary || !probe_matches_key(&other_side, key, prior_bindings) {
+        if !probe_matches_key(&other_side, key, prior_bindings) {
             continue;
         }
         for index in &binding.schema.indexes {
-            let leads = index.columns.first().is_some_and(|c| {
-                c.name.eq_ignore_ascii_case(name) && c.collation == Collation::Binary
-            });
-            if index.is_reordered() || !leads {
+            let leads = index
+                .columns
+                .first()
+                .is_some_and(|c| c.name.eq_ignore_ascii_case(name) && c.collation == collation);
+            if index.columns.iter().any(|c| c.desc) || !leads {
                 continue;
             }
             let index_cost = estimate_index_cost(&index.name, &binding.stats);
@@ -270,6 +270,9 @@ where
             let mut open_instr =
                 Instruction::new(Opcode::OpenRead, index_cursor, root_page, database);
             open_instr.p5 = 1;
+            if let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index) {
+                open_instr.p4 = P4::SortKey(key);
+            }
             if open_once {
                 let opened = em.new_label();
                 let once_addr = em.emit(Instruction::new(Opcode::Once, 0, 0, 0));
@@ -284,7 +287,10 @@ where
                 index_cursor,
                 value_reg,
                 value_reg,
-                Collation::Binary,
+                index
+                    .columns
+                    .first()
+                    .map_or(Collation::Binary, |c| c.collation),
                 miss,
                 |em, row_skip| {
                     let rowid_reg = reg.alloc();
