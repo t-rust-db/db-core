@@ -82,6 +82,12 @@ fn render_p4(p4: &P4) -> String {
         } => format!("{name}({arity})-{}", collation_name(*collation)),
         P4::SortKey(cols) => render_sort_key(cols),
         P4::GroupKey(cols) => render_group_key(cols),
+        P4::Window(plan) => plan
+            .calls
+            .iter()
+            .map(|call| call.name.as_str())
+            .collect::<Vec<_>>()
+            .join(","),
         P4::Affinity(bytes) => String::from_utf8_lossy(bytes).into_owned(),
         P4::SeekKey(collations) => collations
             .iter()
@@ -196,6 +202,7 @@ fn opcode_name(opcode: Opcode) -> &'static str {
         Opcode::AutoIndexNext => "AutoIndexNext",
         Opcode::NullRow => "NullRow",
         Opcode::Sequence => "Sequence",
+        Opcode::Window => "Window",
         Opcode::Found => "Found",
         Opcode::Filter => "Filter",
         Opcode::FilterAdd => "FilterAdd",
@@ -437,6 +444,7 @@ mod tests {
             (Opcode::SeekRowid, "SeekRowid"),
             (Opcode::NullRow, "NullRow"),
             (Opcode::Sequence, "Sequence"),
+            (Opcode::Window, "Window"),
             (Opcode::Found, "Found"),
             (Opcode::IdxInsert, "IdxInsert"),
             (Opcode::IdxDelete, "IdxDelete"),

@@ -32,11 +32,15 @@ pub enum AggregateError {
     /// `integer overflow`, even when later rows bring the total back in
     /// range. A REAL input after the overflow makes the sum REAL instead.
     IntegerOverflow,
+    /// A window function's argument is out of its range, with sqlite3's
+    /// message.
+    Argument(&'static str),
 }
 
 impl std::fmt::Display for AggregateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Argument(message) => f.write_str(message),
             AggregateError::Unknown { name } => write!(f, "no such aggregate function: {name}"),
             AggregateError::IntegerOverflow => write!(f, "integer overflow"),
         }

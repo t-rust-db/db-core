@@ -88,6 +88,7 @@ fn compile_contiguous(
 fn needs_materializing(select: &Select) -> bool {
     let star = |column: &ResultColumn| !matches!(column, ResultColumn::Expr { .. });
     !select.compound.is_empty()
+        || crate::codegen::row::select::window::select_has_window(select)
         || select.columns.iter().any(star)
         || select.with_clause.is_some()
         || select
@@ -256,6 +257,7 @@ pub(crate) fn compile_scalar_subquery(
     // A lone aggregate, and a plain FROM-less value, are compiled in place.
     if needs_materializing(subselect)
         && (!subselect.compound.is_empty()
+            || crate::codegen::row::select::window::select_has_window(subselect)
             || subselect.with_clause.is_some()
             || subselect.from.as_ref().is_some_and(|f| !f.joins.is_empty())
             || (subselect.from.is_none() && subselect.where_clause.is_some())
@@ -1363,21 +1365,21 @@ mod mcdc_vectors {
 
     // scalar_91: `!subselect.order_by.is_empty() || subselect.limit.is_some()`
     #[test]
-    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v1_plain_scalar_subquery_compiles(
+    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_51d6274a__v1_plain_scalar_subquery_compiles(
     ) {
         let result = compile_tu("SELECT a FROM t WHERE a = (SELECT b FROM u)");
         assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v2_order_by_in_scalar_subquery_is_materialized(
+    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_51d6274a__v2_order_by_in_scalar_subquery_is_materialized(
     ) {
         let result = compile_tu("SELECT a FROM t WHERE a = (SELECT b FROM u ORDER BY b)");
         assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]
-    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_d0f62305__v3_limit_in_scalar_subquery_is_materialized(
+    fn mcdc__codegen_row_subquery_scalar_compile_scalar_subquery_51d6274a__v3_limit_in_scalar_subquery_is_materialized(
     ) {
         let result = compile_tu("SELECT a FROM t WHERE a = (SELECT b FROM u LIMIT 1)");
         assert!(result.is_ok(), "{result:?}");

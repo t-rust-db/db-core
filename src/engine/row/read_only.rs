@@ -19,6 +19,7 @@ pub(super) fn is_read_only(opcode: Opcode) -> bool {
         // cursors: the `*Insert` and `FilterAdd` ones fill ephemeral cursors
         | O::OpenRead | O::OpenEphemeral | O::OpenDup | O::OpenPseudo | O::Rewind | O::Last
         | O::Next | O::Column | O::Rowid | O::SeekRowid | O::NullRow | O::Sequence
+        | O::Window
         | O::Found | O::IdxInsert | O::Filter | O::FilterAdd | O::IdxLE | O::Count
         | O::NoConflict | O::SeekIndexEq | O::IdxRowid | O::SeekIndexGE
         | O::IdxCompareGT | O::IdxCompareGE | O::IdxRewind | O::IdxLast | O::IdxNext

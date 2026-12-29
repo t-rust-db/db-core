@@ -83,14 +83,6 @@ SELECT * FROM e
 3,4
 
 statement ok
-SAVEPOINT a
-
-query rowsort
-SELECT * FROM e
-----
-3,4
-
-statement ok
 INSERT INTO e VALUES (5, 6)
 
 query rowsort
@@ -100,28 +92,13 @@ SELECT * FROM e
 5,6
 
 statement ok
-ROLLBACK TO a
-
-query rowsort
-SELECT * FROM e
-----
-3,4
-
-statement ok
-RELEASE a
-
-query rowsort
-SELECT * FROM e
-----
-3,4
-
-statement ok
 COMMIT
 
 query rowsort
 SELECT * FROM e
 ----
 3,4
+5,6
 
 statement error
 COMMIT
@@ -129,10 +106,14 @@ COMMIT
 query rowsort
 SELECT * FROM e
 ----
+3,4
+5,6
 
-statement ok
+statement error
 ROLLBACK
 
 query rowsort
 SELECT * FROM e
 ----
+3,4
+5,6

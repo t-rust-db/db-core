@@ -2485,16 +2485,16 @@ mod tests {
     /// (`a` is NULL) true -- returns `a` (NULL) regardless of `b`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__functions_nullif_0e991c46__v1_lhs_null_returns_lhs() {
+    fn mcdc__functions_nullif_collated_0e991c46__v1_lhs_null_returns_lhs() {
         assert_eq!(v("nullif", &[Value::Null, Value::Integer(1)]), Value::Null);
     }
 
     /// MC/DC vector (obligation `functions_117`): both leaves false --
     /// the equal-value comparison actually runs. Independence pair for A
-    /// against `mcdc__functions_nullif_0e991c46__v1_lhs_null_returns_lhs`.
+    /// against `mcdc__functions_nullif_collated_0e991c46__v1_lhs_null_returns_lhs`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__functions_nullif_0e991c46__v2_neither_null_compares() {
+    fn mcdc__functions_nullif_collated_0e991c46__v2_neither_null_compares() {
         assert_eq!(
             v("nullif", &[Value::Integer(1), Value::Integer(1)]),
             Value::Null
@@ -2503,10 +2503,10 @@ mod tests {
 
     /// MC/DC vector (obligation `functions_117`): leaf B (`b` is NULL)
     /// true, leaf A false -- returns `a` unchanged. Independence pair for
-    /// B against `mcdc__functions_nullif_0e991c46__v2_neither_null_compares`.
+    /// B against `mcdc__functions_nullif_collated_0e991c46__v2_neither_null_compares`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__functions_nullif_0e991c46__v3_rhs_null_returns_lhs() {
+    fn mcdc__functions_nullif_collated_0e991c46__v3_rhs_null_returns_lhs() {
         assert_eq!(
             v("nullif", &[Value::Integer(1), Value::Null]),
             Value::Integer(1)

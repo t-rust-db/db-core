@@ -348,6 +348,18 @@ pub(crate) fn compile_select_scan<F>(
 where
     F: FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError>,
 {
+    // A windowed select, wherever it is written, scans its own way.
+    if super::window::select_has_window(select) {
+        return super::window::compile_windowed_scan(
+            em,
+            reg,
+            select,
+            std::slice::from_ref(&**schema),
+            catalog,
+            end_label,
+            sink,
+        );
+    }
     // #604: an aliased table is known by its alias alone (`SELECT x.abc
     // FROM t AS x`; `t.abc` is then refused, as in sqlite3). Every scope
     // this scan builds binds `schema.name`, so rename it here, once, the
@@ -662,7 +674,8 @@ pub(crate) fn with_one_row_sources(select: &Select) -> std::borrow::Cow<'_, Sele
     };
     let first_needs = select.from.is_none()
         && !has_star(&select.columns)
-        && (select.where_clause.is_some()
+        && (super::window::select_has_window(select)
+            || select.where_clause.is_some()
             || !select.group_by.is_empty()
             || select.having.is_some()
             || select.distinct.is_some()

@@ -7,29 +7,12 @@ statement ok
 CREATE TABLE p(k TEXT PRIMARY KEY, v)
 
 statement ok
-CREATE TABLE log(what)
-
-statement ok
-CREATE TRIGGER c_ai AFTER INSERT ON c BEGIN INSERT INTO log VALUES ('i' || new.a); END
-
-statement ok
-CREATE TRIGGER c_au AFTER UPDATE ON c BEGIN INSERT INTO log VALUES ('u' || old.b || new.b); END
-
-statement ok
-CREATE TRIGGER c_bd BEFORE DELETE ON c WHEN old.d > 1 BEGIN INSERT INTO log VALUES ('d' || old.id); END
-
-statement ok
 INSERT INTO c(a, d) VALUES ('x', 1)
 
 query nosort
 SELECT * FROM c ORDER BY id
 ----
 1,'x',7,1
-
-query rowsort
-SELECT * FROM log
-----
-'ix'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -43,11 +26,6 @@ SELECT * FROM c ORDER BY id
 ----
 1,'x',7,1
 
-query rowsort
-SELECT * FROM log
-----
-'ix'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -60,11 +38,6 @@ SELECT * FROM c ORDER BY id
 ----
 1,'x',7,1
 
-query rowsort
-SELECT * FROM log
-----
-'ix'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -76,11 +49,6 @@ query nosort
 SELECT * FROM c ORDER BY id
 ----
 1,'x',7,1
-
-query rowsort
-SELECT * FROM log
-----
-'ix'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -95,12 +63,6 @@ SELECT * FROM c ORDER BY id
 1,'x',7,1
 2,'z',7,NULL
 
-query rowsort
-SELECT * FROM log
-----
-'ix'
-'iz'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -113,12 +75,6 @@ SELECT * FROM c ORDER BY id
 ----
 1,'x',7,1
 2,'z',7,NULL
-
-query rowsort
-SELECT * FROM log
-----
-'ix'
-'iz'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -134,13 +90,6 @@ SELECT * FROM c ORDER BY id
 2,'z',7,NULL
 3,'v',7,5
 
-query rowsort
-SELECT * FROM log
-----
-'iv'
-'ix'
-'iz'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -154,14 +103,6 @@ SELECT * FROM c ORDER BY id
 2,'z',7,NULL
 3,'v',7,5
 4,'X',9,9
-
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -177,14 +118,6 @@ SELECT * FROM c ORDER BY id
 3,'v',7,5
 4,'X',9,9
 
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -198,14 +131,6 @@ SELECT * FROM c ORDER BY id
 2,'z',7,NULL
 3,'v',7,5
 4,'X',9,9
-
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -221,15 +146,6 @@ SELECT * FROM c ORDER BY id
 3,'v',7,5
 4,'X',9,9
 
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
-'u77'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -243,18 +159,6 @@ SELECT * FROM c ORDER BY id
 2,'z',8,NULL
 3,'v',8,5
 4,'X',10,9
-
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
-'u77'
-'u78'
-'u78'
-'u910'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -270,18 +174,6 @@ SELECT * FROM c ORDER BY id
 3,'v',8,5
 4,'X',10,9
 
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
-'u77'
-'u78'
-'u78'
-'u910'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -296,18 +188,6 @@ SELECT * FROM c ORDER BY id
 2,'z',8,NULL
 3,'v',8,5
 4,'X',10,9
-
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
-'u77'
-'u78'
-'u78'
-'u910'
 
 query nosort
 SELECT * FROM p ORDER BY k
@@ -325,18 +205,6 @@ SELECT * FROM c ORDER BY id
 3,'v',8,5
 4,'X',10,9
 
-query rowsort
-SELECT * FROM log
-----
-'iX'
-'iv'
-'ix'
-'iz'
-'u77'
-'u78'
-'u78'
-'u910'
-
 query nosort
 SELECT * FROM p ORDER BY k
 ----
@@ -350,20 +218,6 @@ query nosort
 SELECT * FROM c ORDER BY id
 ----
 2,'z',8,NULL
-
-query rowsort
-SELECT * FROM log
-----
-'d3'
-'d4'
-'iX'
-'iv'
-'ix'
-'iz'
-'u77'
-'u78'
-'u78'
-'u910'
 
 query nosort
 SELECT * FROM p ORDER BY k

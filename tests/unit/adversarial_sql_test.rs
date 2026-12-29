@@ -240,12 +240,12 @@ fn sql_rows() -> Vec<(&'static str, String, Expect)> {
         (
             "window_frame_huge",
             "SELECT sum(1) OVER (ROWS BETWEEN 9223372036854775807 PRECEDING AND 9223372036854775807 FOLLOWING)".into(),
-            Error("window frame (ROWS/RANGE/GROUPS) not yet supported"),
+            Rows("1"),
         ),
         (
             "ntile_zero",
             "SELECT ntile(0) OVER (), nth_value(1, 0) OVER (), lag(1, -9223372036854775808) OVER ()".into(),
-            Error("unsupported: window functions (OVER) not yet supported"),
+            Error("argument of ntile must be a positive integer"),
         ),
         // Lexing.
         ("nul_in_sql", "SELECT 'a\0b'".into(), Rows("a\0b")),

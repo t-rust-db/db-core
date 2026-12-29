@@ -176,6 +176,7 @@ pub mod record;
 pub mod schema_storage;
 pub mod transaction;
 pub mod vm;
+pub mod window;
 
 pub use affinity::{affinity_of, apply_affinity, comparison_affinity, Affinity};
 pub use aggregate::{AggState, AggregateError};

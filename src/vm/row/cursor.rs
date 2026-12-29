@@ -1087,7 +1087,7 @@ fn compare_key(a: &Value, b: &Value, key: &SortKeyColumn) -> std::cmp::Ordering 
 
 /// Multi-key comparison: the first non-equal key column decides the
 /// order, matching `ORDER BY col1, col2, ...`'s left-to-right tie-break.
-fn compare_keys(a: &[Value], b: &[Value], keys: &[SortKeyColumn]) -> std::cmp::Ordering {
+pub(super) fn compare_keys(a: &[Value], b: &[Value], keys: &[SortKeyColumn]) -> std::cmp::Ordering {
     for ((va, vb), key) in a.iter().zip(b).zip(keys) {
         let ord = compare_key(va, vb, key);
         if ord != std::cmp::Ordering::Equal {

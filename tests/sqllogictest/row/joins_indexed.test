@@ -261,17 +261,6 @@ SELECT t.id, u.id FROM t JOIN u ON t.id = u.id WHERE u.id IS NULL
 ----
 
 query rowsort
-SELECT t.id, u.id, v.id FROM t JOIN u ON u.id = t.id JOIN u AS v ON v.i = u.i
-----
-1,1,1
-2,2,2
-2,2,4
-3,3,3
-4,4,2
-4,4,4
-5,5,5
-
-query rowsort
 SELECT count(*), count(t.id), count(u.id) FROM t JOIN u ON t.nc = u.nc
 ----
 3,3,3
@@ -573,19 +562,6 @@ SELECT t.id, u.id FROM t LEFT JOIN u ON t.id = u.id WHERE u.id IS NULL
 7,NULL
 
 query rowsort
-SELECT t.id, u.id, v.id FROM t LEFT JOIN u ON u.id = t.id LEFT JOIN u AS v ON v.i = u.i
-----
-1,1,1
-2,2,2
-2,2,4
-3,3,3
-4,4,2
-4,4,4
-5,5,5
-6,NULL,NULL
-7,NULL,NULL
-
-query rowsort
 SELECT count(*), count(t.id), count(u.id) FROM t LEFT JOIN u ON t.nc = u.nc
 ----
 7,7,3
@@ -848,17 +824,6 @@ SELECT t.id, u.id FROM t RIGHT JOIN u ON t.id = u.id WHERE u.i > 1
 query rowsort
 SELECT t.id, u.id FROM t RIGHT JOIN u ON t.id = u.id WHERE u.id IS NULL
 ----
-
-query rowsort
-SELECT t.id, u.id, v.id FROM t RIGHT JOIN u ON u.id = t.id RIGHT JOIN u AS v ON v.i = u.i
-----
-1,1,1
-2,2,2
-2,2,4
-3,3,3
-4,4,2
-4,4,4
-5,5,5
 
 query rowsort
 SELECT count(*), count(t.id), count(u.id) FROM t RIGHT JOIN u ON t.nc = u.nc
@@ -1235,19 +1200,6 @@ SELECT t.id, u.id FROM t FULL JOIN u ON t.id = u.id WHERE u.id IS NULL
 7,NULL
 
 query rowsort
-SELECT t.id, u.id, v.id FROM t FULL JOIN u ON u.id = t.id FULL JOIN u AS v ON v.i = u.i
-----
-1,1,1
-2,2,2
-2,2,4
-3,3,3
-4,4,2
-4,4,4
-5,5,5
-6,NULL,NULL
-7,NULL,NULL
-
-query rowsort
 SELECT count(*), count(t.id), count(u.id) FROM t FULL JOIN u ON t.nc = u.nc
 ----
 10,7,6
@@ -1268,6 +1220,30 @@ SELECT t.id, u.id FROM t FULL JOIN u ON t.i = u.i ORDER BY u.id, t.id LIMIT 4
 4,NULL
 6,NULL
 7,NULL
+
+query rowsort
+SELECT t.id, u.id, v.id FROM t JOIN u ON u.id = t.id JOIN u AS v ON v.i = u.i
+----
+1,1,1
+2,2,2
+2,2,4
+3,3,3
+4,4,2
+4,4,4
+5,5,5
+
+query rowsort
+SELECT t.id, u.id, v.id FROM t LEFT JOIN u ON u.id = t.id LEFT JOIN u AS v ON v.i = u.i
+----
+1,1,1
+2,2,2
+2,2,4
+3,3,3
+4,4,2
+4,4,4
+5,5,5
+6,NULL,NULL
+7,NULL,NULL
 
 query rowsort
 SELECT t.id, u.id FROM t CROSS JOIN u

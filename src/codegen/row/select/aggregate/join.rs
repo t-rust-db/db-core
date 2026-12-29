@@ -1,10 +1,10 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
-use super::super::join_full::{emit_full_join_sort_row, scan_full_join, FullScan};
 use super::super::join_access::{
     compile_join_level_for_sort, joined_column_offset, joined_width, named_result_column,
     resolve_scope_column, JoinOrderPlan, NamedColumn,
 };
+use super::super::join_full::{emit_full_join_sort_row, scan_full_join, FullScan};
 use super::super::joins::LevelPlan;
 use super::super::limit_scan::{
     compile_limit_setup, emit_limit_guard, emit_offset_guard, LimitState,

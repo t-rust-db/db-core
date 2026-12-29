@@ -1,11 +1,11 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
+use super::aggregate::{compile_joined_grouped_scan, select_has_aggregate};
 use super::eqp::table_binding_name;
 use super::join_access::{
     compile_join_order_by_sort_keys, compile_joined_computed_results, emit_full_joined_row,
     emit_joined_pseudo_projection, record_computed_offsets, resolve_join_order_by, JoinOrderPlan,
 };
-use super::aggregate::{compile_joined_grouped_scan, select_has_aggregate};
 use super::joins::{emit_join_final_row, resolve_join_constraint};
 use super::limit_scan::{compile_limit_setup, emit_limit_guard, emit_offset_guard};
 use super::*;

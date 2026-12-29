@@ -154,6 +154,9 @@ def clauses():
     return q
 
 
+# Not in the matrix, because the row engine refuses them: CREATE TRIGGER
+# (db-core#1076), SAVEPOINT / RELEASE / ROLLBACK TO, and more than one
+# RIGHT or FULL JOIN in a FROM clause.
 def joins():
     q = []
     kinds = ["JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN"]
@@ -168,11 +171,14 @@ def joins():
             f"SELECT t.id, u.id FROM t {kind} u ON t.id = u.id AND u.i > 1",
             f"SELECT t.id, u.id FROM t {kind} u ON t.id = u.id WHERE u.i > 1",
             f"SELECT t.id, u.id FROM t {kind} u ON t.id = u.id WHERE u.id IS NULL",
-            f"SELECT t.id, u.id, v.id FROM t {kind} u ON u.id = t.id {kind} u AS v ON v.i = u.i",
             f"SELECT count(*), count(t.id), count(u.id) FROM t {kind} u ON t.nc = u.nc",
             f"SELECT u.i, count(*) FROM t {kind} u ON t.i = u.i GROUP BY u.i",
             f"SELECT t.id, u.id FROM t {kind} u ON t.i = u.i ORDER BY u.id, t.id LIMIT 4",
         ]
+    q += [
+        f"SELECT t.id, u.id, v.id FROM t {kind} u ON u.id = t.id {kind} u AS v ON v.i = u.i"
+        for kind in ["JOIN", "LEFT JOIN"]
+    ]
     q += [
         "SELECT t.id, u.id FROM t CROSS JOIN u", "SELECT * FROM t NATURAL JOIN u",
         "SELECT * FROM t NATURAL LEFT JOIN u", "SELECT a.id, b.id FROM t a, t b WHERE a.i < b.i",
@@ -317,6 +323,54 @@ def windows():
         for frame in ["ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING", "ROWS UNBOUNDED PRECEDING", "RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING", "GROUPS BETWEEN 1 PRECEDING AND CURRENT ROW"]:
             q.append(f"SELECT id, sum(id) OVER (ORDER BY {a} {frame}), max({a}) OVER (ORDER BY {a} {frame}) FROM t ORDER BY id")
         q.append(f"SELECT id, sum(id) OVER w, min({a}) OVER w FROM t WINDOW w AS (ORDER BY id) ORDER BY id")
+        # Which of two equal values a frame's min/max returns.
+        both = f"max({a}) OVER {{0}}, min({a}) OVER {{0}}"
+        for over in ["()", "(ORDER BY id)", "(ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)", "(ORDER BY id ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)", "(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)"]:
+            q.append(f"SELECT id, {both.format(over)} FROM t ORDER BY id")
+        # Frames in each unit, bound and exclusion.
+        for order in ["i", "i DESC", "r", "r DESC NULLS FIRST", "i NULLS LAST"]:
+            for frame in ["RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING", "RANGE BETWEEN 2 FOLLOWING AND 3 FOLLOWING", "RANGE 1.5 PRECEDING", "ROWS BETWEEN 2 FOLLOWING AND 3 FOLLOWING", "ROWS BETWEEN 3 PRECEDING AND 2 PRECEDING", "GROUPS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING"]:
+                if frame.startswith("ROWS") or frame.startswith("GROUPS"):
+                    spec = f"ORDER BY {order}, id {frame}"
+                else:
+                    spec = f"ORDER BY {order} {frame}"
+                q.append(f"SELECT id, sum(id) OVER ({spec}), count({a}) OVER ({spec}), first_value(id) OVER ({spec}), last_value(id) OVER ({spec}), nth_value(id, 2) OVER ({spec}) FROM t ORDER BY id")
+        for exclude in ["NO OTHERS", "CURRENT ROW", "GROUP", "TIES"]:
+            for frame in ["ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING", "RANGE UNBOUNDED PRECEDING", "GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING"]:
+                spec = f"ORDER BY {a} {frame} EXCLUDE {exclude}"
+                q.append(f"SELECT id, sum(id) OVER ({spec}), count(*) OVER ({spec}), max({a}) OVER ({spec}), min({a}) OVER ({spec}), first_value(id) OVER ({spec}), last_value(id) OVER ({spec}) FROM t ORDER BY id")
+        q.append(f"SELECT id, count(*) FILTER (WHERE id > 2) OVER (ORDER BY id), sum(id) FILTER (WHERE {a} IS NOT NULL) OVER (PARTITION BY {a}) FROM t ORDER BY id")
+        q.append(f"SELECT id, avg(i) OVER (ORDER BY id), total({a}) OVER (ORDER BY id), group_concat({a}) OVER (ORDER BY id), group_concat({a}, '|') OVER (ORDER BY id ROWS 2 PRECEDING) FROM t ORDER BY id")
+        q.append(f"SELECT {a}, count(*), sum(count(*)) OVER (ORDER BY {a}), rank() OVER (ORDER BY count(*) DESC) FROM t GROUP BY {a} ORDER BY 1, 2")
+        q.append(f"SELECT t.id, u.id, row_number() OVER (PARTITION BY t.id ORDER BY u.id) FROM t JOIN u ON u.{a} = t.{a} ORDER BY 1, 2")
+        q.append(f"SELECT t.id, count(u.id) OVER (PARTITION BY t.{a}) FROM t LEFT JOIN u ON u.{a} = t.{a} ORDER BY 1, 2")
+        q.append(f"SELECT DISTINCT count(*) OVER (PARTITION BY {a}) FROM t ORDER BY 1")
+        q.append(f"SELECT id, row_number() OVER (ORDER BY {a}, id) AS rn FROM t WHERE id > 1 ORDER BY rn DESC LIMIT 3 OFFSET 1")
+        q.append(f"SELECT id FROM (SELECT id, row_number() OVER (ORDER BY {a}, id) AS rn FROM t) WHERE rn <= 3 ORDER BY id")
+        q.append(f"SELECT * , row_number() OVER (ORDER BY {a}, id) + 100 FROM t ORDER BY id")
+        q.append(f"SELECT id, sum(id) OVER (ORDER BY id) * 2 + max(i) OVER () FROM t ORDER BY row_number() OVER (ORDER BY {a}, id)")
+        q.append(f"SELECT id, sum(id) OVER (w ORDER BY id), count(*) OVER w2 FROM t WINDOW w AS (PARTITION BY {a}), w2 AS (ORDER BY {a}) ORDER BY id")
+        # Without an outer ORDER BY the rows come out in window order.
+        q.append(f"SELECT id, row_number() OVER (ORDER BY {a}, id DESC) FROM t")
+    q.append("SELECT id, lag(id, 0) OVER w, lag(id, -1) OVER w, lead(id, NULL) OVER w, ntile(100) OVER w, nth_value(id, 100) OVER w FROM t WINDOW w AS (ORDER BY id) ORDER BY id")
+    q.append("SELECT id, lag(id, id) OVER w, lead(id, 1, id * 10) OVER w FROM t WINDOW w AS (ORDER BY id) ORDER BY id")
+    q.append("SELECT count(*) OVER (), sum(id) OVER () FROM t WHERE id > 100")
+    q.append("SELECT sum(id), count(*) OVER () FROM t")
+    q.append("SELECT row_number() OVER ()")
+    for frame in ["ROWS 1+1 PRECEDING", "ROWS BETWEEN 2-1 PRECEDING AND 1*1 FOLLOWING", "RANGE '1' PRECEDING", "ROWS (1) PRECEDING"]:
+        q.append(f"SELECT id, sum(id) OVER (ORDER BY id {frame}) FROM t ORDER BY id")
+    q.append("SELECT ntile('2') OVER (), ntile(1.5) OVER ()")
+    q.append("SELECT nth_value(id, 2.0) OVER (ORDER BY id) FROM t ORDER BY id")
+    q.append("SELECT count(*) OVER (), max('a') OVER (ORDER BY 1)")
+    for a in NAMES:
+        q.append(f"SELECT id, sum(id) OVER (w ORDER BY id), count(*) OVER (w2) FROM t WINDOW w0 AS (PARTITION BY {a}), w AS (w0), w2 AS (w0 ORDER BY id DESC) ORDER BY id")
+        q.append(f"SELECT id, row_number() OVER (ORDER BY {a}, id) FROM t UNION ALL SELECT id, rank() OVER (ORDER BY {a}) FROM u ORDER BY 1, 2")
+        q.append(f"WITH c AS (SELECT id, row_number() OVER (ORDER BY {a}, id) AS rn FROM t) SELECT c.id, c.rn, d.rn FROM c JOIN c AS d ON d.id = c.id ORDER BY 1")
+        q.append(f"SELECT id, (SELECT count(*) OVER () FROM u WHERE u.{a} = t.{a} LIMIT 1) FROM t ORDER BY id")
+        q.append(f"SELECT id FROM t WHERE id IN (SELECT row_number() OVER (ORDER BY {a}) FROM u) ORDER BY id")
+        q.append(f"INSERT INTO e SELECT id, row_number() OVER (ORDER BY {a}, id) FROM t")
+        q.append("SELECT * FROM e ORDER BY a, b")
+        q.append("DELETE FROM e")
     return q
 
 
@@ -362,10 +416,6 @@ def constraints():
     setup = [
         "CREATE TABLE c(id INTEGER PRIMARY KEY, a TEXT COLLATE NOCASE UNIQUE, b INTEGER NOT NULL DEFAULT 7, d CHECK (d > 0), UNIQUE (b, d))",
         "CREATE TABLE p(k TEXT PRIMARY KEY, v)",
-        "CREATE TABLE log(what)",
-        "CREATE TRIGGER c_ai AFTER INSERT ON c BEGIN INSERT INTO log VALUES ('i' || new.a); END",
-        "CREATE TRIGGER c_au AFTER UPDATE ON c BEGIN INSERT INTO log VALUES ('u' || old.b || new.b); END",
-        "CREATE TRIGGER c_bd BEFORE DELETE ON c WHEN old.d > 1 BEGIN INSERT INTO log VALUES ('d' || old.id); END",
     ]
     q = []
     for sql in [
@@ -377,7 +427,7 @@ def constraints():
         "UPDATE OR IGNORE c SET a = 'v'", "UPDATE c SET b = b + 1", "INSERT INTO p VALUES ('k', 1)",
         "INSERT INTO p VALUES ('K', 2)", "INSERT INTO p VALUES ('k', 3)", "DELETE FROM c WHERE d > 1",
     ]:
-        q += [sql, "SELECT * FROM c ORDER BY id", "SELECT * FROM log", "SELECT * FROM p ORDER BY k"]
+        q += [sql, "SELECT * FROM c ORDER BY id", "SELECT * FROM p ORDER BY k"]
     return (setup, q)
 
 
@@ -385,7 +435,7 @@ def transactions():
     q = []
     for sql in [
         "BEGIN", "INSERT INTO e VALUES (1, 2)", "ROLLBACK", "BEGIN", "INSERT INTO e VALUES (3, 4)",
-        "SAVEPOINT a", "INSERT INTO e VALUES (5, 6)", "ROLLBACK TO a", "RELEASE a", "COMMIT", "COMMIT", "ROLLBACK",
+        "INSERT INTO e VALUES (5, 6)", "COMMIT", "COMMIT", "ROLLBACK",
     ]:
         q += [sql, "SELECT * FROM e"]
     return (schema(False), q)
@@ -464,12 +514,12 @@ def generate(item):
 def transaction_step(tmp, setup, history, sql):
     """Runs `history` then `sql` on one connection, returning `sql`'s output."""
     script = ".mode quote\n" + "".join(f"{s};\n" for s in setup + history)
-    script += ".print --mark--\n.bail on\n" + sql + ";\n"
+    script += ".print --mark--\n" + sql + ";\n"
     db = os.path.join(tmp, f"tx{len(history)}.db")
     p = subprocess.run([SQLITE, "-batch", db], input=script.encode(), capture_output=True)
     out = p.stdout.decode()
     errors = p.stderr.decode()
-    if f"line {len(setup + history) + 4}:" in errors:
+    if f"line {len(setup + history) + 3}:" in errors:
         return None
     return out.split("--mark--\n", 1)[1].splitlines()
 

@@ -2023,10 +2023,6 @@ impl Parser {
             None
         };
 
-        if self.at_kw(Keyword::WINDOW) {
-            return self.unsupported("WINDOW clause not yet supported");
-        }
-
         let where_clause = if self.eat_kw(Keyword::WHERE) {
             Some(self.expr()?)
         } else {
@@ -2050,6 +2046,7 @@ impl Parser {
             // at the grammar level now that codegen supports it.
             having = Some(self.expr_collated()?);
         }
+        self.window_clause()?;
 
         let mut compound = Vec::new();
         self.compound_arms(&mut compound)?;
@@ -2317,10 +2314,6 @@ impl Parser {
             None
         };
 
-        if self.at_kw(Keyword::WINDOW) {
-            return self.unsupported("WINDOW clause not yet supported");
-        }
-
         let where_clause = if self.eat_kw(Keyword::WHERE) {
             Some(self.expr()?)
         } else {
@@ -2341,6 +2334,7 @@ impl Parser {
         } else if self.at_kw(Keyword::HAVING) {
             return self.unsupported("HAVING without GROUP BY not yet supported");
         }
+        self.window_clause()?;
 
         let end = self
             .tokens
@@ -3840,22 +3834,119 @@ impl Parser {
         })))
     }
 
-    /// The inline window spec after `OVER`: `([PARTITION BY expr, ...]
-    /// [ORDER BY term, ...])`. A base window name or a frame clause
-    /// (`ROWS`/`RANGE`/`GROUPS ...`) inside the parens is rejected with a
-    /// clear "not yet supported" error. Returns the parsed [`WindowDef`]
-    /// plus the closing `)`'s span (for the whole function-call
-    /// expression's span).
+    /// The window after `OVER`: an inline `(...)`, or the name of one the
+    /// `WINDOW` clause further on defines. Returns it with the span of its
+    /// last token.
     fn window_def(&mut self) -> PResult<(WindowDef, Span)> {
-        if !matches!(self.peek().kind, TokenKind::LParen) {
-            return self.unsupported(
-                "OVER <window-name> not yet supported (the WINDOW clause isn't either) -- use an inline OVER (...) instead",
-            );
+        if matches!(self.peek().kind, TokenKind::LParen) {
+            return self.window_spec(None, 0);
         }
+        let TokenKind::Identifier(name) = self.peek().kind.clone() else {
+            return self.invalid("expected '(' or a window name after OVER");
+        };
+        let end = self.peek().span;
         self.advance();
+        let after = self.pos;
+        let Some((at, clause)) = self.named_window(&name, self.pos) else {
+            return self.invalid(format!("no such window: {name}"));
+        };
+        self.pos = at;
+        let (def, _) = self.window_spec(Some(clause), 0)?;
+        self.pos = after;
+        Ok((def, end))
+    }
+
+    /// Where the `(...)` of `name` starts, and where its `WINDOW` clause
+    /// does: the first one at or after `from` in the same `SELECT`.
+    fn named_window(&self, name: &str, from: usize) -> Option<(usize, usize)> {
+        let mut depth = 0_usize;
+        let mut clause = None;
+        let mut at = from;
+        loop {
+            match &self.tokens.get(at)?.kind {
+                TokenKind::LParen => depth = depth.checked_add(1)?,
+                TokenKind::RParen => depth = depth.saturating_sub(1),
+                TokenKind::Keyword(Keyword::WINDOW) if depth == 0 => clause = Some(at),
+                TokenKind::Identifier(found)
+                    if clause.is_some() && depth == 0 && found.eq_ignore_ascii_case(name) =>
+                {
+                    let open = at.checked_add(2)?;
+                    let as_at = at.checked_add(1)?;
+                    if matches!(
+                        self.tokens.get(as_at)?.kind,
+                        TokenKind::Keyword(Keyword::AS)
+                    ) {
+                        return clause.map(|clause| (open, clause));
+                    }
+                }
+                TokenKind::Eof | TokenKind::Semicolon => return None,
+                _ => {}
+            }
+            at = at.checked_add(1)?;
+        }
+    }
+
+    /// `WINDOW name AS (...) [, ...]`. Each `OVER name` has read its own
+    /// definition already.
+    fn window_clause(&mut self) -> PResult<()> {
+        let clause = self.pos;
+        if !self.eat_kw(Keyword::WINDOW) {
+            return Ok(());
+        }
+        loop {
+            if !matches!(self.peek().kind, TokenKind::Identifier(_)) {
+                return self.invalid("expected a window name");
+            }
+            self.advance();
+            self.expect_kw(Keyword::AS)?;
+            self.window_spec(Some(clause), 0)?;
+            if !self.eat_punct(&TokenKind::Comma) {
+                return Ok(());
+            }
+        }
+    }
+
+    /// The definition of `name`, which another window extends. `depth`
+    /// bounds a chain that names itself.
+    fn base_window(&mut self, name: &str, clause: Option<usize>, depth: u8) -> PResult<WindowDef> {
+        let back = self.pos;
+        let found = self.named_window(name, clause.unwrap_or(self.pos));
+        let (Some((at, clause)), Some(depth)) = (found, depth.checked_add(1).filter(|&d| d < 32))
+        else {
+            return self.invalid(format!("no such window: {name}"));
+        };
+        self.pos = at;
+        let (def, _) = self.window_spec(Some(clause), depth)?;
+        self.pos = back;
+        Ok(def)
+    }
+
+    /// `([base] [PARTITION BY expr, ...] [ORDER BY term, ...] [frame])`.
+    /// `clause` is the `WINDOW` clause a base name is looked up in.
+    fn window_spec(&mut self, clause: Option<usize>, depth: u8) -> PResult<(WindowDef, Span)> {
+        self.expect_punct(TokenKind::LParen, "'(' to open window spec")?;
+
+        let base = match self.peek().kind.clone() {
+            TokenKind::Identifier(name) => {
+                self.advance();
+                let def = self.base_window(&name, clause, depth)?;
+                if def.frame.is_some() {
+                    return self.invalid(format!(
+                        "cannot override frame specification of window: {name}"
+                    ));
+                }
+                Some((name, def))
+            }
+            _ => None,
+        };
 
         let mut partition_by = Vec::new();
         if self.eat_kw(Keyword::PARTITION) {
+            if let Some((name, _)) = &base {
+                return self.invalid(format!(
+                    "cannot override PARTITION clause of window: {name}"
+                ));
+            }
             self.expect_kw(Keyword::BY)?;
             partition_by.push(self.expr()?);
             while self.eat_punct(&TokenKind::Comma) {
@@ -3865,30 +3956,131 @@ impl Parser {
 
         let mut order_by = Vec::new();
         if self.eat_kw(Keyword::ORDER) {
+            if let Some((name, def)) = &base {
+                if !def.order_by.is_empty() {
+                    return self
+                        .invalid(format!("cannot override ORDER BY clause of window: {name}"));
+                }
+            }
             self.expect_kw(Keyword::BY)?;
             order_by.push(self.ordering_term()?);
             while self.eat_punct(&TokenKind::Comma) {
                 order_by.push(self.ordering_term()?);
             }
         }
-
-        if matches!(
-            self.peek().kind,
-            TokenKind::Keyword(Keyword::ROWS)
-                | TokenKind::Keyword(Keyword::RANGE)
-                | TokenKind::Keyword(Keyword::GROUPS)
-        ) {
-            return self.unsupported("window frame (ROWS/RANGE/GROUPS) not yet supported");
+        if let Some((_, def)) = base {
+            partition_by = def.partition_by;
+            if order_by.is_empty() {
+                order_by = def.order_by;
+            }
         }
 
+        let frame = self.window_frame()?;
         let end = self.expect_punct(TokenKind::RParen, "')' to close window spec")?;
         Ok((
             WindowDef {
                 partition_by,
                 order_by,
+                frame,
             },
             end,
         ))
+    }
+
+    fn window_frame(&mut self) -> PResult<Option<WindowFrame>> {
+        let unit = if self.eat_kw(Keyword::ROWS) {
+            FrameUnit::Rows
+        } else if self.eat_kw(Keyword::RANGE) {
+            FrameUnit::Range
+        } else if self.eat_kw(Keyword::GROUPS) {
+            FrameUnit::Groups
+        } else {
+            return Ok(None);
+        };
+        let (start, end) = if self.eat_kw(Keyword::BETWEEN) {
+            let start = self.frame_bound()?;
+            self.expect_kw(Keyword::AND)?;
+            (start, self.frame_bound()?)
+        } else {
+            (self.frame_bound()?, FrameBound::CurrentRow)
+        };
+        // The order sqlite3 requires of the two ends.
+        let rank = |bound: &FrameBound| match bound {
+            FrameBound::UnboundedPreceding => 0,
+            FrameBound::Preceding(_) => 1,
+            FrameBound::CurrentRow => 2,
+            FrameBound::Following(_) => 3,
+            FrameBound::UnboundedFollowing => 4,
+        };
+        if rank(&start) == 4 || rank(&end) == 0 || rank(&start) > rank(&end) {
+            return self.unsupported("unsupported frame specification");
+        }
+        let exclude = if self.eat_word("EXCLUDE") {
+            if self.eat_word("NO") {
+                self.expect_word("OTHERS")?;
+                Some(FrameExclude::NoOthers)
+            } else if self.eat_word("CURRENT") {
+                self.expect_word("ROW")?;
+                Some(FrameExclude::CurrentRow)
+            } else if self.eat_word("GROUP") {
+                Some(FrameExclude::Group)
+            } else {
+                self.expect_word("TIES")?;
+                Some(FrameExclude::Ties)
+            }
+        } else {
+            None
+        };
+        Ok(Some(WindowFrame {
+            unit,
+            start,
+            end,
+            exclude,
+        }))
+    }
+
+    fn frame_bound(&mut self) -> PResult<FrameBound> {
+        if self.eat_word("UNBOUNDED") {
+            return if self.eat_word("PRECEDING") {
+                Ok(FrameBound::UnboundedPreceding)
+            } else {
+                self.expect_word("FOLLOWING")?;
+                Ok(FrameBound::UnboundedFollowing)
+            };
+        }
+        if self.eat_word("CURRENT") {
+            self.expect_word("ROW")?;
+            return Ok(FrameBound::CurrentRow);
+        }
+        let offset = Box::new(self.expr()?);
+        if self.eat_word("PRECEDING") {
+            Ok(FrameBound::Preceding(offset))
+        } else {
+            self.expect_word("FOLLOWING")?;
+            Ok(FrameBound::Following(offset))
+        }
+    }
+
+    /// Eats the next token when it reads `word`, keyword or not.
+    fn eat_word(&mut self, word: &str) -> bool {
+        let token = self.peek();
+        let found = match &token.kind {
+            TokenKind::Identifier(name) => name.eq_ignore_ascii_case(word),
+            TokenKind::Keyword(keyword) => format!("{keyword:?}").eq_ignore_ascii_case(word),
+            _ => false,
+        };
+        if found {
+            self.advance();
+        }
+        found
+    }
+
+    fn expect_word(&mut self, word: &str) -> PResult<()> {
+        if self.eat_word(word) {
+            Ok(())
+        } else {
+            self.invalid(format!("expected {word}"))
+        }
     }
 
     fn case_expr(&mut self) -> PResult<Expr> {
@@ -4883,7 +5075,7 @@ mod tests {
     /// `self.at_kw(INTERSECT) || self.at_kw(EXCEPT)`): leaf A true.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v1_intersect() {
+    fn mcdc__parser_row_grammar_compound_arms_826363b3__v1_intersect() {
         assert!(parser("SELECT 1 INTERSECT SELECT 2")
             .parse_select_stmt()
             .is_ok());
@@ -4891,19 +5083,19 @@ mod tests {
 
     /// #368 tagged MC/DC vector (obligation `grammar_1166`): both leaves
     /// false — a non-compound SELECT. Independence pair for A against
-    /// `mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v1_intersect`.
+    /// `mcdc__parser_row_grammar_compound_arms_826363b3__v1_intersect`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v2_neither() {
+    fn mcdc__parser_row_grammar_compound_arms_826363b3__v2_neither() {
         assert!(parser("SELECT 1").parse_select_stmt().is_ok());
     }
 
     /// #368 tagged MC/DC vector (obligation `grammar_1166`): leaf B true,
     /// leaf A false. Independence pair for B against
-    /// `mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v2_neither`.
+    /// `mcdc__parser_row_grammar_compound_arms_826363b3__v2_neither`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_9cf34b6a__v3_except() {
+    fn mcdc__parser_row_grammar_compound_arms_826363b3__v3_except() {
         assert!(parser("SELECT 1 EXCEPT SELECT 2")
             .parse_select_stmt()
             .is_ok());
@@ -4914,7 +5106,7 @@ mod tests {
     /// || self.eat_punct(Comma)`): leaf A true.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_96cb589c__v1_offset_keyword() {
+    fn mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v1_offset_keyword() {
         assert!(parser("SELECT 1 LIMIT 5 OFFSET 2")
             .parse_select_stmt()
             .is_ok());
@@ -4922,19 +5114,19 @@ mod tests {
 
     /// #368 tagged MC/DC vector (obligation `grammar_1192`): both leaves
     /// false — a LIMIT with no offset at all. Independence pair for A
-    /// against `mcdc__parser_row_grammar_select_stmt_body_96cb589c__v1_offset_keyword`.
+    /// against `mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v1_offset_keyword`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_96cb589c__v2_no_offset() {
+    fn mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v2_no_offset() {
         assert!(parser("SELECT 1 LIMIT 5").parse_select_stmt().is_ok());
     }
 
     /// #368 tagged MC/DC vector (obligation `grammar_1192`): leaf B true,
     /// leaf A false — the comma-form offset. Independence pair for B
-    /// against `mcdc__parser_row_grammar_select_stmt_body_96cb589c__v2_no_offset`.
+    /// against `mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v2_no_offset`.
     #[test]
     #[allow(non_snake_case)]
-    fn mcdc__parser_row_grammar_select_stmt_body_96cb589c__v3_comma_offset() {
+    fn mcdc__parser_row_grammar_select_stmt_body_e0c4cd95__v3_comma_offset() {
         assert!(parser("SELECT 1 LIMIT 5, 2").parse_select_stmt().is_ok());
     }
 

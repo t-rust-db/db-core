@@ -257,6 +257,38 @@ impl fmt::Display for OrderingTerm {
     }
 }
 
+impl fmt::Display for WindowFrame {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let unit = match self.unit {
+            FrameUnit::Rows => "ROWS",
+            FrameUnit::Range => "RANGE",
+            FrameUnit::Groups => "GROUPS",
+        };
+        write!(f, "{unit} BETWEEN {} AND {}", self.start, self.end)?;
+        let Some(exclude) = self.exclude else {
+            return Ok(());
+        };
+        match exclude {
+            FrameExclude::NoOthers => write!(f, " EXCLUDE NO OTHERS"),
+            FrameExclude::CurrentRow => write!(f, " EXCLUDE CURRENT ROW"),
+            FrameExclude::Group => write!(f, " EXCLUDE GROUP"),
+            FrameExclude::Ties => write!(f, " EXCLUDE TIES"),
+        }
+    }
+}
+
+impl fmt::Display for FrameBound {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FrameBound::UnboundedPreceding => write!(f, "UNBOUNDED PRECEDING"),
+            FrameBound::Preceding(offset) => write!(f, "{offset} PRECEDING"),
+            FrameBound::CurrentRow => write!(f, "CURRENT ROW"),
+            FrameBound::Following(offset) => write!(f, "{offset} FOLLOWING"),
+            FrameBound::UnboundedFollowing => write!(f, "UNBOUNDED FOLLOWING"),
+        }
+    }
+}
+
 impl fmt::Display for WindowDef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "(")?;
@@ -282,6 +314,13 @@ impl fmt::Display for WindowDef {
                 }
                 write!(f, "{term}")?;
             }
+            wrote = true;
+        }
+        if let Some(frame) = &self.frame {
+            if wrote {
+                write!(f, " ")?;
+            }
+            write!(f, "{frame}")?;
         }
         write!(f, ")")
     }
@@ -1399,20 +1438,25 @@ mod tests {
     }
 
     #[test]
-    fn window_over_named_window_reference_is_unsupported() {
+    fn window_over_a_named_window_prints_its_definition() {
+        assert_eq!(
+            ok_select("SELECT ROW_NUMBER() OVER w FROM t WINDOW w AS (ORDER BY id)"),
+            "SELECT ROW_NUMBER() OVER (ORDER BY id) FROM t"
+        );
         match parse_select("SELECT ROW_NUMBER() OVER w FROM t") {
-            ParseOutcome::Unsupported { .. } => {}
-            other => panic!("expected Unsupported, got {other:?}"),
+            ParseOutcome::Invalid { message, .. } => assert_eq!(message, "no such window: w"),
+            other => panic!("expected Invalid, got {other:?}"),
         }
     }
 
     #[test]
-    fn window_frame_clause_is_unsupported() {
-        match parse_select(
+    fn window_frame_clause_roundtrips() {
+        for sql in [
             "SELECT SUM(amount) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t",
-        ) {
-            ParseOutcome::Unsupported { .. } => {}
-            other => panic!("expected Unsupported, got {other:?}"),
+            "SELECT SUM(amount) OVER (ORDER BY id RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING EXCLUDE NO OTHERS) FROM t",
+            "SELECT SUM(amount) OVER (ORDER BY id GROUPS BETWEEN UNBOUNDED PRECEDING AND 2 FOLLOWING EXCLUDE TIES) FROM t",
+        ] {
+            assert_eq!(ok_select(sql), sql);
         }
     }
 

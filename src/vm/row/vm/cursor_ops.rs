@@ -62,6 +62,37 @@ pub(super) fn step_cursor_ops(vm: &mut Vm, instr: &Instruction) -> Result<Step, 
             vm.set_register(instr.p2, Value::Integer(value))?;
             Ok(Step::Next)
         }
+        Opcode::Window => {
+            let P4::Window(plan) = &instr.p4 else {
+                return Err(ExecError::MalformedInstruction {
+                    opcode: "Window",
+                    reason: "P4 is not a window plan".to_string(),
+                });
+            };
+            let mut rows = Vec::new();
+            let source = vm.cursor_mut(instr.p1)?;
+            let mut more = source.rewind()?;
+            while more {
+                let mut row = Vec::with_capacity(plan.width);
+                for column in 0..plan.width {
+                    row.push(source.column(column)?.unwrap_or(Value::Null));
+                }
+                rows.push(row);
+                more = source.next()?;
+            }
+            let rows = crate::vm::row::window::run(plan, rows)?;
+            let dest = vm.cursor_mut(instr.p2)?;
+            for (at, row) in rows.into_iter().enumerate() {
+                let rowid = i64::try_from(at).unwrap_or(i64::MAX).saturating_add(1);
+                if !dest.insert(rowid, row)? {
+                    return Err(ExecError::MalformedInstruction {
+                        opcode: "Window",
+                        reason: "cursor slot does not support insertion".to_string(),
+                    });
+                }
+            }
+            Ok(Step::Next)
+        }
         Opcode::Count => {
             // sqlite-rs: p1 is the *root page* of the table to count (the
             // `SELECT count(*)` fast path opens its own cursor); with no

@@ -30,11 +30,10 @@
 //! deliberately not `crate::codegen::batch::WindowFunc`, so this
 //! validator doesn't depend on the planner) and validates its
 //! argument/partition/order shape, the same subset
-//! `codegen::batch::compile_window` executes. Not carried forward from
-//! real SQLite/DuckDB syntax: a named `OVER window_name` (would need the
-//! still-unsupported `WINDOW` clause) and an explicit frame (`ROWS`/
-//! `RANGE`/`GROUPS ...`, no representation in `ast::WindowDef`) are both
-//! rejected with a clear error, not silently accepted or misconverted.
+//! `codegen::batch::compile_window` executes. A named `OVER window_name`
+//! reads as its `WINDOW` definition; an explicit frame (`ROWS`/`RANGE`/
+//! `GROUPS ...`), which only the row dialect runs, is rejected with a
+//! clear error, not silently ignored.
 //!
 //! Errors carry a [`Span`] (see `ADR 0001`/`ADR 0002` in `db-core`'s
 //! `.openspec/adr/`), matching sqlite-rs's own `ParseFail`/`ParseOutcome`
@@ -885,6 +884,12 @@ fn validate_window_call(
         },
     }
 
+    if window_def.frame.is_some() {
+        return Err(unsupported(
+            span,
+            "window frames (ROWS/RANGE/GROUPS)".into(),
+        ));
+    }
     for e in &window_def.partition_by {
         column_name(e)?;
     }
@@ -3190,12 +3195,15 @@ mod tests {
     }
 
     #[test]
-    fn window_over_named_window_reference_is_unsupported() {
-        let err = parse(
+    fn window_over_named_window_reference_reads_its_definition() {
+        let q = parse(
             "SELECT ROW_NUMBER() OVER w FROM t WINDOW w AS (PARTITION BY region ORDER BY id)",
         )
-        .unwrap_err();
-        assert!(matches!(err, ParseError::Unexpected { .. }));
+        .unwrap();
+        assert!(matches!(
+            item_kind(&q.columns[0]).unwrap(),
+            ItemKind::Window
+        ));
     }
 
     #[test]
@@ -3204,7 +3212,7 @@ mod tests {
             "SELECT SUM(amount) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t",
         )
         .unwrap_err();
-        assert!(matches!(err, ParseError::Unexpected { .. }));
+        assert!(format!("{err:?}").contains("window frames"), "{err:?}");
     }
 
     #[test]

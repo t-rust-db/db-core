@@ -838,7 +838,10 @@ fn select_program(
         return Err(CodegenError::NoFromClause.into());
     };
 
-    let program = if !select.compound.is_empty() {
+    let program = if select.compound.is_empty() && super::select::window::select_has_window(select)
+    {
+        super::select::window::compile_windowed_select(select, &from_schemas, schemas)?
+    } else if !select.compound.is_empty() {
         let mut arm_schemas = Vec::with_capacity(select.compound.len());
         for arm in &select.compound {
             let Some(arm_from) = &arm.from else {

@@ -38,6 +38,7 @@ pub use ddl::{
 };
 pub use dispatch::{compile_statement, leading_keywords, DispatchError};
 pub use names::result_column_names;
+#[cfg(feature = "engine-row")]
 pub(crate) use names::returning_column_names;
 pub use pragma::compile_pragma;
 pub use select::{

@@ -85,6 +85,10 @@ pub fn result_column_names(
     names(select, sql, schemas, views, &[], Mode::Result, 0)
 }
 
+#[cfg_attr(
+    not(feature = "engine-row"),
+    allow(dead_code, reason = "only the row engine reads them")
+)]
 /// The column names of `sql`'s `RETURNING` clause; empty for a statement
 /// without one.
 pub(crate) fn returning_column_names(

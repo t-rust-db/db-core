@@ -476,7 +476,11 @@ pub(crate) fn materialize_from_subquery(
         Ok(())
     };
 
-    if from.joins.is_empty() {
+    if crate::codegen::row::select::window::select_has_window(subquery) {
+        crate::codegen::row::select::window::compile_windowed_scan(
+            em, reg, subquery, &schemas, catalog, end_label, &mut sink,
+        )?;
+    } else if from.joins.is_empty() {
         let schema = schemas.first().ok_or_else(|| CodegenError::Unsupported {
             reason: "materialized subquery FROM has no schema".to_string(),
         })?;

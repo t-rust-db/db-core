@@ -89,7 +89,7 @@ impl Opcode {
     /// verbatim (#134). Excludes sqlite-rs's own additions (`AutoCommit`,
     /// `SetJournalMode`, `Synchronous`, `WalAutocheckpoint`, `IntegrityCheck`, the index-scan
     /// and DDL families), which the harvested set does not name.
-    pub const ALL: [Opcode; 71] = [
+    pub const ALL: [Opcode; 72] = [
         Opcode::Init,
         Opcode::Goto,
         Opcode::Once,
@@ -119,6 +119,7 @@ impl Opcode {
         Opcode::SeekRowid,
         Opcode::NullRow,
         Opcode::Sequence,
+        Opcode::Window,
         Opcode::Found,
         Opcode::IdxInsert,
         Opcode::IdxLE,
@@ -262,6 +263,10 @@ pub enum Opcode {
     NullRow,
     /// Stores cursor `p1`'s next sequence number into register `p2`.
     Sequence,
+    /// Reads every row of ephemeral cursor `p1` and inserts it into
+    /// ephemeral cursor `p2` with one more column per function of the
+    /// `P4::Window` plan.
+    Window,
     /// Seeks cursor `p1` for a key from registers `p3..p3+p4`, jumping
     /// to `p2` if found.
     Found,
@@ -531,6 +536,8 @@ pub enum P4 {
     /// `HashAggOpen`'s group-key descriptor (db-core#86): one entry per
     /// `GROUP BY` term, in `GROUP BY` order.
     GroupKey(Vec<GroupKeyColumn>),
+    /// `Window`'s functions.
+    Window(Box<super::window::WindowPlan>),
     /// `CreateTable` (db-core#97): the new table's name and verbatim
     /// `sqlite_master.sql` text, plus what #694 added: whether its
     /// b-tree is an index b-tree and the implicit indexes to create.
@@ -869,6 +876,7 @@ impl Opcode {
             | Opcode::Checkpoint
             | Opcode::WalAutocheckpoint
             | Opcode::AggReset
+            | Opcode::Window
             | Opcode::Jump => NONE,
             Opcode::Gosub
             | Opcode::Return
