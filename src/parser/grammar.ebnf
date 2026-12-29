@@ -327,7 +327,7 @@ primary         ::= column-ref
                    | FLOAT
                    | STRING
                    | "(" expr ")"
-                   | "EXTRACT" "(" identifier "FROM" expr ")" ;
+                   | "EXTRACT" "(" IDENT "FROM" expr ")" ;
                      (* #1046: column-dialect only -- the tokenizer emits
                         an EXTRACT token only in subscript mode, so in
                         sqlite-rs's dialect `extract` stays an identifier
@@ -732,14 +732,28 @@ column-constraint ::= "NOT" "NULL"                                        (* V3 
                     | "UNIQUE"                                            (* V3 *)
                     | "DEFAULT" ( literal-value | "(" expr ")" )          (* V3 *)
                     | "CHECK" "(" expr ")"                                (* V3 *)
-                    | "COLLATE" collation-name ;                         (* V3; FK REFERENCES V8; GENERATED V10;
+                    | "COLLATE" collation-name                           (* V3 *)
+                    | foreign-key-clause                                 (* V8 [parse.y ccons] *)
+                    | defer-clause ;                                     (* V8; GENERATED V10;
                                                                              ON CONFLICT resolution after NOT NULL/
                                                                              PRIMARY KEY/UNIQUE not yet supported *)
 
 table-constraint ::= [ "CONSTRAINT" identifier ]
                      ( "PRIMARY" "KEY" "(" indexed-column { "," indexed-column } ")"
                      | "UNIQUE" "(" indexed-column { "," indexed-column } ")"
-                     | "CHECK" "(" expr ")" ) ;                           (* V3; FOREIGN KEY V8 *)
+                     | "CHECK" "(" expr ")"                               (* V3 *)
+                     | "FOREIGN" "KEY" "(" column-name { "," column-name } ")"
+                       foreign-key-clause ) ;                             (* V8 [parse.y tcons] *)
+
+foreign-key-clause ::= "REFERENCES" table-name [ "(" column-name { "," column-name } ")" ]
+                       { "MATCH" identifier
+                       | "ON" ( "INSERT" | "DELETE" | "UPDATE" ) foreign-key-action }
+                       [ defer-clause ] ;                                 (* V8 [parse.y refargs];
+                                                                             declaration only, not enforced *)
+
+foreign-key-action ::= "SET" "NULL" | "SET" "DEFAULT" | "CASCADE" | "RESTRICT" | "NO" "ACTION" ;
+
+defer-clause    ::= [ "NOT" ] "DEFERRABLE" [ "INITIALLY" ( "DEFERRED" | "IMMEDIATE" ) ] ;
 
 indexed-column  ::= expr [ "ASC" | "DESC" ] ;                             (* V3 [parse.y sortlist];
                                                                              expr already covers optional COLLATE
@@ -794,12 +808,22 @@ view-name       ::= identifier ;                                         (* V6 *
  *)
 
 pragma-stmt     ::= "PRAGMA" "journal_mode" "=" ( "WAL" | "DELETE" )
+                   | "PRAGMA" "foreign_keys" [ ( "=" foreign-keys-value )
+                        | ( "(" foreign-keys-value ")" ) ]          (* #1065 *)
+                   | "PRAGMA" "defer_foreign_keys" [ ( "=" foreign-keys-value )
+                        | ( "(" foreign-keys-value ")" ) ]          (* #1065 *)
+                   | "PRAGMA" "foreign_key_list"
+                        ( ( "(" table-name ")" ) | ( "=" table-name ) )   (* #1065 *)
+                   | "PRAGMA" "foreign_key_check"
+                        [ ( "(" table-name ")" ) | ( "=" table-name ) ]   (* #1065 *)
                    | "PRAGMA" ( "integrity_check" | "quick_check" )
                    | "PRAGMA" "synchronous" [ "=" ( "OFF" | "NORMAL" | "FULL"
                                                    | "0" | "1" | "2" ) ] ;
                      (* V6 [parse.y:1715 cmd] -- #388 *)
                      (* V7 [parse.y:1717 cmd] -- #540, #541 *)
                      (* V7 [parse.y:1715,1717 cmd] -- #645 *)
+
+foreign-keys-value ::= "ON" | "OFF" | "TRUE" | "FALSE" | "YES" | "NO" | "1" | "0" ;
 
 (* ----- ANALYZE (V7 carve-out) -----
  * [parse.y:1875 cmd ::= ANALYZE, :1876 cmd ::= ANALYZE nm dbnm] --
@@ -879,7 +903,7 @@ quoted-identifier ::= '"' { any character, `""` escapes a literal `"` } '"'
  *      future-block stub (EXPLAIN [QUERY PLAN] pulled forward to V4 --
  *      #243), `INTERSECT`/`EXCEPT` compound-select ops (see compound-op
  *      above)
- * V8:  FOREIGN KEY refs + actions, CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
+ * V8:  CREATE TRIGGER (BEFORE/AFTER/INSTEAD OF, RAISE),
  *      ALTER TABLE (RENAME / ADD|DROP|RENAME COLUMN)
  * V9:  UPSERT (ON CONFLICT DO ...), RETURNING, window functions (OVER/PARTITION/frames),
  *      FILTER, CURRENT_* semantics

@@ -258,6 +258,14 @@ pub(crate) fn compile_cond(
             } else {
                 (targets.on_true, targets.on_false)
             };
+            // The values are compared as `=` compares them.
+            let collation = collation_of(lhs)
+                .or_else(|| collation_of(rhs))
+                .or_else(|| expr_collation(scope, lhs))
+                .or_else(|| expr_collation(scope, rhs));
+            let affinity =
+                comparison_affinity(expr_affinity(scope, lhs), expr_affinity(scope, rhs));
+            let p4 = p4_coll_seq(collation.unwrap_or(Collation::Binary), affinity);
             let l = compile_value(em, reg, scope, lhs)?;
             let r = compile_value(em, reg, scope, rhs)?;
             let result = reg.alloc();
@@ -267,7 +275,7 @@ pub(crate) fn compile_cond(
             em.patch_p2(addr, both_null);
 
             let eq_true = em.new_label();
-            let addr = em.emit(Instruction::new(Opcode::Eq, l, 0, r));
+            let addr = em.emit(Instruction::with_p4(Opcode::Eq, l, 0, r, p4));
             em.patch_p2(addr, eq_true);
             em.emit(Instruction::new(Opcode::Integer, 0, result, 0));
             em.goto(done);
@@ -371,10 +379,8 @@ pub(crate) fn compile_cond(
             negated,
         } => {
             // #915: a long integer-literal list hoisted into a set.
-            if let Some(HoistedSubquery::In { eph_cursor }) =
-                scope.hoisted.get(&in_list_id(expr)).copied()
-            {
-                return emit_hoisted_in_probe(em, reg, scope, inner, eph_cursor, *negated, targets);
+            if let Some(HoistedSubquery::In(set)) = scope.hoisted.get(&in_list_id(expr)).copied() {
+                return emit_hoisted_in_probe(em, reg, scope, inner, set, *negated, targets);
             }
             if list.is_empty() {
                 // `x IN ()` is always false, even for a NULL `x` — an

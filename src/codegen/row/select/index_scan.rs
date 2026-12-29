@@ -59,7 +59,7 @@ pub(super) fn index_ordering_prefix(
         let Some(index_col) = index.columns.get(i) else {
             break;
         };
-        if plan.collation != Collation::Binary {
+        if plan.collation != Collation::Binary || index_col.collation != Collation::Binary {
             break;
         }
         if plan.nulls_first == plan.descending {

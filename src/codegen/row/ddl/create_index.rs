@@ -17,7 +17,7 @@ use crate::codegen::row::index_maintenance::{
 use crate::codegen::row::select::CodegenError;
 use crate::codegen::row::{Emitter, IndexSchema, IndexedColumn, RegAlloc, TableSchema};
 use crate::parser::ast::{CreateIndex, Expr, ExprKind};
-use crate::value::Collation;
+use crate::value::{Collation, KeyOrder};
 use crate::vm::row::{Instruction, Opcode, Program, OPFLAG_P2ISREG, P4};
 
 /// Compiles `CREATE INDEX` into a single `Opcode::CreateIndex` instruction
@@ -42,7 +42,6 @@ pub fn compile_create_index(
     let mut column_indices = Vec::with_capacity(ci.columns.len());
     let mut key_columns = Vec::with_capacity(ci.columns.len());
     let mut has_expression = false;
-    let desc: Vec<bool> = ci.columns.iter().map(|c| c.desc == Some(true)).collect();
     for col in &ci.columns {
         let (inner, collation) = key_term(&col.expr);
         let text = span_text(source, inner.span)?;
@@ -58,10 +57,12 @@ pub fn compile_create_index(
             } else {
                 idx
             });
+            // Undeclared, the table column's collation is the key's.
+            let declared = schema.column_collations.get(idx).copied();
             key_columns.push(IndexedColumn {
                 name: name.clone(),
                 desc: col.desc == Some(true),
-                collation,
+                collation: collation.or(declared).unwrap_or_default(),
             });
         } else {
             has_expression = true;
@@ -69,12 +70,19 @@ pub fn compile_create_index(
             key_columns.push(IndexedColumn {
                 name: text,
                 desc: col.desc == Some(true),
-                collation,
+                collation: collation.unwrap_or_default(),
             });
         }
     }
 
     let sql = span_text(source, ci.span)?;
+    let desc: Vec<KeyOrder> = key_columns
+        .iter()
+        .map(|c| KeyOrder {
+            desc: c.desc,
+            collation: c.collation,
+        })
+        .collect();
 
     let mut em = Emitter::new();
     let init_addr = em.emit(Instruction::new(Opcode::Init, 0, 0, 0));
@@ -165,7 +173,7 @@ pub fn compile_create_index(
             INDEX_CURSOR,
             0,
             start,
-            P4::Int(i64::from(count)),
+            crate::codegen::row::index_maintenance::probe_key(&index),
         ));
         em.patch_p2(probe, insert);
         let message = if has_expression {
@@ -222,6 +230,11 @@ fn check_index_expression(index: &str, expr: &Expr) -> Result<(), CodegenError> 
             {
                 Some("non-deterministic functions")
             }
+            ExprKind::FunctionCall { name, args, .. }
+                if crate::functions::extension::is_non_deterministic(name, args.len()) =>
+            {
+                Some("non-deterministic functions")
+            }
             _ => None,
         };
         if let Some(what) = prohibited {
@@ -241,9 +254,9 @@ const INDEX_CURSOR: i32 = 1;
 /// `term` without its `COLLATE` wrappers and parentheses, and the
 /// collation it declares: the *innermost* (leftmost) `COLLATE` wins, as in
 /// sqlite3 (`x COLLATE a COLLATE b` collates by `a`).
-fn key_term(term: &Expr) -> (&Expr, Collation) {
+fn key_term(term: &Expr) -> (&Expr, Option<Collation>) {
     let mut expr = term;
-    let mut collation = Collation::Binary;
+    let mut collation = None;
     loop {
         match &expr.kind {
             ExprKind::Paren(inner) => expr = inner,
@@ -251,13 +264,13 @@ fn key_term(term: &Expr) -> (&Expr, Collation) {
                 expr: inner,
                 collation: name,
             } => {
-                collation = if name.eq_ignore_ascii_case("NOCASE") {
+                collation = Some(if name.eq_ignore_ascii_case("NOCASE") {
                     Collation::NoCase
                 } else if name.eq_ignore_ascii_case("RTRIM") {
                     Collation::RTrim
                 } else {
                     Collation::Binary
-                };
+                });
                 expr = inner;
             }
             _ => return (expr, collation),
@@ -295,6 +308,7 @@ mod tests {
             is_virtual: false,
             sql: "CREATE TABLE t(a INTEGER, b TEXT)".to_string(),
             indexes: vec![],
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
         .with_computed_rowid_alias()
@@ -333,7 +347,10 @@ mod tests {
         };
         let program = compile_create_index(&ci, &schema(), sql).unwrap();
         match &program.instructions[1].p4 {
-            P4::CreateIndex { desc, .. } => assert_eq!(desc, &vec![false, true]),
+            P4::CreateIndex { desc, .. } => assert_eq!(
+                desc.iter().map(|k| k.desc).collect::<Vec<_>>(),
+                vec![false, true]
+            ),
             other => panic!("expected P4::CreateIndex, got {other:?}"),
         }
     }

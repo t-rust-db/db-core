@@ -12,8 +12,8 @@ use super::*;
 use crate::codegen::row::index_maintenance::valid_table_root_page;
 
 pub(super) use level::{
-    compile_join_level, compile_join_level_traverse, emit_join_final_row, resolve_join_constraint,
-    LevelCheck, LevelPlan,
+    add_where_terms, compile_join_level, compile_join_level_traverse, emit_join_final_row,
+    resolve_join_constraint, LevelCheck, LevelPlan,
 };
 /// Compiles a joined `select` (#237: `INNER`/plain `JOIN`, `LEFT
 /// [OUTER] JOIN`, `CROSS JOIN`) against `schemas` — one schema per
@@ -47,6 +47,8 @@ pub fn compile_select_joined(
     full_catalog: &[TableSchema],
     stats_by_table: &std::collections::HashMap<String, crate::codegen::row::planner::Stats>,
 ) -> Result<Program, CodegenError> {
+    let rewritten = crate::codegen::row::subquery::coalesce_shared_columns(select, schemas)?;
+    let select = rewritten.as_ref().unwrap_or(select);
     let Some(from) = &select.from else {
         return Err(CodegenError::NoFromClause);
     };
@@ -176,6 +178,8 @@ pub(crate) fn compile_select_joined_scan<F>(
 where
     F: FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError>,
 {
+    let rewritten = crate::codegen::row::subquery::coalesce_shared_columns(select, schemas)?;
+    let select = rewritten.as_ref().unwrap_or(select);
     let Some(from) = &select.from else {
         return Err(CodegenError::NoFromClause);
     };
@@ -252,6 +256,11 @@ where
             })?;
         let constraint = resolve_join_constraint(join, left, right, right_idx, &mut dedup_star)?;
         constraints.push(constraint);
+    }
+    if from.joins.iter().any(|j| j.op == JoinOp::Right) {
+        if let Some(first) = dedup_star.first_mut() {
+            first.insert(KEEPS_BOTH_SIDES.to_string());
+        }
     }
 
     // #470/#462 (spec 011): a chain made entirely of `INNER`/`CROSS`
@@ -452,6 +461,8 @@ where
         }
     }
 
+    add_where_terms(&mut levels, select.where_clause.as_ref());
+
     let full_scope = Scope {
         tables: bindings.clone(),
         catalog: std::rc::Rc::from(full_catalog),
@@ -509,6 +520,7 @@ where
             distinct_cursor,
             end_label,
             implicit_group,
+            None,
             sink,
         );
     }

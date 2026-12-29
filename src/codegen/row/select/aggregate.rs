@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 pub(super) use accum::{
     collect_aggregates, emit_agg_step, find_aggregates, flush_group, map_subexprs,
-    read_pseudo_column, read_row_columns_into, AggSlot,
+    read_pseudo_column, read_row_columns_into, AggSlot, BareRow,
 };
 pub(crate) use accum::{columns_have_aggregate, select_has_aggregate};
 pub(crate) use join::compile_joined_grouped_scan;
@@ -74,7 +74,7 @@ pub(super) fn find_index_only_count(
     // siblings, walked via `IdxNext` + a leading-column
     // recheck instead of assuming a single hit means count 1.
     let index_position = schema.indexes.iter().position(|idx| {
-        !idx.has_desc()
+        !idx.is_reordered()
             && idx
                 .columns
                 .first()
@@ -264,7 +264,7 @@ pub(super) fn find_index_only_sum(select: &Select, schema: &TableSchema) -> Opti
         return None;
     }
     schema.indexes.iter().position(|idx| {
-        !idx.has_desc()
+        !idx.is_reordered()
             && idx
                 .columns
                 .first()
@@ -484,6 +484,7 @@ where
         .collect();
 
     let tail_label = em.new_label();
+    let bare_row = BareRow::new(reg, &agg_slots);
 
     // #279: accumulating a matched row is identical whether it was
     // reached via a full `Rewind`/`Next` scan or an index range seek —
@@ -518,7 +519,7 @@ where
             // `AggStep`; `have_group_reg` now only gates the one-time
             // snapshot of plain (non-aggregate) columns below.
             for agg in &agg_slots {
-                emit_agg_step(em, reg, row_scope, agg, false)?;
+                emit_agg_step(em, reg, row_scope, agg, false, bare_row)?;
             }
 
             // `count(*)`-only projections read no plain columns
@@ -529,11 +530,16 @@ where
 
             let boundary_label = em.new_label();
             let after_label = em.new_label();
-            let first_row_check =
-                em.emit(Instruction::new(Opcode::Eq, have_group_reg, 0, zero_reg));
-            em.patch_p2(first_row_check, boundary_label);
-            let goto_after = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
-            em.patch_p2(goto_after, after_label);
+            if let Some(hit) = bare_row {
+                let skip = em.emit(Instruction::new(Opcode::IfNot, hit.reg, 0, 0));
+                em.patch_p2(skip, after_label);
+            } else {
+                let first_row_check =
+                    em.emit(Instruction::new(Opcode::Eq, have_group_reg, 0, zero_reg));
+                em.patch_p2(first_row_check, boundary_label);
+                let goto_after = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+                em.patch_p2(goto_after, after_label);
+            }
 
             em.place(boundary_label);
             em.emit(Instruction::new(Opcode::Integer, 1, have_group_reg, 0));
@@ -932,6 +938,7 @@ fn compact_schema(
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         // Where the record keeps the rowid: the INTEGER PRIMARY KEY's
         // position, or the virtual rowid column's (#605).
         rowid_alias: schema
@@ -984,11 +991,14 @@ pub(super) fn walk_expr_for_column_refs(
             names.insert(name.to_ascii_lowercase());
         }
         ExprKind::Literal(_) | ExprKind::Param(_) => {}
-        ExprKind::FunctionCall { args, .. } => {
+        ExprKind::FunctionCall { args, tail, .. } => {
             if let FunctionArgs::List(list) = args {
                 for a in list {
                     walk_expr_for_column_refs(a, names, bail);
                 }
+            }
+            if let Some(filter) = tail.as_deref().and_then(|tail| tail.filter.as_ref()) {
+                walk_expr_for_column_refs(filter, names, bail);
             }
         }
         ExprKind::Unary { expr: e, .. }
@@ -1064,8 +1074,6 @@ pub(super) fn walk_expr_for_column_refs(
 /// - `GROUP BY`/`HAVING` combined with `ORDER BY` or `DISTINCT` on the
 ///   same `SELECT` are rejected outright (see the caller) rather than
 ///   composed.
-/// - Only `count`/`sum`/`avg`/`min`/`max` are supported aggregates;
-///   `group_concat`/`string_agg`/`total` are rejected.
 /// - Aggregate-call detection only descends through `Paren`/`Collate`/
 ///   `Unary`/`Binary` wrappers — an aggregate nested inside `CASE`/
 ///   `BETWEEN`/`IN`/`LIKE` is not found, and compiling it falls through
@@ -1443,6 +1451,8 @@ where
         })
         .collect();
 
+    let bare_row = BareRow::new(reg, &agg_slots);
+
     // Reset the accumulators before the sorted loop starts (#409),
     // matching SQLite's own `select.c` `Gosub` at this point in its
     // `GROUP BY` codegen -- harmless for the implicit whole-table group
@@ -1541,7 +1551,7 @@ where
     // for a group's second-and-later rows.
     emit_reset_gosub(em, reset_return_reg, reset_subrtn_label);
     for agg in &agg_slots {
-        emit_agg_step(em, reg, &pseudo_scope, agg, false)?;
+        emit_agg_step(em, reg, &pseudo_scope, agg, false, bare_row)?;
     }
     // A plain (non-aggregate) result/`HAVING` column has no aggregate
     // to fold, so it takes on a single "arbitrary row" from the group
@@ -1570,7 +1580,16 @@ where
 
     em.place(not_boundary_label);
     for agg in &agg_slots {
-        emit_agg_step(em, reg, &pseudo_scope, agg, false)?;
+        emit_agg_step(em, reg, &pseudo_scope, agg, false, bare_row)?;
+    }
+    if let Some(hit) = bare_row {
+        let skip = em.emit(Instruction::new(Opcode::IfNot, hit.reg, 0, 0));
+        for (orig_idx, &dest) in snapshot_regs.iter().enumerate() {
+            if let Some(compact_idx) = compact_of.get(orig_idx).copied().flatten() {
+                read_pseudo_column(em, &pseudo_schema, cursors.pseudo, compact_idx, dest)?;
+            }
+        }
+        em.patch_p2(skip, after_accumulate);
     }
 
     em.place(after_accumulate);
@@ -1792,6 +1811,7 @@ where
 
     // Reset the accumulators before the index walk starts (#409), same
     // rationale as `compile_grouped_scan`'s own pre-loop `Gosub`.
+    let bare_row = BareRow::new(reg, &agg_slots);
     let reset_return_reg = reg.alloc();
     let reset_subrtn_label = em.new_label();
     emit_reset_gosub(em, reset_return_reg, reset_subrtn_label);
@@ -1876,19 +1896,25 @@ where
     em.emit(Instruction::new(Opcode::Integer, 1, have_group_reg, 0));
     emit_reset_gosub(em, reset_return_reg, reset_subrtn_label);
     for agg in &agg_slots {
-        emit_agg_step(em, reg, &table_scope, agg, false)?;
+        emit_agg_step(em, reg, &table_scope, agg, false, bare_row)?;
     }
+    read_row_columns_into(em, schema, cursors.table, &snapshot_regs)?;
     let after_accumulate = em.new_label();
     let goto_after_accumulate = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
     em.patch_p2(goto_after_accumulate, after_accumulate);
 
     em.place(not_boundary_label);
     for agg in &agg_slots {
-        emit_agg_step(em, reg, &table_scope, agg, false)?;
+        emit_agg_step(em, reg, &table_scope, agg, false, bare_row)?;
+    }
+
+    if let Some(hit) = bare_row {
+        let skip = em.emit(Instruction::new(Opcode::IfNot, hit.reg, 0, 0));
+        read_row_columns_into(em, schema, cursors.table, &snapshot_regs)?;
+        em.patch_p2(skip, after_accumulate);
     }
 
     em.place(after_accumulate);
-    read_row_columns_into(em, schema, cursors.table, &snapshot_regs)?;
 
     em.place(row_skip);
     let idx_next_addr = em.emit(Instruction::new(next_op, index_cursor, 0, 0));

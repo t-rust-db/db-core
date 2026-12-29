@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Release-only early green for CI's heavy jobs (#880).
 #
-# `/merge` pushes one commit that only bumps the version and adds a
-# CHANGELOG section. That changes the head SHA, so every check runs again
-# for a commit that cannot change any result. A job that runs this script
-# first can skip its remaining steps (and still report green, which the
-# merge queue needs) when the push since the previous head is such a
-# commit AND the same job passed on that previous head.
+# A release commit only bumps the version and adds a CHANGELOG section, so
+# it cannot change any result. A job that runs this script first can skip
+# its remaining steps (and still report green, which the merge queue needs)
+# when the head is such a commit on top of a commit the same job passed on:
+# the previous head of an open PR, or else the PR's base on main.
 #
 # Two modes:
 #
@@ -17,14 +16,14 @@
 #       Needs both commits in the local object database.
 #
 #   tools/ci_release_only.sh ci <job-name>
-#       the CI step: reads EVENT, BEFORE, HEAD, REPO and GH_TOKEN from the
-#       environment, fetches the two commits, and writes `skip=true` or
+#       the CI step: reads EVENT, BEFORE, BASE, HEAD, REPO and GH_TOKEN from
+#       the environment, fetches the commits, and writes `skip=true` or
 #       `skip=false` to $GITHUB_OUTPUT. It fails open: anything unexpected
-#       (not a pull_request push, no BEFORE, a fetch or API error, the job
-#       not green on BEFORE) is `skip=false`, a full run.
+#       (not a pull_request event, a fetch or API error, the job not green
+#       on BEFORE or BASE) is `skip=false`, a full run.
 #
-# merge_group and push events never skip, so the merge queue still tests
-# every merge commit in full.
+# merge_group and push events never skip here; a queue entry identical to its
+# tested PR head is skipped by tools/ci_same_tree.sh instead.
 set -euo pipefail
 
 # The files a release commit may touch. Anything else is a full run.
@@ -70,8 +69,11 @@ job_passed() {
   local sha=$1 job=$2 conclusions
   conclusions=$(gh api "repos/$REPO/commits/$sha/check-runs" --paginate \
     --jq ".check_runs[] | select(.name == \"$job\") | .conclusion") || return 1
-  # Any non-success run of that name (cancelled, failed, a rerun) is a full run.
-  [ -n "$conclusions" ] && ! printf '%s\n' "$conclusions" | grep -qvx success
+  # A skipped run says nothing either way (main carries the queue's skipped
+  # run beside the push run). Anything else but success (cancelled, failed,
+  # still running) is a full run.
+  conclusions=$(grep -vx skipped <<<"$conclusions" || true)
+  [ -n "$conclusions" ] && ! grep -qvx success <<<"$conclusions"
 }
 
 emit() {
@@ -90,19 +92,15 @@ case "${1:-}" in
     if [ "${EVENT:-}" != "pull_request" ]; then
       emit false "event ${EVENT:-unset} always runs in full"; exit 0
     fi
-    if [ -z "${BEFORE:-}" ] || [ -z "${HEAD:-}" ]; then
-      emit false "no previous head (opened or reopened)"; exit 0
-    fi
-    if ! git fetch --no-tags --depth=1 origin "$BEFORE" "$HEAD" 2>/dev/null; then
-      emit false "could not fetch the previous head (force push?)"; exit 0
-    fi
-    if ! release_only "$BEFORE" "$HEAD"; then
-      emit false "the push changes more than the release version and CHANGELOG"; exit 0
-    fi
-    if ! job_passed "$BEFORE" "$job"; then
-      emit false "$job was not green on the previous head"; exit 0
-    fi
-    emit true "release-only push, $job green on ${BEFORE:0:8}"
+    for ref in "${BEFORE:-}" "${BASE:-}"; do
+      [ -n "$ref" ] && [ -n "${HEAD:-}" ] || continue
+      # A failed fetch (force push) leaves this ref out.
+      git fetch --no-tags --depth=1 origin "$ref" "$HEAD" 2>/dev/null || continue
+      release_only "$ref" "$HEAD" || continue
+      job_passed "$ref" "$job" || continue
+      emit true "release-only change, $job green on ${ref:0:8}"; exit 0
+    done
+    emit false "not a release-only change on a commit $job passed on"
     ;;
   *)
     echo "usage: $0 diff <before> <head> | ci <job-name>" >&2

@@ -50,25 +50,25 @@ pub(crate) fn valid_table_root_page(schema: &TableSchema) -> Result<i32, Codegen
         })
 }
 
-/// Refuses to maintain or probe an index key column that is not
-/// `BINARY`-collated. The index b-tree orders and searches its keys
-/// byte for byte (#298), so a `NOCASE`/`RTRIM` key would be written out
-/// of order and a uniqueness probe would miss case variants -- a file
-/// sqlite3 reports as corrupt or a duplicate let through. Such an index
-/// is read through (the planner never seeks it), but not written (#694).
-pub(crate) fn reject_non_binary_key(
-    index: &IndexSchema,
-    col: &crate::codegen::row::IndexedColumn,
-) -> Result<(), CodegenError> {
-    if col.collation == crate::value::Collation::Binary {
-        return Ok(());
+/// Refuses a write to a table with a partial index: the engine cannot
+/// evaluate its `WHERE` clause, so it could not keep the index correct
+/// (#958).
+pub(crate) fn refuse_partial_index(schema: &TableSchema) -> Result<(), CodegenError> {
+    match schema.partial_indexes.first() {
+        None => Ok(()),
+        Some(index) => Err(CodegenError::Unsupported {
+            reason: format!(
+                "writing to table {} is not yet supported: index {} is partial",
+                schema.name, index.name
+            ),
+        }),
     }
-    Err(CodegenError::Unsupported {
-        reason: format!(
-            "index {} keys {} by {:?}; non-BINARY index keys aren't supported yet",
-            index.name, col.name, col.collation
-        ),
-    })
+}
+
+/// The `NoConflict` descriptor of `index`: each key column's collation, so
+/// a probe finds the duplicate the b-tree's own order placed there.
+pub(crate) fn probe_key(index: &IndexSchema) -> P4 {
+    P4::SeekKey(index.columns.iter().map(|c| c.collation).collect())
 }
 
 /// sqlite3's message for a row that duplicates a key of the UNIQUE
@@ -101,7 +101,11 @@ pub(crate) fn valid_index_root_page(index: &IndexSchema) -> Result<i32, CodegenE
 /// stay exactly as before). Only the `descending` flags are read by the
 /// cursor factory.
 pub(crate) fn index_sort_key(index: &IndexSchema) -> Option<Vec<SortKeyColumn>> {
-    index.columns.iter().any(|c| c.desc).then(|| {
+    let reordered = index
+        .columns
+        .iter()
+        .any(|c| c.desc || c.collation != crate::value::Collation::Binary);
+    reordered.then(|| {
         index
             .columns
             .iter()
@@ -130,7 +134,7 @@ pub(crate) fn open_index_cursors(
         let mut instr =
             Instruction::new(Opcode::OpenWrite, cursor, root_page, schema.database_p3());
         instr.p5 = 1;
-        // A `DESC` key column reorders the b-tree: tell the cursor (#945).
+        // A `DESC` or collated key column reorders the b-tree (#945).
         if let Some(key) = index_sort_key(index) {
             instr.p4 = P4::SortKey(key);
         }
@@ -198,7 +202,6 @@ pub(crate) fn emit_index_key_columns(
 ) -> Result<i32, CodegenError> {
     let mut exprs = Vec::with_capacity(index.columns.len());
     for col in &index.columns {
-        reject_non_binary_key(index, col)?;
         exprs.push(key_column_expr(schema, index, col)?);
     }
     // Every slot first, so the key is one contiguous run whatever the
@@ -478,6 +481,7 @@ mod tests {
         };
         let schema_with_index = TableSchema {
             indexes: vec![index],
+            partial_indexes: Vec::new(),
             ..schema
         };
         let mut em = Emitter::new();

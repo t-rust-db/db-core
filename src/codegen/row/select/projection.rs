@@ -238,27 +238,32 @@ pub(super) fn compile_row_values(
     let Some(&first) = regs.first() else {
         return Ok((reg.alloc(), 0));
     };
+    Ok((pack_contiguous(em, reg, first, &regs), cols.len()))
+}
+
+/// The first register of a contiguous block holding `regs`, which start at
+/// `first`, as `ResultRow`/`MakeRecord` require. A compound expression
+/// allocates temporaries before its own result register, so then the values
+/// are copied into a fresh run, reserved after every column has been
+/// compiled so nothing else bump-allocates in between (#141).
+pub(super) fn pack_contiguous(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    first: i32,
+    regs: &[i32],
+) -> i32 {
     let already_contiguous = regs
         .iter()
         .enumerate()
         .all(|(i, r)| *r == first.saturating_add(i32::try_from(i).unwrap_or(i32::MAX)));
     if already_contiguous {
-        return Ok((first, cols.len()));
+        return first;
     }
-    // Not naturally contiguous (a compound expression allocated
-    // temporaries before its own result register) — reserve a fresh
-    // contiguous run *after* every column has already been compiled
-    // (so nothing else bump-allocates in between), then copy each
-    // computed value into place. Same dest-block pattern as the
-    // aggregate/snapshot record above (#141).
-    let dests: Vec<i32> = (0..regs.len()).map(|_| reg.alloc()).collect();
-    let Some(&dest_first) = dests.first() else {
-        return Ok((reg.alloc(), 0));
-    };
+    let dests: Vec<i32> = regs.iter().map(|_| reg.alloc()).collect();
     for (&r, &dest) in regs.iter().zip(&dests) {
         em.emit(Instruction::new(Opcode::Copy, r, dest, 0));
     }
-    Ok((dest_first, cols.len()))
+    dests.first().copied().unwrap_or(first)
 }
 
 /// Computes each result column into a contiguous register run, then
@@ -408,6 +413,7 @@ mod mcdc_vectors {
             column_collations: vec![Collation::Binary, Collation::Binary],
             sql: format!("CREATE TABLE t (a {a_type}, b TEXT)"),
             indexes,
+            partial_indexes: Vec::new(),
             rowid_alias: if alias { Some(0) } else { None },
             ..Default::default()
         }

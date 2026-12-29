@@ -118,8 +118,12 @@ pub(super) fn step_value(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                         index: instr.p1,
                     })?;
                 let mut value = vm.register(reg)?.clone();
+                // As sqlite3 does, leave the converted value in the
+                // register: the index keys built from these registers must
+                // hold what the row stores.
                 if let Some(byte) = affinities.get(i) {
                     apply_affinity(&mut value, Affinity::from_p4_byte(*byte));
+                    vm.set_register(reg, value.clone())?;
                 }
                 values.push(value);
             }

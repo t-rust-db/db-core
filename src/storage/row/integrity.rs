@@ -25,6 +25,7 @@ use crate::storage::row::pager::freelist::TrunkPage;
 use crate::storage::row::record::{decode_record, Value};
 use crate::storage::row::schema::{read_schema, IndexSchema, TableSchema};
 use crate::storage::row::vfs::PageSource;
+use crate::value::KeyOrder;
 
 /// Runs the check and returns `["ok"]` if nothing is wrong, or one
 /// human-readable problem description per row otherwise. `quick` skips
@@ -354,31 +355,36 @@ fn advance<P: PageSource>(
 }
 
 /// Lexicographic comparison over a decoded (possibly composite) index
-/// key, `BINARY`-collation only -- per-column `COLLATE` is not applied
-/// here (known limitation; matches this checker's scope, not stock
-/// SQLite's full collation-aware `integrity_check`).
+/// key, every column ascending and `BINARY`.
 fn compare_index_keys(a: &[Value], b: &[Value]) -> std::cmp::Ordering {
     compare_index_keys_by(a, b, &[])
 }
 
 /// [`compare_index_keys`] with `desc[i]` reversing key column `i` (#945).
-fn compare_index_keys_by(a: &[Value], b: &[Value], desc: &[bool]) -> std::cmp::Ordering {
+fn compare_index_keys_by(a: &[Value], b: &[Value], desc: &[KeyOrder]) -> std::cmp::Ordering {
     for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
-        let c = compare_values(x, y);
+        let key = desc.get(i).copied().unwrap_or_default();
+        let c = match (x, y) {
+            (Value::Text(x), Value::Text(y)) => key.collation.compare_text(x, y),
+            _ => compare_values(x, y),
+        };
         if c != std::cmp::Ordering::Equal {
-            return if desc.get(i).copied().unwrap_or(false) {
-                c.reverse()
-            } else {
-                c
-            };
+            return if key.desc { c.reverse() } else { c };
         }
     }
     a.len().cmp(&b.len())
 }
 
-/// The `DESC` flag of each of `index`'s key columns.
-fn index_desc(index: &IndexSchema) -> Vec<bool> {
-    index.columns.iter().map(|c| c.desc).collect()
+/// The direction and collation of each of `index`'s key columns.
+fn index_desc(index: &IndexSchema) -> Vec<KeyOrder> {
+    index
+        .columns
+        .iter()
+        .map(|c| KeyOrder {
+            desc: c.desc,
+            collation: c.collation,
+        })
+        .collect()
 }
 
 fn compare_values(a: &Value, b: &Value) -> std::cmp::Ordering {
@@ -529,6 +535,7 @@ mod tests {
             is_virtual: false,
             sql: String::new(),
             indexes,
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
     }

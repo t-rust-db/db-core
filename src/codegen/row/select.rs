@@ -33,6 +33,11 @@ use crate::vm::row::{
     comparison_affinity, Affinity, Instruction, Opcode, Program, SortKeyColumn, P4,
 };
 
+/// A marker in the first table's `dedup_star` set, under a RIGHT or FULL
+/// join: an unqualified NATURAL/USING name stays ambiguous there. No
+/// column has an empty name.
+pub(crate) const KEEPS_BOTH_SIDES: &str = "";
+
 /// Errors raised while compiling a `SELECT` (or a statement that embeds one,
 /// e.g. `INSERT ... SELECT`) into a `Program`.
 #[derive(Debug, PartialEq, Eq)]
@@ -235,6 +240,7 @@ mod order_by;
 mod post_group;
 mod projection;
 mod range_scan;
+pub(crate) mod window;
 
 pub use entry::{
     compile_select, compile_select_compound, compile_select_with_catalog,
@@ -249,7 +255,7 @@ pub(crate) use aggregate::{
     try_compile_index_only_count, try_compile_index_only_sum,
 };
 pub(crate) use entry::{
-    check_having_clauses, check_table_star_qualifiers, compile_constant_row,
+    arm_as_select, check_having_clauses, check_table_star_qualifiers, compile_constant_row,
     compile_select_compound_scan, compile_select_scan, select_result_column_count,
     select_result_column_count_joined, with_one_row_sources,
 };

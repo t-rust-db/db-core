@@ -99,6 +99,12 @@ fn validate_create_table(create: &CreateTable) -> Result<(), CodegenError> {
                     autoincrement |= *auto;
                 }
                 ColumnConstraint::Check { expr, .. } => check_constraint(create, expr)?,
+                ColumnConstraint::References(clause) if clause.columns.len() > 1 => {
+                    return reject(format!(
+                        "foreign key on {} should reference only one column of table {}",
+                        column.name, clause.table
+                    ));
+                }
                 _ => {}
             }
         }
@@ -126,6 +132,27 @@ fn validate_create_table(create: &CreateTable) -> Result<(), CodegenError> {
                 }
             }
             TableConstraint::Check { expr, .. } => check_constraint(create, expr)?,
+            TableConstraint::ForeignKey { columns, clause } => {
+                if let Some(unknown) = columns.iter().find(|name| {
+                    !create
+                        .columns
+                        .iter()
+                        .any(|c| c.name.eq_ignore_ascii_case(name))
+                }) {
+                    return reject(format!(
+                        "unknown column \"{unknown}\" in foreign key definition"
+                    ));
+                }
+                // The parent table need not exist, so only the two lists
+                // written here can be compared.
+                if !clause.columns.is_empty() && clause.columns.len() != columns.len() {
+                    return reject(
+                        "number of columns in foreign key does not match the number of \
+                         columns in the referenced table"
+                            .into(),
+                    );
+                }
+            }
         }
     }
     if create.without_rowid {

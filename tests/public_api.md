@@ -504,7 +504,7 @@ pub db_core::codegen::row::IndexSchema::name: alloc::string::String
 pub db_core::codegen::row::IndexSchema::root_page: u32
 pub db_core::codegen::row::IndexSchema::unique: bool
 impl db_core::schema::IndexSchema
-pub fn db_core::schema::IndexSchema::has_desc(&self) -> bool
+pub fn db_core::schema::IndexSchema::is_reordered(&self) -> bool
 impl core::clone::Clone for db_core::schema::IndexSchema
 pub fn db_core::schema::IndexSchema::clone(&self) -> Self
 impl core::cmp::Eq for db_core::schema::IndexSchema
@@ -541,11 +541,14 @@ pub db_core::codegen::row::TableSchema::database: u32
 pub db_core::codegen::row::TableSchema::indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::codegen::row::TableSchema::is_virtual: bool
 pub db_core::codegen::row::TableSchema::name: alloc::string::String
+pub db_core::codegen::row::TableSchema::partial_indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::codegen::row::TableSchema::root_page: u32
 pub db_core::codegen::row::TableSchema::rowid_alias: core::option::Option<usize>
 pub db_core::codegen::row::TableSchema::sql: alloc::string::String
 pub db_core::codegen::row::TableSchema::strict: bool
 pub db_core::codegen::row::TableSchema::without_rowid: bool
+impl db_core::schema::TableSchema
+pub fn db_core::schema::TableSchema::all_indexes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &db_core::schema::IndexSchema>
 impl db_core::schema::TableSchema
 pub fn db_core::schema::TableSchema::with_computed_rowid_alias(self) -> Self
 impl core::clone::Clone for db_core::schema::TableSchema
@@ -834,7 +837,7 @@ pub fn db_core::engine::row::adapter::BtreeSchemaStorage::free_root(&mut self, u
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::insert_autoindex_row(&mut self, &str, &str, u32) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::insert_master_row(&mut self, &str, &str, &str, u32, &str) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index(&mut self, u32, u32, &[usize]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
-pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[bool]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
+pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::write_stat1(&mut self, &db_core::vm::row::program::AnalyzeTarget) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub struct db_core::engine::row::adapter::IndexCursorAdapter
 impl db_core::vm::row::cursor::Cursor for db_core::engine::row::adapter::IndexCursorAdapter
@@ -1012,7 +1015,9 @@ pub struct db_core::engine::row::RowEngine
 impl db_core::engine::row::RowEngine
 pub fn db_core::engine::row::RowEngine::create(&std::path::Path, db_core::engine::row::CreateOptions, &str) -> core::result::Result<Self, db_core::engine::EngineError>
 pub fn db_core::engine::row::RowEngine::header(&self) -> &db_core::storage::row::header::DatabaseHeader
+pub fn db_core::engine::row::RowEngine::page_source(&self) -> alloc::rcs::rc::Rc<dyn db_core::storage::row::vfs::PageSource>
 pub fn db_core::engine::row::RowEngine::path(&self) -> &std::path::Path
+pub fn db_core::engine::row::RowEngine::run_program(&self, &db_core::vm::row::program::Program, alloc::vec::Vec<alloc::string::String>) -> core::result::Result<db_core::engine::QueryResult, db_core::engine::EngineError>
 pub fn db_core::engine::row::RowEngine::run_query_with(&mut self, &str, &[db_core::value::Value]) -> core::result::Result<db_core::engine::QueryResult, db_core::engine::EngineError>
 impl core::fmt::Debug for db_core::engine::row::RowEngine
 pub fn db_core::engine::row::RowEngine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -1348,6 +1353,7 @@ pub fn db_core::functions::glob_match(&str, &str) -> bool
 pub fn db_core::functions::like_match(&str, &str, core::option::Option<char>) -> bool
 pub fn db_core::functions::like_match_exact(&str, &str) -> bool
 pub fn db_core::functions::prepare_error(&str, usize) -> core::option::Option<alloc::string::String>
+pub fn db_core::functions::register(&'static str, usize, bool, fn(&[db_core::value::Value]) -> core::result::Result<db_core::value::Value, db_core::functions::FunctionError>) -> core::result::Result<(), db_core::functions::FunctionError>
 pub fn db_core::functions::trigram_key([u8; 3]) -> i64
 pub fn db_core::functions::trigrams(&str) -> impl core::iter::traits::iterator::Iterator<Item = [u8; 3]> + '_
 pub mod db_core::json_path
@@ -1410,10 +1416,12 @@ pub db_core::parser::ast::ColumnConstraint::Check::expr: db_core::parser::ast::E
 pub db_core::parser::ast::ColumnConstraint::Check::name: core::option::Option<alloc::string::String>
 pub db_core::parser::ast::ColumnConstraint::Collate(alloc::string::String)
 pub db_core::parser::ast::ColumnConstraint::Default(db_core::parser::ast::DefaultValue)
+pub db_core::parser::ast::ColumnConstraint::Deferrable(db_core::parser::ast::Deferrability)
 pub db_core::parser::ast::ColumnConstraint::NotNull
 pub db_core::parser::ast::ColumnConstraint::PrimaryKey
 pub db_core::parser::ast::ColumnConstraint::PrimaryKey::autoincrement: bool
 pub db_core::parser::ast::ColumnConstraint::PrimaryKey::desc: core::option::Option<bool>
+pub db_core::parser::ast::ColumnConstraint::References(db_core::parser::ast::ForeignKeyClause)
 pub db_core::parser::ast::ColumnConstraint::Unique
 impl core::clone::Clone for db_core::parser::ast::ColumnConstraint
 pub fn db_core::parser::ast::ColumnConstraint::clone(&self) -> Self
@@ -1425,6 +1433,8 @@ impl core::fmt::Display for db_core::parser::ast::ColumnConstraint
 pub fn db_core::parser::ast::ColumnConstraint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::ColumnConstraint
 pub enum db_core::parser::ast::CompoundOp
+pub db_core::parser::ast::CompoundOp::Except
+pub db_core::parser::ast::CompoundOp::Intersect
 pub db_core::parser::ast::CompoundOp::Union
 pub db_core::parser::ast::CompoundOp::UnionAll
 impl core::clone::Clone for db_core::parser::ast::CompoundOp
@@ -1557,6 +1567,65 @@ pub fn db_core::parser::ast::ExprKind::eq(&self, &Self) -> bool
 impl core::fmt::Debug for db_core::parser::ast::ExprKind
 pub fn db_core::parser::ast::ExprKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::ExprKind
+pub enum db_core::parser::ast::ForeignKeyAction
+pub db_core::parser::ast::ForeignKeyAction::Cascade
+pub db_core::parser::ast::ForeignKeyAction::NoAction
+pub db_core::parser::ast::ForeignKeyAction::Restrict
+pub db_core::parser::ast::ForeignKeyAction::SetDefault
+pub db_core::parser::ast::ForeignKeyAction::SetNull
+impl core::clone::Clone for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::clone(&self) -> Self
+impl core::cmp::Eq for db_core::parser::ast::ForeignKeyAction
+impl core::cmp::PartialEq for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::ForeignKeyAction
+pub fn db_core::parser::ast::ForeignKeyAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::parser::ast::ForeignKeyAction
+impl core::marker::StructuralPartialEq for db_core::parser::ast::ForeignKeyAction
+pub enum db_core::parser::ast::FrameBound
+pub db_core::parser::ast::FrameBound::CurrentRow
+pub db_core::parser::ast::FrameBound::Following(alloc::boxed::Box<db_core::parser::ast::Expr>)
+pub db_core::parser::ast::FrameBound::Preceding(alloc::boxed::Box<db_core::parser::ast::Expr>)
+pub db_core::parser::ast::FrameBound::UnboundedFollowing
+pub db_core::parser::ast::FrameBound::UnboundedPreceding
+impl core::clone::Clone for db_core::parser::ast::FrameBound
+pub fn db_core::parser::ast::FrameBound::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::parser::ast::FrameBound
+pub fn db_core::parser::ast::FrameBound::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::FrameBound
+pub fn db_core::parser::ast::FrameBound::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::FrameBound
+pub fn db_core::parser::ast::FrameBound::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::parser::ast::FrameBound
+pub enum db_core::parser::ast::FrameExclude
+pub db_core::parser::ast::FrameExclude::CurrentRow
+pub db_core::parser::ast::FrameExclude::Group
+pub db_core::parser::ast::FrameExclude::NoOthers
+pub db_core::parser::ast::FrameExclude::Ties
+impl core::clone::Clone for db_core::types::FrameExclude
+pub fn db_core::types::FrameExclude::clone(&self) -> Self
+impl core::cmp::Eq for db_core::types::FrameExclude
+impl core::cmp::PartialEq for db_core::types::FrameExclude
+pub fn db_core::types::FrameExclude::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::types::FrameExclude
+pub fn db_core::types::FrameExclude::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::types::FrameExclude
+impl core::marker::StructuralPartialEq for db_core::types::FrameExclude
+pub enum db_core::parser::ast::FrameUnit
+pub db_core::parser::ast::FrameUnit::Groups
+pub db_core::parser::ast::FrameUnit::Range
+pub db_core::parser::ast::FrameUnit::Rows
+impl core::clone::Clone for db_core::types::FrameUnit
+pub fn db_core::types::FrameUnit::clone(&self) -> Self
+impl core::cmp::Eq for db_core::types::FrameUnit
+impl core::cmp::PartialEq for db_core::types::FrameUnit
+pub fn db_core::types::FrameUnit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::types::FrameUnit
+pub fn db_core::types::FrameUnit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::types::FrameUnit
+impl core::marker::StructuralPartialEq for db_core::types::FrameUnit
 pub enum db_core::parser::ast::FunctionArgs
 pub db_core::parser::ast::FunctionArgs::List(alloc::vec::Vec<db_core::parser::ast::Expr>)
 pub db_core::parser::ast::FunctionArgs::Star
@@ -1606,7 +1675,7 @@ impl core::marker::StructuralPartialEq for db_core::parser::ast::JoinOp
 pub enum db_core::parser::ast::Literal
 pub db_core::parser::ast::Literal::Blob(alloc::vec::Vec<u8>)
 pub db_core::parser::ast::Literal::False
-pub db_core::parser::ast::Literal::Float(f64)
+pub db_core::parser::ast::Literal::Float(f64, core::option::Option<alloc::boxed::Box<str>>)
 pub db_core::parser::ast::Literal::Integer(i64)
 pub db_core::parser::ast::Literal::Null
 pub db_core::parser::ast::Literal::Str(alloc::string::String)
@@ -1636,6 +1705,18 @@ impl core::fmt::Display for db_core::parser::ast::ParamKind
 pub fn db_core::parser::ast::ParamKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::ParamKind
 pub enum db_core::parser::ast::Pragma
+pub db_core::parser::ast::Pragma::DeferForeignKeys
+pub db_core::parser::ast::Pragma::DeferForeignKeys::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::DeferForeignKeys::value: core::option::Option<bool>
+pub db_core::parser::ast::Pragma::ForeignKeyCheck
+pub db_core::parser::ast::Pragma::ForeignKeyCheck::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::ForeignKeyCheck::table: core::option::Option<alloc::string::String>
+pub db_core::parser::ast::Pragma::ForeignKeyList
+pub db_core::parser::ast::Pragma::ForeignKeyList::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::ForeignKeyList::table: alloc::string::String
+pub db_core::parser::ast::Pragma::ForeignKeys
+pub db_core::parser::ast::Pragma::ForeignKeys::span: db_core::parser::Span
+pub db_core::parser::ast::Pragma::ForeignKeys::value: core::option::Option<bool>
 pub db_core::parser::ast::Pragma::IntegrityCheck
 pub db_core::parser::ast::Pragma::IntegrityCheck::quick: bool
 pub db_core::parser::ast::Pragma::IntegrityCheck::span: db_core::parser::Span
@@ -1738,6 +1819,9 @@ pub db_core::parser::ast::TableConstraint::Check
 pub db_core::parser::ast::TableConstraint::Check::body: db_core::parser::Span
 pub db_core::parser::ast::TableConstraint::Check::expr: db_core::parser::ast::Expr
 pub db_core::parser::ast::TableConstraint::Check::name: core::option::Option<alloc::string::String>
+pub db_core::parser::ast::TableConstraint::ForeignKey
+pub db_core::parser::ast::TableConstraint::ForeignKey::clause: db_core::parser::ast::ForeignKeyClause
+pub db_core::parser::ast::TableConstraint::ForeignKey::columns: alloc::vec::Vec<alloc::string::String>
 pub db_core::parser::ast::TableConstraint::PrimaryKey(alloc::vec::Vec<db_core::parser::ast::IndexedColumn>)
 pub db_core::parser::ast::TableConstraint::Unique(alloc::vec::Vec<db_core::parser::ast::IndexedColumn>)
 impl core::clone::Clone for db_core::parser::ast::TableConstraint
@@ -1951,7 +2035,22 @@ pub fn db_core::parser::ast::CreateView::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::fmt::Display for db_core::parser::ast::CreateView
 pub fn db_core::parser::ast::CreateView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::CreateView
+pub struct db_core::parser::ast::Deferrability
+pub db_core::parser::ast::Deferrability::initially_deferred: core::option::Option<bool>
+pub db_core::parser::ast::Deferrability::not: bool
+impl core::clone::Clone for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::clone(&self) -> Self
+impl core::cmp::Eq for db_core::parser::ast::Deferrability
+impl core::cmp::PartialEq for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::Deferrability
+pub fn db_core::parser::ast::Deferrability::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::parser::ast::Deferrability
+impl core::marker::StructuralPartialEq for db_core::parser::ast::Deferrability
 pub struct db_core::parser::ast::Delete
+pub db_core::parser::ast::Delete::returning: alloc::vec::Vec<db_core::parser::ast::ResultColumn>
 pub db_core::parser::ast::Delete::span: db_core::parser::Span
 pub db_core::parser::ast::Delete::table: alloc::string::String
 pub db_core::parser::ast::Delete::where_clause: core::option::Option<db_core::parser::ast::Expr>
@@ -2035,6 +2134,22 @@ pub fn db_core::parser::ast::Expr::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::fmt::Display for db_core::parser::ast::Expr
 pub fn db_core::parser::ast::Expr::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::Expr
+pub struct db_core::parser::ast::ForeignKeyClause
+pub db_core::parser::ast::ForeignKeyClause::columns: alloc::vec::Vec<alloc::string::String>
+pub db_core::parser::ast::ForeignKeyClause::deferrable: core::option::Option<db_core::parser::ast::Deferrability>
+pub db_core::parser::ast::ForeignKeyClause::match_name: core::option::Option<alloc::string::String>
+pub db_core::parser::ast::ForeignKeyClause::on_delete: core::option::Option<db_core::parser::ast::ForeignKeyAction>
+pub db_core::parser::ast::ForeignKeyClause::on_update: core::option::Option<db_core::parser::ast::ForeignKeyAction>
+pub db_core::parser::ast::ForeignKeyClause::table: alloc::string::String
+impl core::clone::Clone for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::ForeignKeyClause
+pub fn db_core::parser::ast::ForeignKeyClause::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::parser::ast::ForeignKeyClause
 pub struct db_core::parser::ast::FromClause
 pub db_core::parser::ast::FromClause::first: db_core::parser::ast::TableRef
 pub db_core::parser::ast::FromClause::joins: alloc::vec::Vec<db_core::parser::ast::Join>
@@ -2073,6 +2188,7 @@ impl core::marker::StructuralPartialEq for db_core::parser::ast::IndexedColumn
 pub struct db_core::parser::ast::Insert
 pub db_core::parser::ast::Insert::columns: core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub db_core::parser::ast::Insert::or_action: core::option::Option<db_core::parser::ast::ConflictAction>
+pub db_core::parser::ast::Insert::returning: alloc::vec::Vec<db_core::parser::ast::ResultColumn>
 pub db_core::parser::ast::Insert::source: db_core::parser::ast::InsertSource
 pub db_core::parser::ast::Insert::span: db_core::parser::Span
 pub db_core::parser::ast::Insert::table: alloc::string::String
@@ -2198,6 +2314,7 @@ impl core::marker::StructuralPartialEq for db_core::parser::ast::TableRef
 pub struct db_core::parser::ast::Update
 pub db_core::parser::ast::Update::assignments: alloc::vec::Vec<db_core::parser::ast::Assignment>
 pub db_core::parser::ast::Update::or_action: core::option::Option<db_core::parser::ast::ConflictAction>
+pub db_core::parser::ast::Update::returning: alloc::vec::Vec<db_core::parser::ast::ResultColumn>
 pub db_core::parser::ast::Update::span: db_core::parser::Span
 pub db_core::parser::ast::Update::table: alloc::string::String
 pub db_core::parser::ast::Update::where_clause: core::option::Option<db_core::parser::ast::Expr>
@@ -2229,6 +2346,7 @@ impl core::fmt::Debug for db_core::parser::ast::UpsertTarget
 pub fn db_core::parser::ast::UpsertTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::UpsertTarget
 pub struct db_core::parser::ast::WindowDef
+pub db_core::parser::ast::WindowDef::frame: core::option::Option<db_core::parser::ast::WindowFrame>
 pub db_core::parser::ast::WindowDef::order_by: alloc::vec::Vec<db_core::parser::ast::OrderingTerm>
 pub db_core::parser::ast::WindowDef::partition_by: alloc::vec::Vec<db_core::parser::ast::Expr>
 impl core::clone::Clone for db_core::parser::ast::WindowDef
@@ -2240,6 +2358,20 @@ pub fn db_core::parser::ast::WindowDef::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::fmt::Display for db_core::parser::ast::WindowDef
 pub fn db_core::parser::ast::WindowDef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::parser::ast::WindowDef
+pub struct db_core::parser::ast::WindowFrame
+pub db_core::parser::ast::WindowFrame::end: db_core::parser::ast::FrameBound
+pub db_core::parser::ast::WindowFrame::exclude: core::option::Option<db_core::types::FrameExclude>
+pub db_core::parser::ast::WindowFrame::start: db_core::parser::ast::FrameBound
+pub db_core::parser::ast::WindowFrame::unit: db_core::types::FrameUnit
+impl core::clone::Clone for db_core::parser::ast::WindowFrame
+pub fn db_core::parser::ast::WindowFrame::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::parser::ast::WindowFrame
+pub fn db_core::parser::ast::WindowFrame::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::WindowFrame
+pub fn db_core::parser::ast::WindowFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::parser::ast::WindowFrame
+pub fn db_core::parser::ast::WindowFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::parser::ast::WindowFrame
 pub struct db_core::parser::ast::WithClause
 pub db_core::parser::ast::WithClause::ctes: alloc::vec::Vec<db_core::parser::ast::CommonTableExpr>
 pub db_core::parser::ast::WithClause::span: db_core::parser::Span
@@ -2516,12 +2648,13 @@ pub db_core::parser::row::tokenizer::TokenKind::Blob(alloc::boxed::Box<alloc::ve
 pub db_core::parser::row::tokenizer::TokenKind::Comma
 pub db_core::parser::row::tokenizer::TokenKind::Concat
 pub db_core::parser::row::tokenizer::TokenKind::Dot
+pub db_core::parser::row::tokenizer::TokenKind::DoubleColon
 pub db_core::parser::row::tokenizer::TokenKind::Eof
 pub db_core::parser::row::tokenizer::TokenKind::Eq
 pub db_core::parser::row::tokenizer::TokenKind::Error(alloc::string::String)
 pub db_core::parser::row::tokenizer::TokenKind::Extract
 pub db_core::parser::row::tokenizer::TokenKind::False
-pub db_core::parser::row::tokenizer::TokenKind::Float(f64)
+pub db_core::parser::row::tokenizer::TokenKind::Float(f64, alloc::boxed::Box<str>)
 pub db_core::parser::row::tokenizer::TokenKind::Ge
 pub db_core::parser::row::tokenizer::TokenKind::Gt
 pub db_core::parser::row::tokenizer::TokenKind::Identifier(alloc::string::String)
@@ -2676,7 +2809,7 @@ pub db_core::schema::IndexSchema::name: alloc::string::String
 pub db_core::schema::IndexSchema::root_page: u32
 pub db_core::schema::IndexSchema::unique: bool
 impl db_core::schema::IndexSchema
-pub fn db_core::schema::IndexSchema::has_desc(&self) -> bool
+pub fn db_core::schema::IndexSchema::is_reordered(&self) -> bool
 impl core::clone::Clone for db_core::schema::IndexSchema
 pub fn db_core::schema::IndexSchema::clone(&self) -> Self
 impl core::cmp::Eq for db_core::schema::IndexSchema
@@ -2709,11 +2842,14 @@ pub db_core::schema::TableSchema::database: u32
 pub db_core::schema::TableSchema::indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::schema::TableSchema::is_virtual: bool
 pub db_core::schema::TableSchema::name: alloc::string::String
+pub db_core::schema::TableSchema::partial_indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::schema::TableSchema::root_page: u32
 pub db_core::schema::TableSchema::rowid_alias: core::option::Option<usize>
 pub db_core::schema::TableSchema::sql: alloc::string::String
 pub db_core::schema::TableSchema::strict: bool
 pub db_core::schema::TableSchema::without_rowid: bool
+impl db_core::schema::TableSchema
+pub fn db_core::schema::TableSchema::all_indexes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &db_core::schema::IndexSchema>
 impl db_core::schema::TableSchema
 pub fn db_core::schema::TableSchema::with_computed_rowid_alias(self) -> Self
 impl core::clone::Clone for db_core::schema::TableSchema
@@ -2768,6 +2904,7 @@ pub mod db_core::storage::column::memory
 pub struct db_core::storage::column::memory::MemoryFile
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::memory::MemoryFile
 pub fn db_core::storage::column::memory::MemoryFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::memory::MemoryFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::memory::MemoryFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::memory::MemoryFile::size(&self) -> core::io::error::Result<u64>
 pub struct db_core::storage::column::memory::MemoryVfs
@@ -3270,6 +3407,7 @@ pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::column_s
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::nested_field_at(&self, usize) -> core::option::Option<db_core::storage::parquet::parquet_file::Field>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_columns(&self) -> usize
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_rows(&self) -> i64
+pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::prefetch(&self, impl core::iter::traits::collect::IntoIterator<Item = usize>)
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_binary_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<alloc::vec::Vec<u8>>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column_at(&self, usize, &[u32]) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
@@ -3785,6 +3923,7 @@ pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::column_s
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::nested_field_at(&self, usize) -> core::option::Option<db_core::storage::parquet::parquet_file::Field>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_columns(&self) -> usize
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_rows(&self) -> i64
+pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::prefetch(&self, impl core::iter::traits::collect::IntoIterator<Item = usize>)
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_binary_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<alloc::vec::Vec<u8>>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column_at(&self, usize, &[u32]) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
@@ -3822,6 +3961,7 @@ pub mod db_core::storage::column::posix
 pub struct db_core::storage::column::posix::PosixFile
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::posix::PosixFile
 pub fn db_core::storage::column::posix::PosixFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::posix::PosixFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::posix::PosixFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::posix::PosixFile::size(&self) -> core::io::error::Result<u64>
 pub struct db_core::storage::column::posix::PosixVfs
@@ -3848,22 +3988,27 @@ pub type db_core::storage::column::posix::PosixVfs::File = db_core::storage::col
 pub fn db_core::storage::column::posix::PosixVfs::open(&self, &std::path::Path) -> core::io::error::Result<Self::File>
 pub trait db_core::storage::column::vfs::VfsFile: core::marker::Send + core::marker::Sync
 pub fn db_core::storage::column::vfs::VfsFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::vfs::VfsFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::vfs::VfsFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::vfs::VfsFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::memory::MemoryFile
 pub fn db_core::storage::column::memory::MemoryFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::memory::MemoryFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::memory::MemoryFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::memory::MemoryFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::posix::PosixFile
 pub fn db_core::storage::column::posix::PosixFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::posix::PosixFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::posix::PosixFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::posix::PosixFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::StoreFile
 pub fn db_core::storage::ingest::store::StoreFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::StoreFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::StoreFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::StoreFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::s3::S3File
 pub fn db_core::storage::ingest::store::s3::S3File::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::s3::S3File::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::s3::S3File::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::s3::S3File::size(&self) -> core::io::error::Result<u64>
 pub enum db_core::storage::column::Annotation
@@ -3971,6 +4116,7 @@ pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::column_s
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::nested_field_at(&self, usize) -> core::option::Option<db_core::storage::parquet::parquet_file::Field>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_columns(&self) -> usize
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_rows(&self) -> i64
+pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::prefetch(&self, impl core::iter::traits::collect::IntoIterator<Item = usize>)
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_binary_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<alloc::vec::Vec<u8>>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column_at(&self, usize, &[u32]) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
@@ -4014,22 +4160,27 @@ pub type db_core::storage::column::posix::PosixVfs::File = db_core::storage::col
 pub fn db_core::storage::column::posix::PosixVfs::open(&self, &std::path::Path) -> core::io::error::Result<Self::File>
 pub trait db_core::storage::column::VfsFile: core::marker::Send + core::marker::Sync
 pub fn db_core::storage::column::VfsFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::VfsFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::VfsFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::VfsFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::memory::MemoryFile
 pub fn db_core::storage::column::memory::MemoryFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::memory::MemoryFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::memory::MemoryFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::memory::MemoryFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::posix::PosixFile
 pub fn db_core::storage::column::posix::PosixFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::posix::PosixFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::posix::PosixFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::posix::PosixFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::StoreFile
 pub fn db_core::storage::ingest::store::StoreFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::StoreFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::StoreFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::StoreFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::s3::S3File
 pub fn db_core::storage::ingest::store::s3::S3File::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::s3::S3File::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::s3::S3File::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::s3::S3File::size(&self) -> core::io::error::Result<u64>
 pub fn db_core::storage::column::annotation(&db_core::storage::parquet::parquet_file::RowGroupReader<'_, '_>, usize) -> db_core::storage::column::decode::Annotation
@@ -4506,9 +4657,12 @@ pub db_core::storage::ingest::store::s3::S3Config::commit: db_core::storage::ing
 pub db_core::storage::ingest::store::s3::S3Config::credentials: db_core::storage::ingest::store::s3::CredentialSource
 pub db_core::storage::ingest::store::s3::S3Config::endpoint: alloc::string::String
 pub db_core::storage::ingest::store::s3::S3Config::lease_ttl: core::time::Duration
+pub db_core::storage::ingest::store::s3::S3Config::max_in_flight: usize
 pub db_core::storage::ingest::store::s3::S3Config::multipart_threshold: u64
 pub db_core::storage::ingest::store::s3::S3Config::part_size: usize
 pub db_core::storage::ingest::store::s3::S3Config::path_style: bool
+pub db_core::storage::ingest::store::s3::S3Config::prefetch_gap: u64
+pub db_core::storage::ingest::store::s3::S3Config::prefetch_per_file: usize
 pub db_core::storage::ingest::store::s3::S3Config::prefix: alloc::string::String
 pub db_core::storage::ingest::store::s3::S3Config::read_cache_bytes: u64
 pub db_core::storage::ingest::store::s3::S3Config::region: alloc::string::String
@@ -4526,6 +4680,7 @@ impl core::fmt::Debug for db_core::storage::ingest::store::s3::S3File
 pub fn db_core::storage::ingest::store::s3::S3File::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::s3::S3File
 pub fn db_core::storage::ingest::store::s3::S3File::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::s3::S3File::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::s3::S3File::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::s3::S3File::size(&self) -> core::io::error::Result<u64>
 pub struct db_core::storage::ingest::store::s3::S3Store
@@ -4582,6 +4737,7 @@ pub db_core::storage::ingest::store::StoreFile::Local(db_core::storage::column::
 pub db_core::storage::ingest::store::StoreFile::S3(db_core::storage::ingest::store::s3::S3File)
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::StoreFile
 pub fn db_core::storage::ingest::store::StoreFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::StoreFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::StoreFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::StoreFile::size(&self) -> core::io::error::Result<u64>
 pub struct db_core::storage::ingest::store::LocalFs
@@ -4990,6 +5146,7 @@ pub db_core::storage::ingest::StoreFile::Local(db_core::storage::column::posix::
 pub db_core::storage::ingest::StoreFile::S3(db_core::storage::ingest::store::s3::S3File)
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::StoreFile
 pub fn db_core::storage::ingest::store::StoreFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::StoreFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::StoreFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::StoreFile::size(&self) -> core::io::error::Result<u64>
 pub enum db_core::storage::ingest::WalError
@@ -5859,6 +6016,7 @@ pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::column_s
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::nested_field_at(&self, usize) -> core::option::Option<db_core::storage::parquet::parquet_file::Field>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_columns(&self) -> usize
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_rows(&self) -> i64
+pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::prefetch(&self, impl core::iter::traits::collect::IntoIterator<Item = usize>)
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_binary_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<alloc::vec::Vec<u8>>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column_at(&self, usize, &[u32]) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
@@ -6374,6 +6532,7 @@ pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::column_s
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::nested_field_at(&self, usize) -> core::option::Option<db_core::storage::parquet::parquet_file::Field>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_columns(&self) -> usize
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_rows(&self) -> i64
+pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::prefetch(&self, impl core::iter::traits::collect::IntoIterator<Item = usize>)
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_binary_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<alloc::vec::Vec<u8>>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column_at(&self, usize, &[u32]) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
@@ -6497,7 +6656,7 @@ pub fn db_core::storage::row::btree::IndexCursor<P>::new(P, u32, u32) -> Self
 pub fn db_core::storage::row::btree::IndexCursor<P>::next(&mut self) -> core::result::Result<core::option::Option<db_core::storage::row::btree::IndexRow>, db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::IndexCursor<P>::prev(&mut self) -> core::result::Result<core::option::Option<db_core::storage::row::btree::IndexRow>, db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::IndexCursor<P>::seek(&mut self, &[db_core::value::Value], db_core::value::TextEncoding) -> core::result::Result<core::option::Option<db_core::storage::row::btree::IndexRow>, db_core::storage::row::btree::BtreeError>
-pub fn db_core::storage::row::btree::IndexCursor<P>::with_desc(self, alloc::vec::Vec<bool>) -> Self
+pub fn db_core::storage::row::btree::IndexCursor<P>::with_key_order(self, alloc::vec::Vec<db_core::value::KeyOrder>) -> Self
 pub struct db_core::storage::row::btree::IndexRow
 pub db_core::storage::row::btree::IndexRow::payload: db_core::storage::row::btree::Payload
 impl core::clone::Clone for db_core::storage::row::btree::IndexRow
@@ -6551,7 +6710,7 @@ pub fn db_core::storage::row::btree::count_table_rows<P: db_core::storage::row::
 pub fn db_core::storage::row::btree::create_empty_index_root(&mut db_core::storage::row::pager::Pager) -> core::result::Result<u32, db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::create_empty_table_root(&mut db_core::storage::row::pager::Pager) -> core::result::Result<u32, db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::delete_entry(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &[db_core::value::Value], db_core::value::TextEncoding) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
-pub fn db_core::storage::row::btree::delete_entry_ordered(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &[db_core::value::Value], db_core::value::TextEncoding, &[bool]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
+pub fn db_core::storage::row::btree::delete_entry_ordered(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &[db_core::value::Value], db_core::value::TextEncoding, &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::delete_master_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, &str, &str) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::delete_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, i64) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::delete_stat1_rows_for_table(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &str) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
@@ -6560,12 +6719,12 @@ pub fn db_core::storage::row::btree::ensure_sqlite_stat1_table(&mut db_core::sto
 pub fn db_core::storage::row::btree::free_btree_pages(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::insert_autoindex_master_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, &db_core::storage::row::btree::MasterEntry) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::insert_entry(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &[db_core::value::Value], db_core::value::TextEncoding) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
-pub fn db_core::storage::row::btree::insert_entry_ordered(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &[db_core::value::Value], db_core::value::TextEncoding, &[bool]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
+pub fn db_core::storage::row::btree::insert_entry_ordered(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &[db_core::value::Value], db_core::value::TextEncoding, &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::insert_master_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, &db_core::storage::row::btree::MasterEntry) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::insert_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, i64, &[u8]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::insert_stat1_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, &str, core::option::Option<&str>, &str) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::populate_index_from_table(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, u32, &[usize]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
-pub fn db_core::storage::row::btree::populate_index_from_table_ordered(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, u32, &[usize], &[bool]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
+pub fn db_core::storage::row::btree::populate_index_from_table_ordered(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, u32, &[usize], &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::test_minimal_db(u32) -> (db_core::storage::row::vfs::MemoryVfs, db_core::storage::row::header::DatabaseHeader)
 pub fn db_core::storage::row::btree::update_row(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, u32, i64, &[u8]) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
 pub fn db_core::storage::row::btree::update_sequence(&mut db_core::storage::row::pager::Pager, &db_core::storage::row::header::DatabaseHeader, &str, i64) -> core::result::Result<(), db_core::storage::row::btree::BtreeError>
@@ -6921,6 +7080,10 @@ pub enum db_core::storage::row::record::Collation
 pub db_core::storage::row::record::Collation::Binary
 pub db_core::storage::row::record::Collation::NoCase
 pub db_core::storage::row::record::Collation::RTrim
+impl db_core::value::Collation
+pub fn db_core::value::Collation::compare_text(self, &str, &str) -> core::cmp::Ordering
+pub fn db_core::value::Collation::from_name(&str) -> core::option::Option<Self>
+pub fn db_core::value::Collation::name(self) -> &'static str
 impl core::clone::Clone for db_core::value::Collation
 pub fn db_core::value::Collation::clone(&self) -> Self
 impl core::cmp::Eq for db_core::value::Collation
@@ -7020,7 +7183,7 @@ pub db_core::storage::row::schema::IndexSchema::name: alloc::string::String
 pub db_core::storage::row::schema::IndexSchema::root_page: u32
 pub db_core::storage::row::schema::IndexSchema::unique: bool
 impl db_core::schema::IndexSchema
-pub fn db_core::schema::IndexSchema::has_desc(&self) -> bool
+pub fn db_core::schema::IndexSchema::is_reordered(&self) -> bool
 impl core::clone::Clone for db_core::schema::IndexSchema
 pub fn db_core::schema::IndexSchema::clone(&self) -> Self
 impl core::cmp::Eq for db_core::schema::IndexSchema
@@ -7053,11 +7216,14 @@ pub db_core::storage::row::schema::TableSchema::database: u32
 pub db_core::storage::row::schema::TableSchema::indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::storage::row::schema::TableSchema::is_virtual: bool
 pub db_core::storage::row::schema::TableSchema::name: alloc::string::String
+pub db_core::storage::row::schema::TableSchema::partial_indexes: alloc::vec::Vec<db_core::schema::IndexSchema>
 pub db_core::storage::row::schema::TableSchema::root_page: u32
 pub db_core::storage::row::schema::TableSchema::rowid_alias: core::option::Option<usize>
 pub db_core::storage::row::schema::TableSchema::sql: alloc::string::String
 pub db_core::storage::row::schema::TableSchema::strict: bool
 pub db_core::storage::row::schema::TableSchema::without_rowid: bool
+impl db_core::schema::TableSchema
+pub fn db_core::schema::TableSchema::all_indexes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &db_core::schema::IndexSchema>
 impl db_core::schema::TableSchema
 pub fn db_core::schema::TableSchema::with_computed_rowid_alias(self) -> Self
 impl core::clone::Clone for db_core::schema::TableSchema
@@ -8692,6 +8858,7 @@ pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::column_s
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::nested_field_at(&self, usize) -> core::option::Option<db_core::storage::parquet::parquet_file::Field>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_columns(&self) -> usize
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::num_rows(&self) -> i64
+pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::prefetch(&self, impl core::iter::traits::collect::IntoIterator<Item = usize>)
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_binary_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<alloc::vec::Vec<u8>>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column(&self, usize) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
 pub fn db_core::storage::parquet::parquet_file::RowGroupReader<'a, 'm>::read_boolean_column_at(&self, usize, &[u32]) -> db_core::storage::parquet::parquet_file::Result<alloc::vec::Vec<core::option::Option<bool>>>
@@ -8758,26 +8925,58 @@ pub type db_core::storage::column::posix::PosixVfs::File = db_core::storage::col
 pub fn db_core::storage::column::posix::PosixVfs::open(&self, &std::path::Path) -> core::io::error::Result<Self::File>
 pub trait db_core::storage::VfsFile: core::marker::Send + core::marker::Sync
 pub fn db_core::storage::VfsFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::VfsFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::VfsFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::VfsFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::memory::MemoryFile
 pub fn db_core::storage::column::memory::MemoryFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::memory::MemoryFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::memory::MemoryFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::memory::MemoryFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::column::posix::PosixFile
 pub fn db_core::storage::column::posix::PosixFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::column::posix::PosixFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::column::posix::PosixFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::column::posix::PosixFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::StoreFile
 pub fn db_core::storage::ingest::store::StoreFile::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::StoreFile::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::StoreFile::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::StoreFile::size(&self) -> core::io::error::Result<u64>
 impl db_core::storage::column::vfs::VfsFile for db_core::storage::ingest::store::s3::S3File
 pub fn db_core::storage::ingest::store::s3::S3File::mmap(&self) -> core::io::error::Result<db_core::storage::column::vfs::MmapRegion>
+pub fn db_core::storage::ingest::store::s3::S3File::prefetch(&self, &[(u64, u64)])
 pub fn db_core::storage::ingest::store::s3::S3File::read_at(&self, u64, &mut [u8]) -> core::io::error::Result<usize>
 pub fn db_core::storage::ingest::store::s3::S3File::size(&self) -> core::io::error::Result<u64>
 pub type db_core::storage::DictionaryIndices<T> = (alloc::vec::Vec<T>, alloc::vec::Vec<core::option::Option<u32>>)
 pub mod db_core::types
+pub enum db_core::types::FrameExclude
+pub db_core::types::FrameExclude::CurrentRow
+pub db_core::types::FrameExclude::Group
+pub db_core::types::FrameExclude::NoOthers
+pub db_core::types::FrameExclude::Ties
+impl core::clone::Clone for db_core::types::FrameExclude
+pub fn db_core::types::FrameExclude::clone(&self) -> Self
+impl core::cmp::Eq for db_core::types::FrameExclude
+impl core::cmp::PartialEq for db_core::types::FrameExclude
+pub fn db_core::types::FrameExclude::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::types::FrameExclude
+pub fn db_core::types::FrameExclude::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::types::FrameExclude
+impl core::marker::StructuralPartialEq for db_core::types::FrameExclude
+pub enum db_core::types::FrameUnit
+pub db_core::types::FrameUnit::Groups
+pub db_core::types::FrameUnit::Range
+pub db_core::types::FrameUnit::Rows
+impl core::clone::Clone for db_core::types::FrameUnit
+pub fn db_core::types::FrameUnit::clone(&self) -> Self
+impl core::cmp::Eq for db_core::types::FrameUnit
+impl core::cmp::PartialEq for db_core::types::FrameUnit
+pub fn db_core::types::FrameUnit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::types::FrameUnit
+pub fn db_core::types::FrameUnit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::types::FrameUnit
+impl core::marker::StructuralPartialEq for db_core::types::FrameUnit
 pub enum db_core::types::Literal
 pub db_core::types::Literal::Float(f64)
 pub db_core::types::Literal::Int(i64)
@@ -8810,6 +9009,10 @@ pub enum db_core::value::Collation
 pub db_core::value::Collation::Binary
 pub db_core::value::Collation::NoCase
 pub db_core::value::Collation::RTrim
+impl db_core::value::Collation
+pub fn db_core::value::Collation::compare_text(self, &str, &str) -> core::cmp::Ordering
+pub fn db_core::value::Collation::from_name(&str) -> core::option::Option<Self>
+pub fn db_core::value::Collation::name(self) -> &'static str
 impl core::clone::Clone for db_core::value::Collation
 pub fn db_core::value::Collation::clone(&self) -> Self
 impl core::cmp::Eq for db_core::value::Collation
@@ -8851,6 +9054,20 @@ pub fn db_core::engine::Cell::from(db_core::value::Value) -> Self
 impl core::fmt::Debug for db_core::value::Value
 pub fn db_core::value::Value::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::value::Value
+pub struct db_core::value::KeyOrder
+pub db_core::value::KeyOrder::collation: db_core::value::Collation
+pub db_core::value::KeyOrder::desc: bool
+impl core::clone::Clone for db_core::value::KeyOrder
+pub fn db_core::value::KeyOrder::clone(&self) -> Self
+impl core::cmp::Eq for db_core::value::KeyOrder
+impl core::cmp::PartialEq for db_core::value::KeyOrder
+pub fn db_core::value::KeyOrder::eq(&self, &Self) -> bool
+impl core::default::Default for db_core::value::KeyOrder
+pub fn db_core::value::KeyOrder::default() -> Self
+impl core::fmt::Debug for db_core::value::KeyOrder
+pub fn db_core::value::KeyOrder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::value::KeyOrder
+impl core::marker::StructuralPartialEq for db_core::value::KeyOrder
 pub fn db_core::value::compare_text(&str, &str, db_core::value::Collation) -> core::cmp::Ordering
 pub fn db_core::value::format_decimal(i128, u8) -> alloc::string::String
 pub fn db_core::value::format_real(f64) -> alloc::string::String
@@ -9619,6 +9836,7 @@ pub db_core::vm::row::aggregate::AggState::Avg::count: i64
 pub db_core::vm::row::aggregate::AggState::Avg::int_total: i128
 pub db_core::vm::row::aggregate::AggState::Avg::real_total: f64
 pub db_core::vm::row::aggregate::AggState::Avg::saw_real: bool
+pub db_core::vm::row::aggregate::AggState::Concat(core::option::Option<alloc::string::String>)
 pub db_core::vm::row::aggregate::AggState::Count(i64)
 pub db_core::vm::row::aggregate::AggState::Max(core::option::Option<db_core::value::Value>)
 pub db_core::vm::row::aggregate::AggState::Min(core::option::Option<db_core::value::Value>)
@@ -9636,6 +9854,7 @@ impl core::fmt::Debug for db_core::vm::row::aggregate::AggState
 pub fn db_core::vm::row::aggregate::AggState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::vm::row::aggregate::AggState
 pub enum db_core::vm::row::aggregate::AggregateError
+pub db_core::vm::row::aggregate::AggregateError::Argument(&'static str)
 pub db_core::vm::row::aggregate::AggregateError::IntegerOverflow
 pub db_core::vm::row::aggregate::AggregateError::Unknown
 pub db_core::vm::row::aggregate::AggregateError::Unknown::name: alloc::string::String
@@ -10477,6 +10696,7 @@ pub fn db_core::vm::row::logic::sql_lt(&db_core::value::Value, &db_core::value::
 pub mod db_core::vm::row::program
 pub enum db_core::vm::row::program::Opcode
 pub db_core::vm::row::program::Opcode::Add
+pub db_core::vm::row::program::Opcode::Affinity
 pub db_core::vm::row::program::Opcode::AggFinal
 pub db_core::vm::row::program::Opcode::AggReset
 pub db_core::vm::row::program::Opcode::AggStep
@@ -10590,8 +10810,9 @@ pub db_core::vm::row::program::Opcode::Transaction
 pub db_core::vm::row::program::Opcode::Update
 pub db_core::vm::row::program::Opcode::Variable
 pub db_core::vm::row::program::Opcode::WalAutocheckpoint
+pub db_core::vm::row::program::Opcode::Window
 impl db_core::vm::row::program::Opcode
-pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 71]
+pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 72]
 impl db_core::vm::row::program::Opcode
 pub fn db_core::vm::row::program::Opcode::register_operands(self) -> db_core::vm::row::program::RegisterOperands
 impl core::clone::Clone for db_core::vm::row::program::Opcode
@@ -10620,7 +10841,7 @@ pub db_core::vm::row::program::P4::CollSeq::affinity: u8
 pub db_core::vm::row::program::P4::CollSeq::collation: db_core::value::Collation
 pub db_core::vm::row::program::P4::CreateIndex
 pub db_core::vm::row::program::P4::CreateIndex::column_indices: alloc::vec::Vec<usize>
-pub db_core::vm::row::program::P4::CreateIndex::desc: alloc::vec::Vec<bool>
+pub db_core::vm::row::program::P4::CreateIndex::desc: alloc::vec::Vec<db_core::value::KeyOrder>
 pub db_core::vm::row::program::P4::CreateIndex::name: alloc::string::String
 pub db_core::vm::row::program::P4::CreateIndex::root_reg: core::option::Option<i32>
 pub db_core::vm::row::program::P4::CreateIndex::sql: alloc::string::String
@@ -10651,6 +10872,7 @@ pub db_core::vm::row::program::P4::Real(f64)
 pub db_core::vm::row::program::P4::SeekKey(alloc::vec::Vec<db_core::value::Collation>)
 pub db_core::vm::row::program::P4::SortKey(alloc::vec::Vec<db_core::vm::row::program::SortKeyColumn>)
 pub db_core::vm::row::program::P4::Str(alloc::string::String)
+pub db_core::vm::row::program::P4::Window(alloc::boxed::Box<db_core::vm::row::window::WindowPlan>)
 impl core::clone::Clone for db_core::vm::row::program::P4
 pub fn db_core::vm::row::program::P4::clone(&self) -> Self
 impl core::cmp::PartialEq for db_core::vm::row::program::P4
@@ -10768,8 +10990,10 @@ pub const db_core::vm::row::program::DEFAULT_WAL_AUTOCHECKPOINT: i32
 pub const db_core::vm::row::program::JOURNAL_MODE_DELETE: i32
 pub const db_core::vm::row::program::JOURNAL_MODE_WAL: i32
 pub const db_core::vm::row::program::OPFLAG_LASTROWID: u16
+pub const db_core::vm::row::program::OPFLAG_MOVED: u16
 pub const db_core::vm::row::program::OPFLAG_NCHANGE: u16
 pub const db_core::vm::row::program::OPFLAG_P2ISREG: u16
+pub const db_core::vm::row::program::OPFLAG_REPLACED: u16
 pub const db_core::vm::row::program::SYNCHRONOUS_FULL: i32
 pub const db_core::vm::row::program::SYNCHRONOUS_NORMAL: i32
 pub const db_core::vm::row::program::SYNCHRONOUS_OFF: i32
@@ -10828,7 +11052,7 @@ pub fn db_core::vm::row::schema_storage::SchemaStorage::free_root(&mut self, u32
 pub fn db_core::vm::row::schema_storage::SchemaStorage::insert_autoindex_row(&mut self, &str, &str, u32) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::vm::row::schema_storage::SchemaStorage::insert_master_row(&mut self, &str, &str, &str, u32, &str) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::vm::row::schema_storage::SchemaStorage::populate_index(&mut self, u32, u32, &[usize]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
-pub fn db_core::vm::row::schema_storage::SchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[bool]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
+pub fn db_core::vm::row::schema_storage::SchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::vm::row::schema_storage::SchemaStorage::write_stat1(&mut self, &db_core::vm::row::program::AnalyzeTarget) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 impl db_core::vm::row::schema_storage::SchemaStorage for db_core::engine::row::adapter::BtreeSchemaStorage
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::autoincrement_rowid(&mut self, &str, i64) -> core::result::Result<i64, db_core::vm::row::schema_storage::SchemaStorageError>
@@ -10840,7 +11064,7 @@ pub fn db_core::engine::row::adapter::BtreeSchemaStorage::free_root(&mut self, u
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::insert_autoindex_row(&mut self, &str, &str, u32) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::insert_master_row(&mut self, &str, &str, &str, u32, &str) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index(&mut self, u32, u32, &[usize]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
-pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[bool]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
+pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::write_stat1(&mut self, &db_core::vm::row::program::AnalyzeTarget) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub mod db_core::vm::row::transaction
 pub struct db_core::vm::row::transaction::TransactionError(pub alloc::string::String)
@@ -10963,15 +11187,28 @@ impl core::fmt::Debug for db_core::vm::row::vm::ConnectionState
 pub fn db_core::vm::row::vm::ConnectionState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for db_core::vm::row::vm::ConnectionState
 impl core::marker::StructuralPartialEq for db_core::vm::row::vm::ConnectionState
+pub struct db_core::vm::row::vm::RowMove
+pub db_core::vm::row::vm::RowMove::from: alloc::vec::Vec<db_core::value::Value>
+pub db_core::vm::row::vm::RowMove::table: alloc::string::String
+pub db_core::vm::row::vm::RowMove::to: alloc::vec::Vec<db_core::value::Value>
+impl core::clone::Clone for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::vm::row::vm::RowMove
 pub struct db_core::vm::row::vm::Vm
 impl db_core::vm::row::vm::Vm
 pub fn db_core::vm::row::vm::Vm::autocommit(&self) -> bool
 pub fn db_core::vm::row::vm::Vm::bind_params(&mut self, alloc::vec::Vec<db_core::value::Value>)
 pub fn db_core::vm::row::vm::Vm::connection_state(&self, bool) -> db_core::vm::row::vm::ConnectionState
 pub fn db_core::vm::row::vm::Vm::emit_row(&mut self, alloc::vec::Vec<db_core::value::Value>)
+pub fn db_core::vm::row::vm::Vm::moved_rows(&self) -> &[db_core::vm::row::vm::RowMove]
 pub fn db_core::vm::row::vm::Vm::new() -> Self
 pub fn db_core::vm::row::vm::Vm::open_cursor(&mut self, i32, alloc::boxed::Box<dyn db_core::vm::row::cursor::Cursor>) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
 pub fn db_core::vm::row::vm::Vm::register(&self, i32) -> core::result::Result<&db_core::value::Value, db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::replaced_rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::reserve_registers(&mut self, i32)
 pub fn db_core::vm::row::vm::Vm::rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
@@ -10986,6 +11223,60 @@ impl core::default::Default for db_core::vm::row::vm::Vm
 pub fn db_core::vm::row::vm::Vm::default() -> Self
 pub const db_core::vm::row::vm::MAX_STEPS: u64
 pub fn db_core::vm::row::vm::execute(&mut db_core::vm::row::vm::Vm, &db_core::vm::row::program::Program) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<db_core::value::Value>>, db_core::vm::row::vm::ExecError>
+pub mod db_core::vm::row::window
+pub enum db_core::vm::row::window::Bound
+pub db_core::vm::row::window::Bound::CurrentRow
+pub db_core::vm::row::window::Bound::Following(f64)
+pub db_core::vm::row::window::Bound::Preceding(f64)
+pub db_core::vm::row::window::Bound::Unbounded
+impl core::clone::Clone for db_core::vm::row::window::Bound
+pub fn db_core::vm::row::window::Bound::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::window::Bound
+pub fn db_core::vm::row::window::Bound::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::window::Bound
+pub fn db_core::vm::row::window::Bound::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::vm::row::window::Bound
+impl core::marker::StructuralPartialEq for db_core::vm::row::window::Bound
+pub struct db_core::vm::row::window::Frame
+pub db_core::vm::row::window::Frame::end: db_core::vm::row::window::Bound
+pub db_core::vm::row::window::Frame::exclude: core::option::Option<db_core::types::FrameExclude>
+pub db_core::vm::row::window::Frame::start: db_core::vm::row::window::Bound
+pub db_core::vm::row::window::Frame::unit: db_core::types::FrameUnit
+impl core::clone::Clone for db_core::vm::row::window::Frame
+pub fn db_core::vm::row::window::Frame::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::window::Frame
+pub fn db_core::vm::row::window::Frame::eq(&self, &Self) -> bool
+impl core::default::Default for db_core::vm::row::window::Frame
+pub fn db_core::vm::row::window::Frame::default() -> Self
+impl core::fmt::Debug for db_core::vm::row::window::Frame
+pub fn db_core::vm::row::window::Frame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for db_core::vm::row::window::Frame
+impl core::marker::StructuralPartialEq for db_core::vm::row::window::Frame
+pub struct db_core::vm::row::window::WindowCall
+pub db_core::vm::row::window::WindowCall::args: alloc::vec::Vec<usize>
+pub db_core::vm::row::window::WindowCall::collation: db_core::value::Collation
+pub db_core::vm::row::window::WindowCall::filter: core::option::Option<usize>
+pub db_core::vm::row::window::WindowCall::frame: db_core::vm::row::window::Frame
+pub db_core::vm::row::window::WindowCall::name: alloc::string::String
+pub db_core::vm::row::window::WindowCall::order: alloc::vec::Vec<db_core::vm::row::program::SortKeyColumn>
+pub db_core::vm::row::window::WindowCall::partition: alloc::vec::Vec<db_core::vm::row::program::SortKeyColumn>
+impl core::clone::Clone for db_core::vm::row::window::WindowCall
+pub fn db_core::vm::row::window::WindowCall::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::window::WindowCall
+pub fn db_core::vm::row::window::WindowCall::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::window::WindowCall
+pub fn db_core::vm::row::window::WindowCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::vm::row::window::WindowCall
+pub struct db_core::vm::row::window::WindowPlan
+pub db_core::vm::row::window::WindowPlan::calls: alloc::vec::Vec<db_core::vm::row::window::WindowCall>
+pub db_core::vm::row::window::WindowPlan::width: usize
+impl core::clone::Clone for db_core::vm::row::window::WindowPlan
+pub fn db_core::vm::row::window::WindowPlan::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::window::WindowPlan
+pub fn db_core::vm::row::window::WindowPlan::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::window::WindowPlan
+pub fn db_core::vm::row::window::WindowPlan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::vm::row::window::WindowPlan
 pub enum db_core::vm::row::Affinity
 pub db_core::vm::row::Affinity::Blob
 pub db_core::vm::row::Affinity::Integer
@@ -11011,6 +11302,7 @@ pub db_core::vm::row::AggState::Avg::count: i64
 pub db_core::vm::row::AggState::Avg::int_total: i128
 pub db_core::vm::row::AggState::Avg::real_total: f64
 pub db_core::vm::row::AggState::Avg::saw_real: bool
+pub db_core::vm::row::AggState::Concat(core::option::Option<alloc::string::String>)
 pub db_core::vm::row::AggState::Count(i64)
 pub db_core::vm::row::AggState::Max(core::option::Option<db_core::value::Value>)
 pub db_core::vm::row::AggState::Min(core::option::Option<db_core::value::Value>)
@@ -11028,6 +11320,7 @@ impl core::fmt::Debug for db_core::vm::row::aggregate::AggState
 pub fn db_core::vm::row::aggregate::AggState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for db_core::vm::row::aggregate::AggState
 pub enum db_core::vm::row::AggregateError
+pub db_core::vm::row::AggregateError::Argument(&'static str)
 pub db_core::vm::row::AggregateError::IntegerOverflow
 pub db_core::vm::row::AggregateError::Unknown
 pub db_core::vm::row::AggregateError::Unknown::name: alloc::string::String
@@ -11123,6 +11416,7 @@ pub fn db_core::functions::FunctionError::fmt(&self, &mut core::fmt::Formatter<'
 impl core::marker::StructuralPartialEq for db_core::functions::FunctionError
 pub enum db_core::vm::row::Opcode
 pub db_core::vm::row::Opcode::Add
+pub db_core::vm::row::Opcode::Affinity
 pub db_core::vm::row::Opcode::AggFinal
 pub db_core::vm::row::Opcode::AggReset
 pub db_core::vm::row::Opcode::AggStep
@@ -11236,8 +11530,9 @@ pub db_core::vm::row::Opcode::Transaction
 pub db_core::vm::row::Opcode::Update
 pub db_core::vm::row::Opcode::Variable
 pub db_core::vm::row::Opcode::WalAutocheckpoint
+pub db_core::vm::row::Opcode::Window
 impl db_core::vm::row::program::Opcode
-pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 71]
+pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 72]
 impl db_core::vm::row::program::Opcode
 pub fn db_core::vm::row::program::Opcode::register_operands(self) -> db_core::vm::row::program::RegisterOperands
 impl core::clone::Clone for db_core::vm::row::program::Opcode
@@ -11266,7 +11561,7 @@ pub db_core::vm::row::P4::CollSeq::affinity: u8
 pub db_core::vm::row::P4::CollSeq::collation: db_core::value::Collation
 pub db_core::vm::row::P4::CreateIndex
 pub db_core::vm::row::P4::CreateIndex::column_indices: alloc::vec::Vec<usize>
-pub db_core::vm::row::P4::CreateIndex::desc: alloc::vec::Vec<bool>
+pub db_core::vm::row::P4::CreateIndex::desc: alloc::vec::Vec<db_core::value::KeyOrder>
 pub db_core::vm::row::P4::CreateIndex::name: alloc::string::String
 pub db_core::vm::row::P4::CreateIndex::root_reg: core::option::Option<i32>
 pub db_core::vm::row::P4::CreateIndex::sql: alloc::string::String
@@ -11297,6 +11592,7 @@ pub db_core::vm::row::P4::Real(f64)
 pub db_core::vm::row::P4::SeekKey(alloc::vec::Vec<db_core::value::Collation>)
 pub db_core::vm::row::P4::SortKey(alloc::vec::Vec<db_core::vm::row::program::SortKeyColumn>)
 pub db_core::vm::row::P4::Str(alloc::string::String)
+pub db_core::vm::row::P4::Window(alloc::boxed::Box<db_core::vm::row::window::WindowPlan>)
 impl core::clone::Clone for db_core::vm::row::program::P4
 pub fn db_core::vm::row::program::P4::clone(&self) -> Self
 impl core::cmp::PartialEq for db_core::vm::row::program::P4
@@ -11747,6 +12043,17 @@ pub fn db_core::vm::row::cursor::PseudoCursor::seek_index_ge(&mut self, &[db_cor
 pub fn db_core::vm::row::cursor::PseudoCursor::sequence_base(&self) -> i64
 pub fn db_core::vm::row::cursor::PseudoCursor::sorter_insert(&mut self, alloc::rcs::rc::Rc<[u8]>) -> bool
 pub fn db_core::vm::row::cursor::PseudoCursor::update_payload(&mut self, i64, &alloc::rcs::rc::Rc<[u8]>) -> db_core::vm::row::cursor::CursorResult<core::option::Option<bool>>
+pub struct db_core::vm::row::RowMove
+pub db_core::vm::row::RowMove::from: alloc::vec::Vec<db_core::value::Value>
+pub db_core::vm::row::RowMove::table: alloc::string::String
+pub db_core::vm::row::RowMove::to: alloc::vec::Vec<db_core::value::Value>
+impl core::clone::Clone for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::vm::row::vm::RowMove
+pub fn db_core::vm::row::vm::RowMove::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::vm::row::vm::RowMove
 pub struct db_core::vm::row::SchemaStorageError(pub alloc::string::String)
 impl core::clone::Clone for db_core::vm::row::schema_storage::SchemaStorageError
 pub fn db_core::vm::row::schema_storage::SchemaStorageError::clone(&self) -> Self
@@ -11829,9 +12136,11 @@ pub fn db_core::vm::row::vm::Vm::autocommit(&self) -> bool
 pub fn db_core::vm::row::vm::Vm::bind_params(&mut self, alloc::vec::Vec<db_core::value::Value>)
 pub fn db_core::vm::row::vm::Vm::connection_state(&self, bool) -> db_core::vm::row::vm::ConnectionState
 pub fn db_core::vm::row::vm::Vm::emit_row(&mut self, alloc::vec::Vec<db_core::value::Value>)
+pub fn db_core::vm::row::vm::Vm::moved_rows(&self) -> &[db_core::vm::row::vm::RowMove]
 pub fn db_core::vm::row::vm::Vm::new() -> Self
 pub fn db_core::vm::row::vm::Vm::open_cursor(&mut self, i32, alloc::boxed::Box<dyn db_core::vm::row::cursor::Cursor>) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
 pub fn db_core::vm::row::vm::Vm::register(&self, i32) -> core::result::Result<&db_core::value::Value, db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::replaced_rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::reserve_registers(&mut self, i32)
 pub fn db_core::vm::row::vm::Vm::rows(&self) -> &[alloc::vec::Vec<db_core::value::Value>]
 pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
@@ -11853,8 +12162,10 @@ pub const db_core::vm::row::JOURNAL_MODE_DELETE: i32
 pub const db_core::vm::row::JOURNAL_MODE_WAL: i32
 pub const db_core::vm::row::MAX_EPHEMERAL_ROWS: usize
 pub const db_core::vm::row::OPFLAG_LASTROWID: u16
+pub const db_core::vm::row::OPFLAG_MOVED: u16
 pub const db_core::vm::row::OPFLAG_NCHANGE: u16
 pub const db_core::vm::row::OPFLAG_P2ISREG: u16
+pub const db_core::vm::row::OPFLAG_REPLACED: u16
 pub const db_core::vm::row::SYNCHRONOUS_FULL: i32
 pub const db_core::vm::row::SYNCHRONOUS_NORMAL: i32
 pub const db_core::vm::row::SYNCHRONOUS_OFF: i32
@@ -12267,7 +12578,7 @@ pub fn db_core::vm::row::SchemaStorage::free_root(&mut self, u32) -> core::resul
 pub fn db_core::vm::row::SchemaStorage::insert_autoindex_row(&mut self, &str, &str, u32) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::vm::row::SchemaStorage::insert_master_row(&mut self, &str, &str, &str, u32, &str) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::vm::row::SchemaStorage::populate_index(&mut self, u32, u32, &[usize]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
-pub fn db_core::vm::row::SchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[bool]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
+pub fn db_core::vm::row::SchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::vm::row::SchemaStorage::write_stat1(&mut self, &db_core::vm::row::program::AnalyzeTarget) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 impl db_core::vm::row::schema_storage::SchemaStorage for db_core::engine::row::adapter::BtreeSchemaStorage
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::autoincrement_rowid(&mut self, &str, i64) -> core::result::Result<i64, db_core::vm::row::schema_storage::SchemaStorageError>
@@ -12279,7 +12590,7 @@ pub fn db_core::engine::row::adapter::BtreeSchemaStorage::free_root(&mut self, u
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::insert_autoindex_row(&mut self, &str, &str, u32) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::insert_master_row(&mut self, &str, &str, &str, u32, &str) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index(&mut self, u32, u32, &[usize]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
-pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[bool]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
+pub fn db_core::engine::row::adapter::BtreeSchemaStorage::populate_index_ordered(&mut self, u32, u32, &[usize], &[db_core::value::KeyOrder]) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub fn db_core::engine::row::adapter::BtreeSchemaStorage::write_stat1(&mut self, &db_core::vm::row::program::AnalyzeTarget) -> core::result::Result<(), db_core::vm::row::schema_storage::SchemaStorageError>
 pub trait db_core::vm::row::Transaction
 pub fn db_core::vm::row::Transaction::begin(&mut self, i32) -> core::result::Result<(), db_core::vm::row::transaction::TransactionError>

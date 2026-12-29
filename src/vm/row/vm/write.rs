@@ -51,6 +51,7 @@ pub(super) fn step_write(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                 });
             }
             vm.count_change(instr.p5);
+            vm.record_written(instr.p5, rowid, payload.clone());
             if instr.p5 & super::super::program::OPFLAG_LASTROWID != 0 {
                 vm.connection.last_insert_rowid = rowid;
             }
@@ -111,10 +112,17 @@ pub(super) fn step_write(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                 });
             }
             vm.count_change(instr.p5);
+            vm.record_written(instr.p5, rowid, payload.clone());
             Ok(Step::Next)
         }
 
         Opcode::Delete => {
+            if instr.p5 & super::super::program::OPFLAG_MOVED != 0 {
+                vm.record_moved(instr)?;
+            }
+            if instr.p5 & super::super::program::OPFLAG_REPLACED != 0 {
+                vm.record_replaced(instr.p1, instr.p2, instr.p3)?;
+            }
             let deleted = vm.cursor_mut(instr.p1)?.delete()?;
             if !deleted {
                 return Err(ExecError::MalformedInstruction {

@@ -110,7 +110,7 @@ fn real_from_numeric(numeric: Value) -> Value {
 /// parsed value has no fractional part -- SQLite's `applyNumericAffinity`
 /// rule, applied only to the text->number conversion step, never to a
 /// value that was already numeric.
-fn cast_to_numeric(value: &Value) -> Value {
+pub(super) fn cast_to_numeric(value: &Value) -> Value {
     match value {
         Value::Integer(_) | Value::Real(_) => value.clone(),
         Value::Text(s) => downgrade_whole_reals(coerce_text_to_numeric(s)),

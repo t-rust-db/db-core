@@ -1227,3 +1227,49 @@ fn a_broken_with_led_statement_reports_its_own_error() {
         "{select}"
     );
 }
+
+/// An expression that needs temporaries, mixed with other result columns of
+/// a join without ORDER BY: the row is packed into contiguous registers, as
+/// a single table's is. Expected rows are sqlite3 3.55.0's on the same data.
+#[test]
+fn join_result_expressions_mix_with_columns() {
+    let (_db, mut e) = fixture();
+    assert_eq!(
+        rows(
+            &mut e,
+            "SELECT a.k, c.id + 10, c.t FROM a JOIN c ON c.id = a.id",
+            false
+        ),
+        ["x|11|icf", "y|12|other"]
+    );
+    assert_eq!(
+        rows(
+            &mut e,
+            "SELECT a.id * 2 + c.id, upper(a.k) FROM a, c WHERE c.id = a.id",
+            false
+        ),
+        ["3|X", "6|Y"]
+    );
+    assert_eq!(
+        rows(
+            &mut e,
+            "SELECT a.k, c.id + 1 FROM a LEFT JOIN c ON c.id = a.id",
+            false
+        ),
+        ["x|2", "y|3", "z|NULL"]
+    );
+    assert_eq!(
+        rows(
+            &mut e,
+            "SELECT DISTINCT a.k, 0 + 1 FROM a JOIN b ON b.k = a.k",
+            false
+        ),
+        ["x|1", "y|1"]
+    );
+    e.run_query("INSERT INTO c SELECT a.id + 100, b.t FROM a JOIN b ON b.k = a.k")
+        .unwrap();
+    assert_eq!(
+        rows(&mut e, "SELECT id, t FROM c WHERE id > 100", false),
+        ["101|icf", "101|mcqf", "102|icf"]
+    );
+}

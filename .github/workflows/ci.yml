@@ -34,10 +34,44 @@ env:
   PUBLIC_API_VERSION: "0.52.0"
 
 jobs:
+  # Docs-only changes skip every job below (tools/ci_docs_only.sh). Each
+  # `if:` carries `!cancelled()` so that a failure of this job runs them
+  # all, instead of skipping them into a green result.
+  changes:
+    name: Detect docs-only change
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.docs.outputs.docs_only }}
+      tested: ${{ steps.tree.outputs.tested }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: docs
+        run: tools/ci_docs_only.sh ci
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+      # A queue entry with the very files its PR run passed on: skip. The
+      # emit compile guard ignores this; it builds against t-rust-db/tools,
+      # which can change in between.
+      - id: tree
+        run: tools/ci_same_tree.sh ci
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD: ${{ github.event.merge_group.head_sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
   # Formatting and lint. Fails fast, cheap, no dependency-graph work needed.
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -53,6 +87,8 @@ jobs:
   deny:
     name: Supply chain (cargo-deny)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -73,6 +109,8 @@ jobs:
   mvl-limit:
     name: Qualified subset (cargo-mvl-limit)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -106,6 +144,8 @@ jobs:
   mcdc-fresh:
     name: MC/DC snapshot freshness
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -133,6 +173,8 @@ jobs:
   features:
     name: Standalone feature builds
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -144,6 +186,8 @@ jobs:
   wasm:
     name: wasm32 build (#898)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -162,6 +206,8 @@ jobs:
   s3:
     name: S3 backend (Garage)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -185,6 +231,8 @@ jobs:
   sqlite-profile:
     name: SQLite profile (charter)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -199,6 +247,8 @@ jobs:
   stream-profile:
     name: Stream profile (charter)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -214,6 +264,8 @@ jobs:
   column-profile:
     name: Column profile (charter)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -236,6 +288,8 @@ jobs:
   parquet-write-oracle:
     name: Parquet writer interop (DuckDB, pyarrow)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -248,6 +302,8 @@ jobs:
   public-api:
     name: Public API surface (cargo-public-api)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -269,22 +325,25 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     permissions:
       contents: read
       checks: read
     steps:
       - uses: actions/checkout@v4
-      # #880: a push that only bumps the release version and CHANGELOG
+      # #880: a release commit (version bump and CHANGELOG only)
       # (`/merge`'s release commit) cannot change this job's result, and the
-      # same job already passed on the previous head: skip the rest, still
+      # same job already passed on what it sits on: skip the rest, still
       # reporting green (the merge queue waits on this check). Fails open;
-      # merge_group and push always run in full. See the script's header.
+      # merge_group and push are not skipped here. See the script's header.
       - name: Skip if this push only bumps the release version
         id: release
         run: tools/ci_release_only.sh ci "Test"
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -315,6 +374,8 @@ jobs:
   emit-compile-guard:
     name: Emit compile guard (column-rs codegen_e2e)
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     permissions:
       contents: read
       checks: read
@@ -323,11 +384,11 @@ jobs:
         with:
           path: db-core
           fetch-depth: 0
-      # #880: a push that only bumps the release version and CHANGELOG
+      # #880: a release commit (version bump and CHANGELOG only)
       # (`/merge`'s release commit) cannot change this job's result, and the
-      # same job already passed on the previous head: skip the rest, still
+      # same job already passed on what it sits on: skip the rest, still
       # reporting green (the merge queue waits on this check). Fails open;
-      # merge_group and push always run in full. See the script's header.
+      # merge_group and push are not skipped here. See the script's header.
       - name: Skip if this push only bumps the release version
         id: release
         working-directory: db-core
@@ -335,6 +396,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -364,8 +426,10 @@ jobs:
           fi
           # Also on changes to this workflow itself, so an edit to the
           # guard is exercised by the PR that makes it.
-          if git diff --name-only "$BASE" "$HEAD" | grep -qE \
-               '^src/codegen/batch/emit\.rs$|^src/codegen/batch\.rs$|^src/vm/batch\.rs$|^src/vm/engine\.rs$|^\.github/workflows/ci\.yml$'; then
+          changed="$(git diff --name-only "$BASE" "$HEAD")"
+          if grep -qE \
+               '^src/codegen/batch/emit\.rs$|^src/codegen/batch\.rs$|^src/vm/batch\.rs$|^src/vm/engine\.rs$|^\.github/workflows/ci\.yml$' \
+               <<<"$changed"; then
             echo "hit=true" >> "$GITHUB_OUTPUT"
           else
             echo "hit=false" >> "$GITHUB_OUTPUT"
@@ -430,22 +494,25 @@ jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.tested != 'true' }}
     permissions:
       contents: read
       checks: read
     steps:
       - uses: actions/checkout@v4
-      # #880: a push that only bumps the release version and CHANGELOG
+      # #880: a release commit (version bump and CHANGELOG only)
       # (`/merge`'s release commit) cannot change this job's result, and the
-      # same job already passed on the previous head: skip the rest, still
+      # same job already passed on what it sits on: skip the rest, still
       # reporting green (the merge queue waits on this check). Fails open;
-      # merge_group and push always run in full. See the script's header.
+      # merge_group and push are not skipped here. See the script's header.
       - name: Skip if this push only bumps the release version
         id: release
         run: tools/ci_release_only.sh ci "Coverage"
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

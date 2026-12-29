@@ -40,10 +40,12 @@
 //! text is only tokenized/parsed once across however many
 //! INSERT/UPDATE compiles reuse the same schema.
 
+use super::returning::emit_returning_written;
 use crate::codegen::row::expr::{column_index, compile_cond, compile_value, emit_column_read};
 use crate::codegen::row::first_reg;
 use crate::codegen::row::index_maintenance::{
-    emit_index_key_ops, emit_index_key_ops_from_regs, open_index_cursors, valid_table_root_page,
+    emit_index_key_ops, emit_index_key_ops_from_regs, open_index_cursors, refuse_partial_index,
+    valid_table_root_page,
 };
 use crate::codegen::row::planner::Stats;
 use crate::codegen::row::select::{
@@ -51,13 +53,14 @@ use crate::codegen::row::select::{
     try_compile_range_row_seek, CodegenError,
 };
 use crate::codegen::row::stmt::insert::{
-    cached_create_table, column_plans, emit_constraint_violation, table_check_constraints,
-    ColumnPlan, SQLITE_CONSTRAINT_CHECK, SQLITE_CONSTRAINT_NOTNULL, SQLITE_CONSTRAINT_UNIQUE,
+    cached_create_table, column_affinities, column_plans, emit_constraint_violation,
+    table_check_constraints, ColumnPlan, SQLITE_CONSTRAINT_CHECK, SQLITE_CONSTRAINT_NOTNULL,
+    SQLITE_CONSTRAINT_UNIQUE,
 };
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{CondTargets, Emitter, Label, NullTarget, RegAlloc, Scope, Target};
 use crate::parser::ast::{ConflictAction, Expr, ExprKind, Literal, ParamKind, Update};
-use crate::vm::row::{affinity_of, Instruction, Opcode, Program, OPFLAG_NCHANGE, P4};
+use crate::vm::row::{Instruction, Opcode, Program, OPFLAG_MOVED, OPFLAG_NCHANGE, P4};
 
 const TABLE_CURSOR: i32 = 0;
 const CHECK_CURSOR: i32 = 1;
@@ -80,6 +83,7 @@ pub fn compile_update_with_catalog(
     schema: &TableSchema,
     catalog: &[TableSchema],
 ) -> Result<Program, CodegenError> {
+    refuse_partial_index(schema)?;
     if schema.without_rowid {
         return compile_update_without_rowid(update, schema, catalog);
     }
@@ -127,6 +131,7 @@ pub fn compile_update_with_catalog(
     let index_touched = index_touched_flags(schema, &assigned);
 
     let mut em = Emitter::new();
+    em.set_returning(&update.returning, catalog);
     let mut reg = RegAlloc::new();
 
     let init_addr = em.emit(Instruction::new(Opcode::Init, 0, 0, 0));
@@ -452,6 +457,7 @@ fn compile_update_without_rowid(
     schema: &TableSchema,
     catalog: &[TableSchema],
 ) -> Result<Program, CodegenError> {
+    super::without_rowid::refuse_returning(!update.returning.is_empty())?;
     use super::without_rowid::{emit_two_pass, writable_key};
 
     let key = writable_key(schema, "UPDATE")?;
@@ -719,22 +725,20 @@ pub(crate) fn emit_update_row_body(
     }
 
     // Re-validate CHECK against the new row, the same way `insert.rs`
-    // does: build a plain (pre-affinity) record from `col_regs` and
-    // evaluate each CHECK expression against a pseudo-cursor over it.
-    // Built separately from `record_reg` below (which applies column
-    // affinities) because affinity coercion can change what a CHECK
-    // expression sees — e.g. `CHECK (col = 5)` against a TEXT '5'
-    // reads differently before vs. after INTEGER-affinity coercion.
+    // does: stage a record with the column affinities applied, which also
+    // converts `col_regs` for the unique probes below, and evaluate each
+    // CHECK expression against a pseudo-cursor over it.
     let has_checks = !table_checks.is_empty() || plans.iter().any(|p| !p.checks.is_empty());
-    if has_checks {
+    if has_checks || schema.indexes.iter().any(|i| i.unique) {
         let base_reg = first_reg(&col_regs)?;
         let count = i32::try_from(col_regs.len()).unwrap_or(0);
         let check_record_reg = reg.alloc();
-        em.emit(Instruction::new(
+        em.emit(Instruction::with_p4(
             Opcode::MakeRecord,
             base_reg,
             count,
             check_record_reg,
+            column_affinities(schema),
         ));
         em.emit(Instruction::new(
             Opcode::OpenPseudo,
@@ -791,17 +795,12 @@ pub(crate) fn emit_update_row_body(
     let base_reg = first_reg(&col_regs)?;
     let count = i32::try_from(col_regs.len()).unwrap_or(0);
     let record_reg = reg.alloc();
-    let affinities: Vec<u8> = schema
-        .column_types
-        .iter()
-        .map(|t| affinity_of(t).to_p4_byte())
-        .collect();
     em.emit(Instruction::with_p4(
         Opcode::MakeRecord,
         base_reg,
         count,
         record_reg,
-        P4::Affinity(affinities),
+        column_affinities(schema),
     ));
 
     if let Some(key) = without_rowid_key {
@@ -835,7 +834,16 @@ pub(crate) fn emit_update_row_body(
         // The row moves to a different rowid -- `Update` requires the
         // rowid to stay put (it rewrites the existing b-tree cell in
         // place), so this keeps the old two-op rebuild.
-        em.emit(Instruction::new(Opcode::Delete, TABLE_CURSOR, 0, 0));
+        em.emit(
+            Instruction::with_p4(
+                Opcode::Delete,
+                TABLE_CURSOR,
+                rowid_reg,
+                0,
+                P4::Str(schema.name.clone()),
+            )
+            .with_p5(OPFLAG_MOVED),
+        );
         // One changed row (#651): the Insert counts, the Delete doesn't.
         em.emit(
             Instruction::new(Opcode::Insert, TABLE_CURSOR, rowid_reg, record_reg)
@@ -864,6 +872,8 @@ pub(crate) fn emit_update_row_body(
             Some(index_touched),
         )?;
     }
+
+    emit_returning_written(em, reg, schema, rowid_reg)?;
 
     Ok(())
 }
@@ -925,7 +935,7 @@ fn emit_update_unique_check(
         index_cursor,
         0,
         start,
-        P4::Int(count.into()),
+        crate::codegen::row::index_maintenance::probe_key(index),
     ));
     em.patch_p2(probe_addr, no_conflict);
     let own_rowid_reg = reg.alloc();
@@ -1178,7 +1188,7 @@ mod unknown_function_tests {
             ),
             (
                 "UPDATE t SET a = EXISTS (SELECT *), a = 2",
-                "requires a FROM clause",
+                "no table to expand",
             ),
         ] {
             let err = compile(sql).unwrap_err();

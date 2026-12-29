@@ -10,12 +10,12 @@
 //! `src/vdbe` file that names the pager — always by full path, never through
 //! an import of the pager module (`tests/unit/layer_isolation.rs`).
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
 use crate::storage::row::pager::checkpoint::CheckpointMode;
-use crate::value::Collation;
+use crate::value::{Collation, KeyOrder};
 use crate::vm::row::cursor::{CursorError, CursorResult};
 use crate::vm::row::cursor_factory::{CursorFactory, CursorFactoryError};
 use crate::vm::row::schema_storage::{SchemaStorage, SchemaStorageError};
@@ -29,7 +29,8 @@ use crate::vm::row::{
 use crate::storage::row::btree::{self, IndexCursor, IndexRow, Payload, TableCursor};
 use crate::storage::row::header::{DatabaseHeader, JournalMode, SynchronousMode};
 use crate::storage::row::record::{
-    decode_record, decode_serial_value, parse_header_checked_into, parse_header_into, Value,
+    compare_serial_value, decode_record, decode_serial_value, parse_header_checked_into,
+    parse_header_into, Value,
 };
 use crate::storage::row::vfs::{PageError, PageSource};
 
@@ -77,6 +78,29 @@ pub struct TableCursorAdapter {
     /// `Vec`'s capacity via `parse_header_into`'s `clear()` instead of
     /// allocating a fresh one every row (db-core#533).
     entries: RefCell<HeaderEntries>,
+    /// Filled on the first short row (#1086); see [`short_row_default`].
+    defaults: OnceCell<Vec<Value>>,
+}
+
+/// What column `col` of the table rooted at `root` reads in a row too short
+/// to hold it (#1086). The catalog is read at most once per cursor, and not
+/// at all while every row is full.
+fn short_row_default(
+    defaults: &OnceCell<Vec<Value>>,
+    source: &Rc<dyn PageSource>,
+    header: &DatabaseHeader,
+    root: u32,
+    col: usize,
+) -> CursorResult<Value> {
+    let columns = match defaults.get() {
+        Some(columns) => columns,
+        None => {
+            let read =
+                btree::short_row_defaults_by_root(source, header, root).map_err(cursor_err)?;
+            defaults.get_or_init(|| read)
+        }
+    };
+    Ok(columns.get(col).cloned().unwrap_or(Value::Null))
 }
 
 impl TableCursorAdapter {
@@ -95,6 +119,7 @@ impl TableCursorAdapter {
             current_rowid: None,
             payload: RefCell::new(None),
             entries: RefCell::new(Vec::new()),
+            defaults: OnceCell::new(),
         }
     }
 
@@ -167,8 +192,8 @@ impl Cursor for TableCursorAdapter {
         // positioned row via `ensure_cached`, regardless of how many
         // columns a projection reads (db-core#485); only the requested
         // column's body is decoded here. `None` is "no current row"
-        // (db-core#231); a column index past the record's end is
-        // `Some(Null)`, SQLite's short-record rule. A record that doesn't
+        // (db-core#231); a column index past the record's end is the
+        // column's default (db-core#1086), SQLite's short-record rule. A record that doesn't
         // decode is an error, no longer "no current row" (#873).
         if !self.ensure_cached()? {
             return Ok(None);
@@ -185,7 +210,14 @@ impl Cursor for TableCursorAdapter {
                         .map_err(cursor_err)?;
                 Ok(Some(value))
             }
-            None => Ok(Some(Value::Null)),
+            None => short_row_default(
+                &self.defaults,
+                &self.source,
+                &self.header,
+                self.root_page,
+                col,
+            )
+            .map(Some),
         }
     }
 
@@ -280,7 +312,7 @@ pub struct IndexCursorAdapter {
     header: DatabaseHeader,
     root_page: u32,
     /// Which key columns are `DESC` (empty: all ascending, #945).
-    desc: Vec<bool>,
+    desc: Vec<KeyOrder>,
     /// The entry most recently positioned on, `None` after a miss. Its key
     /// record (key columns then the trailing rowid) stays encoded: a
     /// column is decoded only when something reads it (#949).
@@ -297,11 +329,11 @@ impl IndexCursorAdapter {
         writer: Option<SharedPager>,
         header: DatabaseHeader,
         root_page: u32,
-        desc: Vec<bool>,
+        desc: Vec<KeyOrder>,
     ) -> Self {
         IndexCursorAdapter {
             cursor: IndexCursor::new(source, header.usable_page_size(), root_page)
-                .with_desc(desc.clone()),
+                .with_key_order(desc.clone()),
             writer,
             header,
             root_page,
@@ -348,6 +380,27 @@ impl IndexCursorAdapter {
         }
     }
 
+    /// Column `col` of the current entry against `probe`; `None` when it
+    /// does not decode. Under BINARY nothing is copied out of the entry.
+    fn compare_column(&self, col: usize, probe: &Value, collation: Collation) -> Option<Ordering> {
+        if collation == Collation::Binary {
+            let row = self.current.as_ref()?;
+            if let Some(&(serial_type, offset)) = self.entries.get(col) {
+                return compare_serial_value(
+                    serial_type,
+                    &row.payload,
+                    offset,
+                    self.header.text_encoding,
+                    probe,
+                    |a, b| compare(a, b, Collation::Binary),
+                )
+                .ok();
+            }
+        }
+        let key = self.decode_column(col).ok()??;
+        Some(compare(&key, probe, collation))
+    }
+
     /// sqlite-rs `decode_leading_columns`: the entry's first `probe.len()`
     /// columns compared to `probe` under `collations`, or `None` when the
     /// entry has no trailing rowid column beyond them. Only those leading
@@ -369,9 +422,8 @@ impl IndexCursorAdapter {
             // The header was checked when the cursor was positioned, so a
             // body that still fails to decode (invalid text) has no
             // ordering: report "no entry" rather than a wrong one.
-            let key = self.decode_column(col).ok()??;
-            let mut ordering = compare(&key, p, c);
-            if self.desc.get(col).copied().unwrap_or(false) {
+            let mut ordering = self.compare_column(col, p, c)?;
+            if self.desc.get(col).is_some_and(|k| k.desc) {
                 ordering = ordering.reverse();
             }
             if !ordering.is_eq() {
@@ -640,7 +692,12 @@ impl CursorFactory for StorageFactory {
             self.writer.clone(),
             self.header,
             root,
-            key.iter().map(|k| k.descending).collect(),
+            key.iter()
+                .map(|k| KeyOrder {
+                    desc: k.descending,
+                    collation: k.collation,
+                })
+                .collect(),
         )))
     }
 }
@@ -658,6 +715,7 @@ pub(crate) struct WithoutRowidCursorAdapter {
     /// For each declared column, its position in the stored record.
     stored_at: Vec<usize>,
     source: Rc<dyn PageSource>,
+    defaults: OnceCell<Vec<Value>>,
 }
 
 impl WithoutRowidCursorAdapter {
@@ -666,6 +724,7 @@ impl WithoutRowidCursorAdapter {
             inner,
             stored_at,
             source,
+            defaults: OnceCell::new(),
         }
     }
 
@@ -714,9 +773,19 @@ impl Cursor for WithoutRowidCursorAdapter {
     }
 
     fn column(&self, col: usize) -> CursorResult<Option<Value>> {
-        // A declared column with no stored position reads NULL, as a
-        // column past a record's end does.
+        // A declared column with no stored position reads NULL. One past a
+        // record's end reads its default (#1086).
         match self.stored_at.get(col) {
+            Some(&at) if self.inner.current.is_some() && at >= self.inner.entries.len() => {
+                short_row_default(
+                    &self.defaults,
+                    &self.source,
+                    &self.inner.header,
+                    self.inner.root_page,
+                    col,
+                )
+                .map(Some)
+            }
             Some(&at) => self.inner.column(at),
             None => Ok(self.inner.current.as_ref().map(|_| Value::Null)),
         }
@@ -1080,7 +1149,7 @@ impl SchemaStorage for BtreeSchemaStorage {
         index_root: u32,
         table_root: u32,
         column_indices: &[usize],
-        desc: &[bool],
+        desc: &[KeyOrder],
     ) -> Result<(), SchemaStorageError> {
         btree::populate_index_from_table_ordered(
             &mut self.pager.borrow_mut(),

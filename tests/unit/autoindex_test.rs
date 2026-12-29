@@ -262,17 +262,8 @@ fn a_file_written_by_sqlite3_is_enforced_and_stays_consistent() {
     );
     assert!(fails(&mut e, "INSERT INTO d VALUES ('k1', 1)").contains("d.k"));
     assert!(fails(&mut e, "INSERT INTO d VALUES ('k9', 10)").contains("d.v"));
-    // A NOCASE key: the index b-tree orders keys byte for byte, so
-    // writing it would corrupt the index. Refused, and reads still work.
-    for sql in [
-        "INSERT INTO c VALUES ('ALICE', 2)",
-        "UPDATE c SET n = 'x'",
-        "DELETE FROM c",
-    ] {
-        let err = e.run_query(sql).expect_err(sql);
-        assert_eq!(err.kind, ErrorKind::Compile, "{sql}");
-        assert!(err.message.contains("non-BINARY"), "{sql}: {}", err.message);
-    }
+    // A NOCASE key is kept in its collation's order: case variants collide.
+    assert!(fails(&mut e, "INSERT INTO c VALUES ('ALICE', 2)").contains("UNIQUE constraint failed"));
     assert_eq!(ints(&mut e, "SELECT m FROM c WHERE n = 'Alice'"), vec![1]);
     // An update that leaves the key alone does not touch the index.
     run(&mut e, "UPDATE c SET m = 3");

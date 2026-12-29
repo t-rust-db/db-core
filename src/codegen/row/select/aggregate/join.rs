@@ -1,9 +1,10 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
 use super::super::join_access::{
-    compile_join_level_for_sort, joined_column_offset, named_result_column, resolve_scope_column,
-    JoinOrderPlan, NamedColumn,
+    compile_join_level_for_sort, joined_column_offset, joined_width, named_result_column,
+    resolve_scope_column, JoinOrderPlan, NamedColumn,
 };
+use super::super::join_full::{emit_full_join_sort_row, scan_full_join, FullScan};
 use super::super::joins::LevelPlan;
 use super::super::limit_scan::{
     compile_limit_setup, emit_limit_guard, emit_offset_guard, LimitState,
@@ -11,7 +12,7 @@ use super::super::limit_scan::{
 use super::super::order_by::strip_collate;
 use super::super::projection::{emit_dedup_check, joined_result_collations};
 use super::super::*;
-use super::accum::{collect_aggregates, map_subexprs, substitute_aggregates, AggSlot};
+use super::accum::{collect_aggregates, map_subexprs, substitute_aggregates, AggSlot, BareRow};
 use crate::codegen::row::emit_group_boundary_check;
 
 /// [`super::compile_grouped_scan`]'s joined counterpart (#333):
@@ -59,6 +60,8 @@ pub(crate) fn compile_joined_grouped_scan<F>(
     distinct_cursor: Option<i32>,
     end_label: Label,
     implicit_group: bool,
+    // `Some` for a `FULL JOIN`, whose rows come from its own two passes.
+    full: Option<&FullScan>,
     sink: &mut F,
 ) -> Result<(), CodegenError>
 where
@@ -174,26 +177,50 @@ where
         0,
         P4::None,
     ));
-    let mut null_mask = vec![false; exec_bindings.len()];
-    let mut matched_regs: Vec<Option<i32>> = vec![None; exec_bindings.len()];
-    compile_join_level_for_sort(
-        em,
-        reg,
-        select,
-        exec_bindings,
-        orig_bindings,
-        pos_of,
-        levels,
-        dedup_star,
-        &mut null_mask,
-        &mut matched_regs,
-        0,
-        catalog,
-        &order_by_plans,
-        sort_cursor,
-        sorter_open_addr,
-        None,
-    )?;
+    if let Some(full) = full {
+        scan_full_join(
+            em,
+            reg,
+            exec_bindings,
+            dedup_star,
+            catalog,
+            full,
+            &mut |em, reg, scope| {
+                emit_full_join_sort_row(
+                    em,
+                    reg,
+                    select,
+                    scope,
+                    sort_cursor,
+                    sorter_open_addr,
+                    &order_by_plans,
+                    None,
+                )
+            },
+        )?;
+    } else {
+        let mut null_mask = vec![false; exec_bindings.len()];
+        let mut matched_regs: Vec<Option<i32>> = vec![None; exec_bindings.len()];
+        compile_join_level_for_sort(
+            em,
+            reg,
+            select,
+            exec_bindings,
+            orig_bindings,
+            pos_of,
+            levels,
+            dedup_star,
+            &mut null_mask,
+            &mut matched_regs,
+            0,
+            catalog,
+            &order_by_plans,
+            sort_cursor,
+            sorter_open_addr,
+            None,
+            None,
+        )?;
+    }
 
     let sort_addr = em.emit(Instruction::new(Opcode::SorterSort, sort_cursor, 0, 0));
     let empty_sorter_target = if implicit_group {
@@ -207,6 +234,7 @@ where
 
     let zero_reg = reg.alloc();
     em.emit(Instruction::new(Opcode::Integer, 0, zero_reg, 0));
+    let bare_row = BareRow::new(reg, &agg_slots);
     let have_group_reg = reg.alloc();
     em.emit(Instruction::new(Opcode::Integer, 0, have_group_reg, 0));
 
@@ -292,26 +320,35 @@ where
     }
     em.emit(Instruction::new(Opcode::Integer, 1, have_group_reg, 0));
     for agg in &agg_slots {
-        emit_joined_agg_step(em, reg, full_scope, &row_scope, agg, true)?;
+        emit_joined_agg_step(em, reg, full_scope, &row_scope, agg, true, bare_row)?;
     }
+    let read_row = |em: &mut Emitter| {
+        for (idx, &dest) in snapshot_regs.iter().enumerate() {
+            em.emit(Instruction::new(
+                Opcode::Column,
+                pseudo_cursor,
+                i32::try_from(idx).unwrap_or(0),
+                dest,
+            ));
+        }
+    };
+    read_row(em);
     let after_accumulate = em.new_label();
     let goto_after_accumulate = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
     em.patch_p2(goto_after_accumulate, after_accumulate);
 
     em.place(not_boundary_label);
     for agg in &agg_slots {
-        emit_joined_agg_step(em, reg, full_scope, &row_scope, agg, false)?;
+        emit_joined_agg_step(em, reg, full_scope, &row_scope, agg, false, bare_row)?;
+    }
+
+    if let Some(hit) = bare_row {
+        let skip = em.emit(Instruction::new(Opcode::IfNot, hit.reg, 0, 0));
+        read_row(em);
+        em.patch_p2(skip, after_accumulate);
     }
 
     em.place(after_accumulate);
-    for (idx, &dest) in snapshot_regs.iter().enumerate() {
-        em.emit(Instruction::new(
-            Opcode::Column,
-            pseudo_cursor,
-            i32::try_from(idx).unwrap_or(0),
-            dest,
-        ));
-    }
 
     let sorted_next = em.emit(Instruction::new(Opcode::SorterNext, sort_cursor, 0, 0));
     em.patch_p2(sorted_next, sorted_loop);
@@ -433,6 +470,7 @@ fn emit_joined_agg_step(
     row_scope: &Scope,
     agg: &AggSlot,
     reset: bool,
+    bare_row: Option<BareRow>,
 ) -> Result<(), CodegenError> {
     let (arg_reg, arity, collation) = match &agg.arg {
         Some(expr) => (
@@ -454,7 +492,7 @@ fn emit_joined_agg_step(
         Opcode::AggStep,
         agg.slot,
         p2,
-        0,
+        bare_row.map_or(0, |hit| hit.operand(agg)),
         P4::AggFunc {
             name: agg.name.clone(),
             arity,
@@ -659,7 +697,8 @@ fn joined_record_schema(full_scope: &Scope, extra: &[String]) -> TableSchema {
     let mut column_collations = Vec::new();
     for binding in &full_scope.tables {
         let schema = &binding.schema;
-        for idx in 0..schema.columns.len() {
+        // The virtual rowid slot has no declared type or collation.
+        for idx in 0..joined_width(schema) {
             columns.push(record_column_name(columns.len()));
             column_types.push(schema.column_types.get(idx).cloned().unwrap_or_default());
             column_collations.push(

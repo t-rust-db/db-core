@@ -41,22 +41,29 @@
 //! [`memoize`] (#314's per-probe-value memoization cache for correlated
 //! scalar subqueries).
 
+mod alias;
 mod correlation;
 mod cte;
 mod flatten;
 mod from_clause;
 mod memoize;
+mod outer;
 mod pushdown;
 mod scalar;
+mod using;
 mod views;
 mod walk;
 
 use crate::parser::ast::Select;
 
+pub(crate) use outer::Comparison;
+
+pub(crate) use alias::resolve_where_aliases;
 pub use cte::expand_with_clause;
 pub use flatten::flatten_from_subqueries;
 pub use from_clause::resolve_from_table_schema;
 pub use pushdown::push_down_where_predicates;
+pub(crate) use using::coalesce_shared_columns;
 pub(crate) use views::reject_unparsable_view_refs;
 pub use views::{resolve_views, ExpandViews, ResolvedView};
 
@@ -85,7 +92,7 @@ pub(crate) use correlation::{
 pub(crate) use from_clause::materialize_from_subquery;
 pub(crate) use from_clause::open_subquery_source;
 pub(crate) use from_clause::resolve_subquery_schema;
-pub(crate) use from_clause::subquery_output_columns;
+pub(crate) use from_clause::{subquery_column_meta, subquery_output_columns};
 pub(crate) use memoize::{compile_memoized_scalar_subquery, memoize_correlated_where_subqueries};
 pub(crate) use scalar::{
     compile_exists, compile_in_subquery, compile_in_subquery_multi, compile_scalar_subquery,
@@ -106,11 +113,21 @@ pub(crate) fn select_id(select: &Select) -> usize {
 /// What a hoisted (materialized-once-before-the-scan) WHERE-clause
 /// subquery (#306) precomputed, stashed in [`Scope::hoisted`]: a scalar
 /// subquery's already-populated result register, or an uncorrelated
-/// `IN`-subquery's already-built ephemeral membership index's cursor.
+/// `IN`-subquery's already-built ephemeral membership index's cursor,
+/// with the register holding 1 once that set got a row (`None` when it
+/// cannot be empty, as for a literal list).
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum HoistedSubquery {
     Scalar { reg: i32 },
-    In { eph_cursor: i32 },
+    In(HoistedSet),
+}
+
+/// The ephemeral set of a hoisted `IN`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HoistedSet {
+    pub(crate) eph_cursor: i32,
+    pub(crate) nonempty: Option<i32>,
+    pub(crate) comparison: Comparison,
 }
 
 /// A correlated scalar subquery memoized against a single outer column

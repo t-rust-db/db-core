@@ -96,8 +96,7 @@ gates (sqlite-rs keeps its assurance and supply-chain workflow);
 one binary.
 
 Staying separate: db-core (own audit and release cadence, ADR 0015/0025),
-rainfrog-oracle (fork), benchmark and examples (deliberately decoupled
-from client releases).
+benchmark and examples (deliberately decoupled from client releases).
 
 ### Readers: a table is a file or a snapshot
 

@@ -1,14 +1,82 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
 use super::super::join_access::{
-    choose_auto_index_probe, choose_join_access, emit_join_row, JoinAccess,
+    choose_auto_index_probe, choose_join_access, emit_join_row, emit_seek,
 };
+use super::super::join_order::referenced_binding_indices;
 use super::super::limit_scan::{emit_limit_guard, emit_offset_guard, LimitState};
 use super::super::projection::{emit_dedup_check, joined_result_collations};
+use super::super::range_scan::conjuncts;
 use super::super::*;
 use super::{join_scope, synthesize_equality_constraint};
-use crate::codegen::row::index_maintenance::valid_index_root_page;
-use crate::parser::ast::Join;
+use crate::parser::ast::{BinaryOp, Join};
+
+/// Whether `term` only compares columns, literals and parameters, so it
+/// may be tested before the innermost level: it cannot raise, call a
+/// function or open a subquery.
+fn is_plain(term: &Expr) -> bool {
+    match &term.kind {
+        ExprKind::Literal(_) | ExprKind::Param(_) | ExprKind::Column { .. } => true,
+        ExprKind::Paren(expr)
+        | ExprKind::IsNull { expr, .. }
+        | ExprKind::Collate { expr, .. }
+        | ExprKind::Unary { expr, .. } => is_plain(expr),
+        ExprKind::Binary { op, lhs, rhs } => {
+            matches!(
+                op,
+                BinaryOp::Or
+                    | BinaryOp::And
+                    | BinaryOp::Eq
+                    | BinaryOp::Ne
+                    | BinaryOp::Lt
+                    | BinaryOp::Le
+                    | BinaryOp::Gt
+                    | BinaryOp::Ge
+            ) && is_plain(lhs)
+                && is_plain(rhs)
+        }
+        ExprKind::Is { lhs, rhs, .. } => is_plain(lhs) && is_plain(rhs),
+        ExprKind::Between { expr, lo, hi, .. } => is_plain(expr) && is_plain(lo) && is_plain(hi),
+        ExprKind::In { expr, list, .. } => is_plain(expr) && list.iter().all(is_plain),
+        _ => false,
+    }
+}
+
+/// The execution level at which every column of `term` is first
+/// positioned, or `None` when `term` is not plain or names a column no
+/// binding has (an outer query's, or a bare `rowid`).
+fn ready_level(term: &Expr, bindings: &[TableBinding], pos_of: &[usize]) -> Option<usize> {
+    if !is_plain(term) || !columns_resolve(term, bindings) {
+        return None;
+    }
+    referenced_binding_indices(term, bindings)
+        .into_iter()
+        .filter_map(|i| pos_of.get(i).copied())
+        .max()
+}
+
+/// Whether every column named in a plain `term` belongs to a binding.
+fn columns_resolve(term: &Expr, bindings: &[TableBinding]) -> bool {
+    match &term.kind {
+        ExprKind::Column { .. } => !referenced_binding_indices(term, bindings).is_empty(),
+        ExprKind::Paren(expr)
+        | ExprKind::IsNull { expr, .. }
+        | ExprKind::Collate { expr, .. }
+        | ExprKind::Unary { expr, .. } => columns_resolve(expr, bindings),
+        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Is { lhs, rhs, .. } => {
+            columns_resolve(lhs, bindings) && columns_resolve(rhs, bindings)
+        }
+        ExprKind::Between { expr, lo, hi, .. } => {
+            columns_resolve(expr, bindings)
+                && columns_resolve(lo, bindings)
+                && columns_resolve(hi, bindings)
+        }
+        ExprKind::In { expr, list, .. } => {
+            columns_resolve(expr, bindings) && list.iter().all(|e| columns_resolve(e, bindings))
+        }
+        _ => true,
+    }
+}
 
 /// Resolves one `Join`'s constraint into an `ON`-equivalent `Expr` (or
 /// `None` for an unconditional `CROSS`/no-shared-column `NATURAL` join):
@@ -80,8 +148,8 @@ pub(in crate::codegen::row::select) fn resolve_join_constraint(
 /// be evaluated once every table it references is bound.
 #[derive(Debug, Clone)]
 pub(in crate::codegen::row::select) struct LevelCheck {
-    pub(super) constraint: Option<Expr>,
-    pub(super) sets_matched: Option<usize>,
+    pub(in crate::codegen::row::select) constraint: Option<Expr>,
+    pub(in crate::codegen::row::select) sets_matched: Option<usize>,
 }
 
 /// The full plan for one execution level: zero or more [`LevelCheck`]s
@@ -98,8 +166,52 @@ pub(in crate::codegen::row::select) struct LevelCheck {
 /// against.
 #[derive(Debug, Clone, Default)]
 pub(in crate::codegen::row::select) struct LevelPlan {
-    pub(super) checks: Vec<LevelCheck>,
-    pub(super) null_span: Option<(usize, usize)>,
+    pub(in crate::codegen::row::select) checks: Vec<LevelCheck>,
+    pub(in crate::codegen::row::select) null_span: Option<(usize, usize)>,
+    /// The `WHERE` conjuncts, for a level no outer join null-extends: a
+    /// row failing one is never returned, so a seek may skip it.
+    pub(super) where_terms: Vec<Expr>,
+}
+
+/// Gives each level of `levels` that no outer join null-extends the
+/// conjuncts of `where_clause` ([`LevelPlan::where_terms`]).
+pub(in crate::codegen::row::select) fn add_where_terms(
+    levels: &mut [LevelPlan],
+    where_clause: Option<&Expr>,
+) {
+    let Some(where_expr) = where_clause else {
+        return;
+    };
+    let mut nullable_end = 0;
+    for (level, plan) in levels.iter_mut().enumerate() {
+        if let Some((_, end)) = plan.null_span {
+            nullable_end = nullable_end.max(end.saturating_add(1));
+        }
+        // A span starts at its owning level, so one pass suffices.
+        if level >= nullable_end {
+            plan.where_terms = conjuncts(where_expr).into_iter().cloned().collect();
+        }
+    }
+}
+
+impl LevelPlan {
+    /// The conjuncts a seek on this level may be chosen from: those of
+    /// its `ON` checks, then of `WHERE`. A row the seek skips must set no
+    /// "matched" register, so checks past the first that does are left
+    /// out.
+    pub(in crate::codegen::row::select) fn seek_terms(&self) -> Vec<&Expr> {
+        let mut terms = Vec::new();
+        for check in &self.checks {
+            if let Some(constraint) = &check.constraint {
+                terms.extend(conjuncts(constraint));
+            }
+            if check.sets_matched.is_some() {
+                break;
+            }
+        }
+        terms.extend(&self.where_terms);
+        terms
+    }
 }
 
 /// Recursively emits the nested-loop join, one table per recursion
@@ -230,112 +342,50 @@ where
         }
     }
 
-    // #243's SeekRowid/SeekIndexEq point-lookup optimization, adapted to
-    // this reordering-aware plan: only tried when the level has exactly
-    // one check (the common case — a RIGHT JOIN group's deepest level
-    // combining an intra-group condition with the outer join's own
-    // condition has two, and always falls back to the full scan below;
-    // see [`choose_join_access`]'s own narrowness for the rest of the
-    // conditions this applies under).
-    let single_check_access = match plan.checks.as_slice() {
-        [check] => check.constraint.as_ref().and_then(|constraint| {
-            let prior = exec_bindings.get(..level)?;
-            choose_join_access(binding, constraint, prior)
-        }),
-        _ => None,
-    };
-
-    // #545: when no structural seek exists for this level's single
-    // check, building a transient automatic index over `binding`'s join
-    // column can turn this level's scan into a seek, same as a real
-    // index would — see [`choose_auto_index_probe`]'s gating (`ANALYZE`
-    // stats required).
-    let auto_index_probe = if single_check_access.is_none() {
-        match plan.checks.as_slice() {
-            [check] => check.constraint.as_ref().and_then(|constraint| {
-                let prior = exec_bindings.get(..level)?;
-                choose_auto_index_probe(binding, constraint, prior)
-            }),
-            _ => None,
-        }
+    // #243/#1088: seek rather than scan when a term of this level names
+    // the rowid or an index's leading column; failing that, #545's
+    // transient automatic index (`ANALYZE` stats required).
+    let prior = exec_bindings.get(..level).unwrap_or_default();
+    let terms = plan.seek_terms();
+    let access = choose_join_access(binding, &terms, prior);
+    let auto_index_probe = if access.is_none() && level > 0 {
+        choose_auto_index_probe(binding, &terms, prior)
     } else {
         None
     };
 
-    match single_check_access {
+    match access {
         Some(access) => {
             let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
             let miss = em.new_label();
-            match access {
-                JoinAccess::Rowid(operand) => {
-                    let value_reg = compile_value(em, reg, &scope, &operand)?;
-                    let seek_addr =
-                        em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, value_reg));
-                    em.patch_p2(seek_addr, miss);
-                }
-                JoinAccess::UniqueIndex { index, operand } => {
-                    let value_reg = compile_value(em, reg, &scope, &operand)?;
-                    let index_cursor = i32::try_from(exec_bindings.len().saturating_add(level))
-                        .unwrap_or(i32::MAX);
-                    let root_page = valid_index_root_page(&index)?;
-                    let mut open_instr = Instruction::new(
-                        Opcode::OpenRead,
-                        index_cursor,
-                        root_page,
-                        binding.schema.database_p3(),
-                    );
-                    open_instr.p5 = 1;
-                    em.emit(open_instr);
-                    let leading_collation = index
-                        .columns
-                        .first()
-                        .map_or(Collation::Binary, |c| c.collation);
-                    let seek_instr = Instruction::with_p4(
-                        Opcode::SeekIndexEq,
-                        index_cursor,
-                        0,
-                        value_reg,
-                        P4::SeekKey(vec![leading_collation]),
-                    );
-                    let seek_addr = em.emit(seek_instr);
-                    em.patch_p2(seek_addr, miss);
-                    let rowid_reg = reg.alloc();
-                    em.emit(Instruction::new(
-                        Opcode::IdxRowid,
-                        index_cursor,
-                        rowid_reg,
-                        0,
-                    ));
-                    let table_seek_addr =
-                        em.emit(Instruction::new(Opcode::SeekRowid, cursor, 0, rowid_reg));
-                    em.patch_p2(table_seek_addr, miss);
-                }
-            }
-            if let Some(outer_level) = plan.checks.first().and_then(|c| c.sets_matched) {
-                let target = matched_regs
-                    .get(outer_level)
-                    .copied()
-                    .flatten()
-                    .ok_or_else(|| CodegenError::Unsupported {
-                        reason: "join level plan referenced an unallocated matched register"
-                            .to_string(),
-                    })?;
-                em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
-            }
-            let next_level = level.saturating_add(1);
-            compile_join_level_traverse(
+            let value_reg = compile_value(em, reg, &scope, access.operand())?;
+            emit_seek(
                 em,
                 reg,
-                exec_bindings,
-                orig_bindings,
-                pos_of,
-                levels,
-                dedup_star,
-                null_mask,
-                matched_regs,
-                next_level,
-                catalog,
-                leaf,
+                &access,
+                binding.schema.database_p3(),
+                cursor,
+                value_reg,
+                miss,
+                &binding.schema,
+                true,
+                |em, reg, row_skip| {
+                    emit_level_row(
+                        em,
+                        reg,
+                        exec_bindings,
+                        orig_bindings,
+                        pos_of,
+                        levels,
+                        dedup_star,
+                        null_mask,
+                        matched_regs,
+                        level,
+                        catalog,
+                        row_skip,
+                        leaf,
+                    )
+                },
             )?;
             em.place(miss);
         }
@@ -343,7 +393,7 @@ where
             // #545: build a transient automatic index over `binding`'s
             // join column (a one-time `Once`-guarded pre-pass), then
             // probe it instead of a `Rewind`/`Next` full scan. Unlike a real
-            // index's `SeekIndexEq` + recheck-then-`IdxNext` shape
+            // index's `SeekIndexGE` + recheck-then-`IdxNext` shape
             // (#450), the `AutoIndexSeek`/`AutoIndexRowid`/
             // `AutoIndexNext` primitives are an exact-key multi-map, so
             // there's no leading-column recheck loop needed — every
@@ -431,31 +481,7 @@ where
             ));
             em.patch_p2(table_seek_addr, skip);
 
-            for check in &plan.checks {
-                if let Some(constraint) = &check.constraint {
-                    let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
-                    compile_cond(
-                        em,
-                        reg,
-                        &scope,
-                        constraint,
-                        CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
-                    )?;
-                }
-                if let Some(outer_level) = check.sets_matched {
-                    let target = matched_regs
-                        .get(outer_level)
-                        .copied()
-                        .flatten()
-                        .ok_or_else(|| CodegenError::Unsupported {
-                            reason: "join level plan referenced an unallocated matched register"
-                                .to_string(),
-                        })?;
-                    em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
-                }
-            }
-            let next_level = level.saturating_add(1);
-            compile_join_level_traverse(
+            emit_level_row(
                 em,
                 reg,
                 exec_bindings,
@@ -465,8 +491,9 @@ where
                 dedup_star,
                 null_mask,
                 matched_regs,
-                next_level,
+                level,
                 catalog,
+                skip,
                 leaf,
             )?;
 
@@ -484,31 +511,7 @@ where
             em.place(loop_start);
 
             let skip = em.new_label();
-            for check in &plan.checks {
-                if let Some(constraint) = &check.constraint {
-                    let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
-                    compile_cond(
-                        em,
-                        reg,
-                        &scope,
-                        constraint,
-                        CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
-                    )?;
-                }
-                if let Some(outer_level) = check.sets_matched {
-                    let target = matched_regs
-                        .get(outer_level)
-                        .copied()
-                        .flatten()
-                        .ok_or_else(|| CodegenError::Unsupported {
-                            reason: "join level plan referenced an unallocated matched register"
-                                .to_string(),
-                        })?;
-                    em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
-                }
-            }
-            let next_level = level.saturating_add(1);
-            compile_join_level_traverse(
+            emit_level_row(
                 em,
                 reg,
                 exec_bindings,
@@ -518,8 +521,9 @@ where
                 dedup_star,
                 null_mask,
                 matched_regs,
-                next_level,
+                level,
                 catalog,
+                skip,
                 leaf,
             )?;
             em.place(skip);
@@ -573,6 +577,86 @@ where
         em.place(after_null);
     }
     Ok(())
+}
+
+/// One positioned row of `level`: its [`LevelCheck`]s (jumping to
+/// `skip` on the first that fails, marking "matched" otherwise), the
+/// `WHERE` conjuncts whose columns are complete here, then the next level. Every access path ends here, so a seek need only yield a
+/// superset of the matching rows.
+#[allow(clippy::too_many_arguments)]
+fn emit_level_row<L>(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    exec_bindings: &[TableBinding],
+    orig_bindings: &[TableBinding],
+    pos_of: &[usize],
+    levels: &[LevelPlan],
+    dedup_star: &[std::collections::HashSet<String>],
+    null_mask: &mut Vec<bool>,
+    matched_regs: &mut Vec<Option<i32>>,
+    level: usize,
+    catalog: &[TableSchema],
+    skip: Label,
+    leaf: &mut L,
+) -> Result<(), CodegenError>
+where
+    L: FnMut(&mut Emitter, &mut RegAlloc, &Scope) -> Result<(), CodegenError>,
+{
+    let checks = levels.get(level).map_or(&[][..], |plan| &plan.checks);
+    for check in checks {
+        if let Some(constraint) = &check.constraint {
+            let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
+            compile_cond(
+                em,
+                reg,
+                &scope,
+                constraint,
+                CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+            )?;
+        }
+        if let Some(outer_level) = check.sets_matched {
+            let target = matched_regs
+                .get(outer_level)
+                .copied()
+                .flatten()
+                .ok_or_else(|| CodegenError::Unsupported {
+                    reason: "join level plan referenced an unallocated matched register"
+                        .to_string(),
+                })?;
+            em.emit(Instruction::new(Opcode::Integer, 1, target, 0));
+        }
+    }
+    // After the matched registers: a row `WHERE` rejects still matched its
+    // `ON`. The innermost level leaves these to the full `WHERE`.
+    let where_terms = levels.get(level).map_or(&[][..], |plan| &plan.where_terms);
+    if level.saturating_add(1) < exec_bindings.len() {
+        for term in where_terms {
+            if ready_level(term, orig_bindings, pos_of) == Some(level) {
+                let scope = join_scope(orig_bindings, null_mask, pos_of, catalog, dedup_star)?;
+                compile_cond(
+                    em,
+                    reg,
+                    &scope,
+                    term,
+                    CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                )?;
+            }
+        }
+    }
+    compile_join_level_traverse(
+        em,
+        reg,
+        exec_bindings,
+        orig_bindings,
+        pos_of,
+        levels,
+        dedup_star,
+        null_mask,
+        matched_regs,
+        level.saturating_add(1),
+        catalog,
+        leaf,
+    )
 }
 
 /// Applies `WHERE`, `LIMIT`/`OFFSET`, and the result-column projection

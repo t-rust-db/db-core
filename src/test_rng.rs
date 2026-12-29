@@ -4,9 +4,21 @@
 
 pub(crate) struct Rng(u64);
 
+/// How many random cases a test runs: `quick` of them, so that `cargo
+/// test` stays short, or `full` under `DB_CORE_FULL_TESTS` (`make
+/// test-full`, weekly in CI).
+pub(crate) fn cases(quick: u64, full: u64) -> u64 {
+    if std::env::var_os("DB_CORE_FULL_TESTS").is_some() {
+        full
+    } else {
+        quick
+    }
+}
+
 impl Rng {
     pub(crate) fn new(seed: u64) -> Self {
-        Rng(seed | 1)
+        // Odd (never zero), and different for every seed below 2^63.
+        Rng(seed << 1 | 1)
     }
 
     pub(crate) fn next(&mut self) -> u64 {

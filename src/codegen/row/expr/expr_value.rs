@@ -95,6 +95,50 @@ pub(crate) fn is_aggregate_call(name: &str, args: &crate::parser::ast::FunctionA
     }
 }
 
+/// The current outer row's value of a column, already in `register`: what
+/// an outer reference in a compound arm is replaced with (db-core#1103).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct OuterValue {
+    pub(crate) register: i32,
+    pub(crate) affinity: Affinity,
+    pub(crate) collation: Collation,
+}
+
+/// Marks a parameter name as an [`OuterValue`]; the lexer never puts a
+/// NUL in a name.
+const OUTER_VALUE: &str = "\0outer";
+
+impl OuterValue {
+    pub(crate) fn into_expr_kind(self) -> ExprKind {
+        let collation = match self.collation {
+            Collation::Binary => 0,
+            Collation::NoCase => 1,
+            Collation::RTrim => 2,
+        };
+        ExprKind::Param(ParamKind::Dollar(format!(
+            "{OUTER_VALUE}:{}:{}:{collation}",
+            self.register,
+            self.affinity.to_p4_byte()
+        )))
+    }
+
+    fn of(kind: &ParamKind) -> Option<Self> {
+        let ParamKind::Dollar(name) = kind else {
+            return None;
+        };
+        let mut fields = name.strip_prefix(OUTER_VALUE)?.split(':').skip(1);
+        Some(OuterValue {
+            register: fields.next()?.parse().ok()?,
+            affinity: Affinity::from_p4_byte(fields.next()?.parse().ok()?),
+            collation: match fields.next()? {
+                "1" => Collation::NoCase,
+                "2" => Collation::RTrim,
+                _ => Collation::Binary,
+            },
+        })
+    }
+}
+
 /// An expression's own affinity, per SQLite's `sqlite3ExprAffinity`
 /// (spec 008 Requirement 1's comparison-affinity half, #138): a bare
 /// column carries its declared-type affinity, a `CAST` carries its
@@ -116,6 +160,7 @@ pub(crate) fn expr_affinity(scope: &Scope, expr: &Expr) -> Option<Affinity> {
         }
         ExprKind::Cast { type_name, .. } => Some(affinity_of(type_name)),
         ExprKind::Paren(inner) => expr_affinity(scope, inner),
+        ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.affinity),
         _ => None,
     }
 }
@@ -124,20 +169,7 @@ pub(crate) fn expr_affinity(scope: &Scope, expr: &Expr) -> Option<Affinity> {
 /// unrecognized collation names fall back to `None` (BINARY default).
 pub(crate) fn collation_of(expr: &Expr) -> Option<Collation> {
     match &expr.kind {
-        ExprKind::Collate { collation, .. } => {
-            // `eq_ignore_ascii_case` rather than an uppercased copy —
-            // collation names are ASCII, and this runs per COLLATE
-            // expression during codegen (#590 item 8).
-            if collation.eq_ignore_ascii_case("BINARY") {
-                Some(Collation::Binary)
-            } else if collation.eq_ignore_ascii_case("NOCASE") {
-                Some(Collation::NoCase)
-            } else if collation.eq_ignore_ascii_case("RTRIM") {
-                Some(Collation::RTrim)
-            } else {
-                None
-            }
-        }
+        ExprKind::Collate { collation, .. } => Collation::from_name(collation),
         ExprKind::Paren(inner) => collation_of(inner),
         _ => None,
     }
@@ -158,6 +190,7 @@ pub(crate) fn expr_collation(scope: &Scope, expr: &Expr) -> Option<Collation> {
             schema.column_collations.get(idx).copied()
         }
         ExprKind::Paren(inner) => expr_collation(scope, inner),
+        ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.collation),
         _ => None,
     }
 }
@@ -178,7 +211,7 @@ fn literal_instruction(lit: &Literal, r: i32) -> Result<Option<Instruction>, Cod
         Literal::Str(s) => Instruction::with_p4(Opcode::String8, 0, r, 0, P4::Str(s.clone())),
         // #142: a real literal loads as an actual `Value::Real` via the
         // harvested `Real` opcode (the #138 text-coercion bug).
-        Literal::Float(f) => Instruction::with_p4(Opcode::Real, 0, r, 0, P4::Real(*f)),
+        Literal::Float(f, _) => Instruction::with_p4(Opcode::Real, 0, r, 0, P4::Real(*f)),
         // #142: a blob literal loads as an actual `Value::Blob` via the
         // harvested `Blob` opcode.
         Literal::Blob(bytes) => {
@@ -247,6 +280,10 @@ pub(crate) fn compile_value(
         // same as before).
         ExprKind::Param(kind) => {
             let r = reg.alloc();
+            if let Some(value) = OuterValue::of(kind) {
+                em.emit(Instruction::new(Opcode::Copy, value.register, r, 0));
+                return Ok(r);
+            }
             let index = match kind {
                 ParamKind::Anonymous => Some(reg.anonymous_param()),
                 ParamKind::Numbered(n) => Some(reg.numbered_param(*n)),
@@ -368,13 +405,26 @@ pub(crate) fn compile_value(
                     em.emit(Instruction::new(Opcode::Copy, r, dest, 0));
                 }
             }
+            // sqlite3 compares under the first argument with a collation.
+            let compares = lower == "nullif"
+                || (matches!(lower.as_str(), "min" | "max") && arg_exprs.len() > 1);
+            let collation = compares
+                .then(|| {
+                    arg_exprs
+                        .iter()
+                        .find_map(|a| collation_of(a).or_else(|| expr_collation(scope, a)))
+                })
+                .flatten()
+                .filter(|&c| c != Collation::Binary);
             let dest = reg.alloc();
             em.emit(Instruction::with_p4(
                 Opcode::Function,
                 0,
                 first,
                 dest,
-                P4::Str(if json.is_empty() {
+                P4::Str(if let Some(collation) = collation {
+                    format!("{lower}({});coll={}", arg_exprs.len(), collation.name())
+                } else if json.is_empty() {
                     format!("{lower}({})", arg_exprs.len())
                 } else {
                     let positions: Vec<String> = json.iter().map(usize::to_string).collect();
@@ -772,7 +822,7 @@ fn emit_branch_into(
                 P4::Str(s.clone()),
             ));
         }
-        ExprKind::Literal(Literal::Float(f)) => {
+        ExprKind::Literal(Literal::Float(f, _)) => {
             em.emit(Instruction::with_p4(Opcode::Real, 0, dest, 0, P4::Real(*f)));
         }
         ExprKind::Literal(Literal::Blob(bytes)) => {

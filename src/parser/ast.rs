@@ -30,14 +30,15 @@
 //! sqlite-rs, not represented differently in the AST.
 //! NATURAL/RIGHT/FULL joins, `USING`, comma-style joins, `ANY`/`ALL`/
 //! `SOME` quantified comparisons, and multi-column `IN` do not exist here
-//! at all, nor does FOREIGN KEY/REFERENCES. Subqueries in FROM are
-//! `TableRefKind::Subquery`.
+//! at all. FOREIGN KEY/REFERENCES are parsed as declarations only: nothing
+//! enforces them. Subqueries in FROM are `TableRefKind::Subquery`.
 //!
 //! Every node carries a [`Span`] and parenthesized expressions are
 //! preserved explicitly via `ExprKind::Paren` rather than discarded, so
 //! `SELECT (a + b) * c` round-trips its grouping.
 
 use crate::parser::Span;
+pub use crate::types::{FrameExclude, FrameUnit};
 
 /// An `UPDATE table SET col = expr, ... [WHERE expr]` statement.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,6 +52,8 @@ pub struct Update {
     pub assignments: Vec<Assignment>,
     /// The `WHERE` clause, if given.
     pub where_clause: Option<Expr>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -208,6 +211,10 @@ pub enum CompoundOp {
     UnionAll,
     /// `UNION` — dedups rows across every arm.
     Union,
+    /// `INTERSECT` — the distinct rows on the left that the arm also has.
+    Intersect,
+    /// `EXCEPT` — the distinct rows on the left that the arm lacks.
+    Except,
 }
 
 /// `EXPLAIN [QUERY PLAN] stmt` (#243, widened by #524). `EXPLAIN QUERY
@@ -392,24 +399,45 @@ pub struct OrderingTerm {
     pub nulls_last: Option<bool>,
 }
 
-/// The inline, unnamed window spec of a `FunctionCall`'s `OVER (...)` tail
-/// (#74 follow-up: window functions). Only `PARTITION BY`/`ORDER BY` are
-/// carried -- a base window name (`OVER (base_name ...)`, requiring the
-/// still-unsupported `WINDOW` clause) and an explicit frame
-/// (`ROWS`/`RANGE`/`GROUPS BETWEEN ...`) are rejected during parsing with
-/// a clear "not yet supported" error rather than silently dropped: no
-/// frame is representable here, so every window function runs over the
-/// fixed default frame its kind implies (cumulative when `ORDER BY` is
-/// present, whole partition otherwise; see `vm::batch`'s window
-/// execution). Adding a real frame representation is tracked as a
-/// currently-unsupported feature (#67), not a consequence of any other
-/// type's shape.
+/// An inline window: `OVER (...)`, or what a `WINDOW` clause names.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDef {
     /// `PARTITION BY expr, ...`.
     pub partition_by: Vec<Expr>,
     /// `ORDER BY term, ...`.
     pub order_by: Vec<OrderingTerm>,
+    /// `ROWS`/`RANGE`/`GROUPS ...`; `None` is the default frame.
+    pub frame: Option<WindowFrame>,
+}
+
+/// One end of a frame.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FrameBound {
+    /// `UNBOUNDED PRECEDING`.
+    UnboundedPreceding,
+    /// `<expr> PRECEDING`.
+    Preceding(Box<Expr>),
+    /// `CURRENT ROW`.
+    CurrentRow,
+    /// `<expr> FOLLOWING`.
+    Following(Box<Expr>),
+    /// `UNBOUNDED FOLLOWING`.
+    UnboundedFollowing,
+}
+
+/// `ROWS`/`RANGE`/`GROUPS` with its bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowFrame {
+    /// What the offsets count.
+    pub unit: FrameUnit,
+    /// Where the frame starts.
+    pub start: FrameBound,
+    /// Where the frame ends.
+    pub end: FrameBound,
+    /// Which rows are left out, when `EXCLUDE` was written. Left out and
+    /// `EXCLUDE NO OTHERS` differ in which of two equal values sqlite3's
+    /// `min`/`max` returns.
+    pub exclude: Option<FrameExclude>,
 }
 
 /// A `FunctionCall`'s `FILTER (WHERE ...)` and/or `OVER (...)` tail
@@ -741,13 +769,26 @@ pub enum FunctionArgs {
     List(Vec<Expr>),
 }
 
+impl FunctionArgs {
+    /// The number of arguments; `f(*)` has none.
+    #[cfg(feature = "codegen-row")]
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Star => 0,
+            Self::List(list) => list.len(),
+        }
+    }
+}
+
 /// A literal value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
     /// An integer literal.
     Integer(i64),
-    /// A floating-point literal.
-    Float(f64),
+    /// A floating-point literal, with its source text when it came from
+    /// SQL: the column dialect types `1.50` as `DECIMAL(3,2)` from it, as
+    /// DuckDB does (#1027); the value alone has lost the trailing zero.
+    Float(f64, Option<Box<str>>),
     /// A string literal.
     Str(String),
     /// A blob literal (`x'...'`).
@@ -802,6 +843,8 @@ pub struct Insert {
     /// The `ON CONFLICT` upsert clauses (#696), in source order; empty
     /// when there is none. Only a `VALUES`/`SELECT` source takes them.
     pub upsert: Vec<UpsertClause>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -876,6 +919,8 @@ pub struct Delete {
     pub table: String,
     /// The `WHERE` clause, if given.
     pub where_clause: Option<Expr>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -889,7 +934,7 @@ pub struct CreateTable {
     pub name: String,
     /// The column definitions, in source order.
     pub columns: Vec<ColumnDef>,
-    /// Table-level constraints (`PRIMARY KEY`/`UNIQUE`/`CHECK`).
+    /// Table-level constraints (`PRIMARY KEY`/`UNIQUE`/`CHECK`/`FOREIGN KEY`).
     pub constraints: Vec<TableConstraint>,
     /// `WITHOUT ROWID`.
     pub without_rowid: bool,
@@ -940,6 +985,53 @@ pub enum ColumnConstraint {
     },
     /// `COLLATE collation`.
     Collate(String),
+    /// `REFERENCES parent[(column, ...)] ...`.
+    References(ForeignKeyClause),
+    /// A `[NOT] DEFERRABLE` clause written apart from its `REFERENCES`
+    /// clause. sqlite3 accepts it even with no foreign key before it.
+    Deferrable(Deferrability),
+}
+
+/// The `REFERENCES` part of a foreign key, shared by the column and table
+/// forms.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForeignKeyClause {
+    /// The parent table.
+    pub table: String,
+    /// The parent columns; empty means the parent's primary key.
+    pub columns: Vec<String>,
+    /// `ON DELETE action`.
+    pub on_delete: Option<ForeignKeyAction>,
+    /// `ON UPDATE action`.
+    pub on_update: Option<ForeignKeyAction>,
+    /// `MATCH name`, which sqlite3 parses and ignores.
+    pub match_name: Option<String>,
+    /// A `[NOT] DEFERRABLE` clause directly after the reference.
+    pub deferrable: Option<Deferrability>,
+}
+
+/// What a foreign key does to child rows when its parent row changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ForeignKeyAction {
+    /// `NO ACTION`.
+    NoAction,
+    /// `RESTRICT`.
+    Restrict,
+    /// `SET NULL`.
+    SetNull,
+    /// `SET DEFAULT`.
+    SetDefault,
+    /// `CASCADE`.
+    Cascade,
+}
+
+/// `[NOT] DEFERRABLE [INITIALLY DEFERRED|IMMEDIATE]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deferrability {
+    /// `NOT DEFERRABLE`.
+    pub not: bool,
+    /// `None` = no `INITIALLY`, `Some(true)` = `INITIALLY DEFERRED`.
+    pub initially_deferred: Option<bool>,
 }
 
 /// `DEFAULT` accepts either a bare literal or a parenthesized expression
@@ -969,6 +1061,13 @@ pub enum TableConstraint {
         name: Option<String>,
         /// Source span of the text between `(` and `)`.
         body: Span,
+    },
+    /// `FOREIGN KEY (column, ...) REFERENCES ...`.
+    ForeignKey {
+        /// The child columns.
+        columns: Vec<String>,
+        /// The `REFERENCES` clause.
+        clause: ForeignKeyClause,
     },
 }
 
@@ -1193,6 +1292,36 @@ pub enum Pragma {
         /// The source span covering the whole statement.
         span: Span,
     },
+    /// `PRAGMA foreign_keys [= value]` (#1065). `value = None` is the
+    /// query form.
+    ForeignKeys {
+        /// The requested setting, or `None` to query the current one.
+        value: Option<bool>,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
+    /// `PRAGMA defer_foreign_keys [= value]` (#1065). `value = None` is
+    /// the query form.
+    DeferForeignKeys {
+        /// The requested setting, or `None` to query the current one.
+        value: Option<bool>,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
+    /// `PRAGMA foreign_key_list(table)` (#1065).
+    ForeignKeyList {
+        /// The table whose foreign keys are listed.
+        table: String,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
+    /// `PRAGMA foreign_key_check [(table)]` (#1065).
+    ForeignKeyCheck {
+        /// The table to check, or `None` for every table.
+        table: Option<String>,
+        /// The source span covering the whole statement.
+        span: Span,
+    },
     /// `PRAGMA wal_checkpoint [(mode)]` (#896).
     WalCheckpoint {
         /// The requested mode (`PASSIVE` when omitted).
@@ -1210,6 +1339,10 @@ impl Pragma {
             | Pragma::IntegrityCheck { span, .. }
             | Pragma::Synchronous { span, .. }
             | Pragma::WalAutocheckpoint { span, .. }
+            | Pragma::ForeignKeys { span, .. }
+            | Pragma::DeferForeignKeys { span, .. }
+            | Pragma::ForeignKeyList { span, .. }
+            | Pragma::ForeignKeyCheck { span, .. }
             | Pragma::WalCheckpoint { span, .. } => *span,
         }
     }

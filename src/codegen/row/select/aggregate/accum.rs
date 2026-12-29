@@ -24,6 +24,41 @@ pub(in crate::codegen::row::select) struct AggSlot {
     pub(in crate::codegen::row::select) eph_cursor: Option<i32>,
 }
 
+/// Which row of a group its plain (non-aggregate) columns are read from
+/// when the group has a `min`/`max`: the one that supplied it, by the last
+/// such call, as sqlite3 does. `reg` holds whether the current row is it.
+#[derive(Clone, Copy)]
+pub(in crate::codegen::row::select) struct BareRow {
+    pub(in crate::codegen::row::select) reg: i32,
+    slot: i32,
+}
+
+impl BareRow {
+    pub(in crate::codegen::row::select) fn new(
+        reg: &mut RegAlloc,
+        agg_slots: &[AggSlot],
+    ) -> Option<Self> {
+        let slot = agg_slots
+            .iter()
+            .rev()
+            .find(|agg| agg.name == "min" || agg.name == "max")?
+            .slot;
+        Some(Self {
+            reg: reg.alloc(),
+            slot,
+        })
+    }
+
+    /// `AggStep`'s `p3` for `agg`.
+    pub(in crate::codegen::row::select) fn operand(self, agg: &AggSlot) -> i32 {
+        if agg.slot == self.slot {
+            self.reg
+        } else {
+            0
+        }
+    }
+}
+
 /// Recognizes `expr` as an aggregate call this compiler can accumulate,
 /// or reports why not. Only called on expressions [`find_aggregates`]
 /// already identified as `is_aggregate_call`, so the "not an aggregate
@@ -44,35 +79,39 @@ pub(in crate::codegen::row::select) fn classify_aggregate(
             reason: "classify_aggregate called on a non-call expression".to_string(),
         });
     };
-    // db-core's grammar parses `FILTER (WHERE ...)` and `OVER (...)` on any
-    // call (db-core#67); this compiler implements neither.
-    if let Some(tail) = tail.as_deref() {
-        let what = if tail.over.is_some() {
-            "OVER"
-        } else {
-            "FILTER (WHERE ...)"
-        };
+    // db-core's grammar parses `OVER (...)` on any call (db-core#67), which
+    // this compiler does not implement.
+    if tail.as_deref().is_some_and(|tail| tail.over.is_some()) {
         return Err(CodegenError::Unsupported {
-            reason: format!("aggregate with {what} is not yet supported"),
+            reason: "aggregate with OVER is not yet supported".to_string(),
+        });
+    }
+    let name = name.to_ascii_lowercase();
+    let concat = matches!(name.as_str(), "group_concat" | "string_agg");
+    if concat && *distinct && matches!(args, FunctionArgs::List(list) if list.len() > 1) {
+        return Err(CodegenError::Unsupported {
+            reason: "DISTINCT aggregates must take exactly one argument".to_string(),
         });
     }
     let arg = match args {
         FunctionArgs::Star => None,
-        FunctionArgs::List(list) if list.len() <= 1 => list.first().cloned(),
+        FunctionArgs::List(list) if list.len() <= 1 || (concat && list.len() == 2) => {
+            list.first().cloned()
+        }
         FunctionArgs::List(_) => {
             return Err(CodegenError::Unsupported {
                 reason: format!(
                     "aggregate function {} with more than one argument is not yet supported",
-                    name.to_ascii_lowercase()
+                    name
                 ),
             })
         }
     };
-    let name = name.to_ascii_lowercase();
     match name.as_str() {
         "count" => {}
-        "sum" | "avg" | "min" | "max" if arg.is_some() => {}
-        "sum" | "avg" | "min" | "max" => {
+        "sum" | "avg" | "min" | "max" | "total" | "group_concat" | "string_agg"
+            if arg.is_some() => {}
+        "sum" | "avg" | "min" | "max" | "total" | "group_concat" | "string_agg" => {
             return Err(CodegenError::Unsupported {
                 reason: format!("{name}() requires a single argument"),
             })
@@ -451,7 +490,41 @@ pub(in crate::codegen::row::select) fn emit_agg_step(
     scope: &Scope,
     agg: &AggSlot,
     reset: bool,
+    hit: Option<BareRow>,
 ) -> Result<(), CodegenError> {
+    // The DISTINCT set is per group, so it is reopened on the group's first
+    // row whether or not `FILTER` keeps that row.
+    if let (true, Some(eph_cursor)) = (reset, agg.eph_cursor) {
+        em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
+    }
+    // A row that `FILTER (WHERE ...)` drops takes no part. Every context is
+    // cleared as its group is finalized, so skipping a group's first row
+    // needs no reset of its own.
+    let skip_step = em.new_label();
+    let (filter, separator) = match &agg.call.kind {
+        ExprKind::FunctionCall { args, tail, .. } => (
+            tail.as_deref().and_then(|tail| tail.filter.as_ref()),
+            match args {
+                FunctionArgs::List(list) => list.get(1),
+                FunctionArgs::Star => None,
+            },
+        ),
+        _ => (None, None),
+    };
+    if let Some(filter) = filter {
+        if let Some(hit) = hit {
+            if hit.operand(agg) != 0 {
+                em.emit(Instruction::new(Opcode::Integer, 0, hit.reg, 0));
+            }
+        }
+        compile_cond(
+            em,
+            reg,
+            scope,
+            filter,
+            CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip_step)),
+        )?;
+    }
     let (arg_reg, arity, collation) = match &agg.arg {
         Some(expr) => {
             let collation = collation_of(expr)
@@ -465,12 +538,24 @@ pub(in crate::codegen::row::select) fn emit_agg_step(
         }
         None => (None, 0usize, Collation::Binary),
     };
+    // A second argument sits in the register after the first.
+    let (arg_reg, arity) = match (arg_reg, separator) {
+        (Some(value), Some(separator)) => {
+            let separator = compile_value(em, reg, scope, separator)?;
+            let first = reg.alloc();
+            let second = reg.alloc();
+            em.emit(Instruction::new(Opcode::Copy, value, first, 0));
+            em.emit(Instruction::new(Opcode::Copy, separator, second, 0));
+            (Some(first), 2)
+        }
+        _ => (arg_reg, arity),
+    };
     let p2 = arg_reg.unwrap_or(0);
     let mut instr = Instruction::with_p4(
         Opcode::AggStep,
         agg.slot,
         p2,
-        0,
+        hit.map_or(0, |hit| hit.operand(agg)),
         P4::AggFunc {
             name: agg.name.clone(),
             arity,
@@ -489,12 +574,9 @@ pub(in crate::codegen::row::select) fn emit_agg_step(
     // own DISTINCT set.
     let Some(eph_cursor) = agg.eph_cursor else {
         em.emit(instr);
+        em.place(skip_step);
         return Ok(());
     };
-    if reset {
-        em.emit(Instruction::new(Opcode::OpenEphemeral, eph_cursor, 0, 0));
-    }
-    let skip_step = em.new_label();
     // db-core#527: bloom pre-filter ahead of `Found`, same shape as
     // `projection::emit_dedup_check`.
     let insert_label = em.new_label();
@@ -503,7 +585,7 @@ pub(in crate::codegen::row::select) fn emit_agg_step(
         eph_cursor,
         0,
         p2,
-        P4::Int(1),
+        P4::SeekKey(vec![collation]),
     ));
     em.patch_p2(filter_addr, insert_label);
     let found_addr = em.emit(Instruction::with_p4(
@@ -511,7 +593,7 @@ pub(in crate::codegen::row::select) fn emit_agg_step(
         eph_cursor,
         0,
         p2,
-        P4::Int(1),
+        P4::SeekKey(vec![collation]),
     ));
     em.patch_p2(found_addr, skip_step);
     em.place(insert_label);
@@ -520,14 +602,14 @@ pub(in crate::codegen::row::select) fn emit_agg_step(
         eph_cursor,
         0,
         p2,
-        P4::Int(1),
+        P4::SeekKey(vec![collation]),
     ));
     em.emit(Instruction::with_p4(
         Opcode::IdxInsert,
         eph_cursor,
         p2,
         0,
-        P4::Int(1),
+        P4::SeekKey(vec![collation]),
     ));
     em.emit(instr);
     em.place(skip_step);
@@ -576,6 +658,7 @@ where
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     });
 

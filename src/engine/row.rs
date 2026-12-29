@@ -23,7 +23,9 @@ use std::rc::Rc;
 
 use crate::codegen::row::dispatch::{compile_select_statement, explain_select_statement};
 use crate::codegen::row::planner::Stats;
-use crate::codegen::row::{compile_statement, leading_keywords, result_column_names};
+use crate::codegen::row::{
+    compile_statement, leading_keywords, result_column_names, returning_column_names,
+};
 use crate::parser::ast::{ExprKind, Literal, Select};
 use crate::parser::row::error::{parse_attach, parse_detach, parse_select, ParseOutcome};
 use crate::parser::row::tokenizer::split_statements;
@@ -42,7 +44,10 @@ use super::{
 };
 
 pub mod adapter;
+mod foreign_key;
+mod read_only;
 pub mod stats;
+mod triggers;
 
 use adapter::{BtreeSchemaStorage, PagerTransaction, StorageFactory};
 
@@ -95,6 +100,14 @@ pub struct RowEngine {
     /// The files `ATTACH` opened (#924, ADR 0043), in attach order: the
     /// first is database 2 (`main` is 0, `temp` 1).
     attached: Vec<(String, RowEngine)>,
+    /// `PRAGMA foreign_keys` (#1065): off by default, as in sqlite3.
+    foreign_keys: bool,
+    /// The deferred keys the open transaction has broken, each with what
+    /// it held before. `COMMIT` fails while one of them still is.
+    deferred_keys: Vec<foreign_key::Watched>,
+    /// `PRAGMA defer_foreign_keys` (#1065): every key is deferred until
+    /// the transaction ends, which also turns this off.
+    defer_foreign_keys: bool,
 }
 
 /// sqlite3's `SQLITE_MAX_ATTACHED` default.
@@ -144,6 +157,16 @@ fn number_anonymous_params(stmt: &str) -> String {
 /// Binds `params` to `vm` for `program`, or does nothing for `None`. A
 /// count that differs from the program's parameter count -- its highest
 /// `Variable` slot -- is an error, before the program runs.
+fn parameter_count(program: &Program) -> usize {
+    program
+        .instructions
+        .iter()
+        .filter(|i| i.opcode == Opcode::Variable)
+        .map(|i| i.p1)
+        .max()
+        .map_or(0, |slot| usize::try_from(slot).unwrap_or(0))
+}
+
 fn bind_params(
     vm: &mut Vm,
     program: &Program,
@@ -152,13 +175,7 @@ fn bind_params(
     let Some(params) = params else {
         return Ok(());
     };
-    let expected = program
-        .instructions
-        .iter()
-        .filter(|i| i.opcode == Opcode::Variable)
-        .map(|i| i.p1)
-        .max()
-        .map_or(0, |slot| usize::try_from(slot).unwrap_or(0));
+    let expected = parameter_count(program);
     if expected != params.len() {
         return Err(EngineError::new(
             ErrorKind::Execute,
@@ -307,12 +324,15 @@ impl RowEngine {
             return result;
         }
         let catalog = self.connection_catalog()?;
+        if let Some(result) = self.run_foreign_key_pragma(&stmt) {
+            return result;
+        }
         let result = if Self::is_select(&stmt) {
             let select = Self::parse_select_or_err(&stmt)?;
             self.run_select(&select, &stmt, &catalog, Some(params))?
         } else {
             let program = self.compile_one(&stmt, &catalog)?;
-            self.run_statement(&program, Some(params))?
+            self.run_statement(&stmt, &program, Some(params))?
         };
         if Self::is_schema_changing(&stmt) {
             *self.catalog.borrow_mut() = None;
@@ -325,6 +345,15 @@ impl RowEngine {
     #[must_use]
     pub fn header(&self) -> &DatabaseHeader {
         &self.header
+    }
+
+    /// A read-only view of the pages this engine works on, including what
+    /// the open transaction has written and not committed. For a caller
+    /// that reads the schema itself (a shell's `.schema`), with
+    /// [`Self::header`].
+    #[must_use]
+    pub fn page_source(&self) -> Rc<dyn PageSource> {
+        Rc::clone(&self.pager) as Rc<dyn PageSource>
     }
 
     /// The file this engine was opened on.
@@ -591,10 +620,66 @@ impl RowEngine {
         let program = compile_select_statement(select, schemas, views, &stats_by_table)
             .map_err(|e| EngineError::new(ErrorKind::Compile, e))?;
         let columns = result_column_names(select, sql, schemas, views);
+        self.execute_read_only(&program, columns, params)
+    }
+
+    /// Runs a read-only program compiled outside this crate: another query
+    /// language's front end over the same storage and VM.
+    ///
+    /// The program reads what a `SELECT` on this engine reads, the open
+    /// transaction and the attached databases included. The caller resolves
+    /// table and index root pages against the current schema (read through
+    /// [`Self::page_source`] and [`Self::header`]), and names one column per
+    /// value of its `ResultRow`s.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Unsupported`] when the program holds an opcode that can
+    /// change a database, a schema or the transaction state;
+    /// [`ErrorKind::Compile`] when a `ResultRow` does not have one value per
+    /// column. Nothing runs in either case. [`ErrorKind::Execute`] when the
+    /// program fails.
+    pub fn run_program(
+        &self,
+        program: &Program,
+        columns: Vec<String>,
+    ) -> Result<QueryResult, EngineError> {
+        for instruction in &program.instructions {
+            if !read_only::is_read_only(instruction.opcode) {
+                return Err(EngineError::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "{:?} is not allowed: only read-only programs run",
+                        instruction.opcode
+                    ),
+                ));
+            }
+            if instruction.opcode == Opcode::ResultRow
+                && usize::try_from(instruction.p2) != Ok(columns.len())
+            {
+                return Err(EngineError::new(
+                    ErrorKind::Compile,
+                    format!(
+                        "the program returns {} value(s) a row for {} column name(s)",
+                        instruction.p2,
+                        columns.len()
+                    ),
+                ));
+            }
+        }
+        self.execute_read_only(program, columns, None)
+    }
+
+    fn execute_read_only(
+        &self,
+        program: &Program,
+        columns: Vec<String>,
+        params: Option<&[Value]>,
+    ) -> Result<QueryResult, EngineError> {
         let mut vm = self.read_only_vm();
-        bind_params(&mut vm, &program, params)?;
+        bind_params(&mut vm, program, params)?;
         let rows =
-            execute(&mut vm, &program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;
+            execute(&mut vm, program).map_err(|e| EngineError::new(ErrorKind::Execute, e))?;
         Ok(QueryResult {
             columns,
             rows: rows
@@ -612,12 +697,66 @@ impl RowEngine {
     /// `AutoCommit` opcode flushes instead.
     fn run_statement(
         &mut self,
+        stmt: &str,
         program: &Program,
         params: Option<&[Value]>,
     ) -> Result<QueryResult, EngineError> {
+        let result = self.run_in_transaction(stmt, program, params);
+        if self.autocommit {
+            self.defer_foreign_keys = false;
+        }
+        result
+    }
+
+    fn run_in_transaction(
+        &mut self,
+        stmt: &str,
+        program: &Program,
+        params: Option<&[Value]>,
+    ) -> Result<QueryResult, EngineError> {
+        // A `COMMIT` that would leave a key broken does not run: the
+        // transaction stays open.
+        if program
+            .instructions
+            .iter()
+            .any(|i| i.opcode == Opcode::AutoCommit && i.p2 != 0)
+        {
+            self.check_deferred_keys()?;
+        }
+        self.refuse_triggered(program)?;
+        let guard = self.foreign_key_guard(stmt, program)?;
+        let apart = match &guard {
+            Some(guard) if guard.acts_between_rows() => self.row_programs(stmt)?,
+            _ => None,
+        };
+        // The statement's own undo point, for a key it turns out to break.
+        let snapshots: Vec<_> = if guard.is_some() {
+            std::iter::once(&self.pager)
+                .chain(self.attached_pagers())
+                .map(|pager| pager.borrow().dirty_snapshot())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let guard = match (apart, guard) {
+            (Some(programs), Some(guard)) => {
+                return self.run_rows_apart(guard, &programs, params, snapshots);
+            }
+            (_, guard) => guard,
+        };
         let mut vm = self.writable_vm();
+        if guard.as_ref().is_some_and(|g| g.needs_written_rows()) {
+            vm.track_written();
+        }
         bind_params(&mut vm, program, params)?;
-        let rows = match execute(&mut vm, program) {
+        let executed = execute(&mut vm, program);
+        let replaced: Vec<Vec<Cell>> = vm
+            .replaced_rows()
+            .iter()
+            .map(|row| row.iter().cloned().map(Cell::from).collect())
+            .collect();
+        let moved = vm.moved_rows().to_vec();
+        let rows = match executed {
             Ok(rows) => rows,
             Err(e) => {
                 // A failed statement outside a transaction is undone as a
@@ -625,30 +764,38 @@ impl RowEngine {
                 // by the next statement.
                 if vm.autocommit() {
                     for pager in std::iter::once(&self.pager).chain(self.attached_pagers()) {
-                        pager.borrow_mut().rollback().map_err(|r| {
-                            EngineError::new(
-                                ErrorKind::Execute,
-                                format!("{e}; rollback of the failed statement also failed: {r}"),
-                            )
-                        })?;
+                        pager
+                            .borrow_mut()
+                            .rollback()
+                            .map_err(|r| failed_rollback(&e, &r))?;
                     }
                 }
                 return Err(EngineError::new(ErrorKind::Execute, e));
             }
         };
-        if vm.autocommit() {
-            // One file at a time, `main` first (ADR 0043): each commit is
-            // atomic, the set is not.
-            for pager in std::iter::once(&self.pager).chain(self.attached_pagers()) {
-                pager.borrow_mut().flush().map_err(|e| {
-                    EngineError::new(
-                        ErrorKind::Execute,
-                        format!("failed to flush pending writes on statement commit: {e}"),
-                    )
-                })?;
+        let mut deferred = Vec::new();
+        let mut action_changes = 0i64;
+        if let Some(guard) = guard {
+            if Self::is_schema_changing(stmt) {
+                *self.catalog.borrow_mut() = None;
+            }
+            let checked = self.check_foreign_keys(
+                guard,
+                vm.autocommit(),
+                &replaced,
+                moved,
+                vm.written_rows(),
+            );
+            if let Err(e) = checked.map(|done| (action_changes, deferred) = done) {
+                self.undo(vm.autocommit(), snapshots, &e)?;
+                return Err(e);
             }
         }
+        if vm.autocommit() {
+            self.flush_all()?;
+        }
         self.autocommit = vm.autocommit();
+        self.defer_keys(deferred);
         // An INSERT/UPDATE/DELETE is a program with a counted write in it,
         // even one that changed no rows (#651).
         let counts_changes = program.instructions.iter().any(|i| {
@@ -656,6 +803,8 @@ impl RowEngine {
                 && i.p5 & OPFLAG_NCHANGE != 0
         });
         self.connection = vm.connection_state(counts_changes);
+        self.connection.total_changes =
+            self.connection.total_changes.saturating_add(action_changes);
         Ok(QueryResult {
             columns: Vec::new(),
             rows: rows
@@ -665,6 +814,45 @@ impl RowEngine {
             #[cfg(feature = "vm-stream")]
             scope_report: None,
         })
+    }
+
+    /// Undoes a statement that failed after it wrote: the whole file when
+    /// it is its own transaction, else back to `snapshots`.
+    fn undo(
+        &self,
+        autocommit: bool,
+        snapshots: Vec<HashMap<u32, Vec<u8>>>,
+        cause: &EngineError,
+    ) -> Result<(), EngineError> {
+        for (pager, snapshot) in std::iter::once(&self.pager)
+            .chain(self.attached_pagers())
+            .zip(snapshots)
+        {
+            if autocommit {
+                pager
+                    .borrow_mut()
+                    .rollback()
+                    .map_err(|r| failed_rollback(cause, &r))?;
+            } else {
+                pager.borrow_mut().restore_dirty(snapshot);
+            }
+        }
+        *self.catalog.borrow_mut() = None;
+        Ok(())
+    }
+
+    /// Writes out a committed statement. One file at a time, `main` first
+    /// (ADR 0043): each commit is atomic, the set is not.
+    fn flush_all(&self) -> Result<(), EngineError> {
+        for pager in std::iter::once(&self.pager).chain(self.attached_pagers()) {
+            pager.borrow_mut().flush().map_err(|e| {
+                EngineError::new(
+                    ErrorKind::Execute,
+                    format!("failed to flush pending writes on statement commit: {e}"),
+                )
+            })?;
+        }
+        Ok(())
     }
 
     /// This table's schema, or an error if no such table exists. Crate-
@@ -734,6 +922,13 @@ impl RowEngine {
     }
 }
 
+fn failed_rollback(cause: &dyn std::fmt::Display, error: &dyn std::fmt::Display) -> EngineError {
+    EngineError::new(
+        ErrorKind::Execute,
+        format!("{cause}; rollback of the failed statement also failed: {error}"),
+    )
+}
+
 /// Reads and parses the 100-byte database header, looping over short
 /// reads (#1003): a `pread` that stops early must not leave the tail of
 /// the header zeroed.
@@ -762,6 +957,9 @@ impl Engine for RowEngine {
             autocommit: true,
             connection: ConnectionState::default(),
             attached: Vec::new(),
+            foreign_keys: false,
+            deferred_keys: Vec::new(),
+            defer_foreign_keys: false,
         })
     }
 
@@ -776,13 +974,24 @@ impl Engine for RowEngine {
                 result?;
                 continue;
             }
+            if let Some(result) = self.run_foreign_key_pragma(&stmt) {
+                let result = result?;
+                if !result.is_empty() {
+                    last = result;
+                }
+                continue;
+            }
             let catalog = self.connection_catalog()?;
             let result = if Self::is_select(&stmt) {
                 let select = Self::parse_select_or_err(&stmt)?;
                 self.run_select(&select, &stmt, &catalog, None)?
             } else {
                 let program = self.compile_one(&stmt, &catalog)?;
-                self.run_statement(&program, None)?
+                let mut result = self.run_statement(&stmt, &program, None)?;
+                if !result.rows.is_empty() {
+                    result.columns = returning_column_names(&stmt, &catalog.0, &catalog.1);
+                }
+                result
             };
             if Self::is_schema_changing(&stmt) {
                 *self.catalog.borrow_mut() = None;

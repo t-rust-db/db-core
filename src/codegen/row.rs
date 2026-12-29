@@ -38,6 +38,8 @@ pub use ddl::{
 };
 pub use dispatch::{compile_statement, leading_keywords, DispatchError};
 pub use names::result_column_names;
+#[cfg(feature = "engine-row")]
+pub(crate) use names::returning_column_names;
 pub use pragma::compile_pragma;
 pub use select::{
     compile_select, compile_select_compound, compile_select_joined, compile_select_with_catalog,
@@ -215,11 +217,31 @@ pub(crate) struct Emitter {
     hoist: bool,
     consts: Vec<Instruction>,
     const_regs: std::collections::HashMap<String, i32>,
+    /// The statement's `RETURNING` clause, read where it writes a row.
+    returning: Option<std::rc::Rc<stmt::returning::Returning>>,
 }
 
 impl Emitter {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    /// Has every row written from here on returned as `columns` say.
+    pub(crate) fn set_returning(
+        &mut self,
+        columns: &[crate::parser::ast::ResultColumn],
+        catalog: &[TableSchema],
+    ) {
+        self.returning = (!columns.is_empty()).then(|| {
+            std::rc::Rc::new(stmt::returning::Returning {
+                columns: columns.to_vec(),
+                catalog: catalog.to_vec(),
+            })
+        });
+    }
+
+    pub(crate) fn returning(&self) -> Option<std::rc::Rc<stmt::returning::Returning>> {
+        self.returning.clone()
     }
 
     /// Turns on constant hoisting (see [`Emitter::hoisted_const`]).
@@ -258,6 +280,25 @@ impl Emitter {
 
     pub(crate) fn here(&self) -> usize {
         self.instructions.len()
+    }
+
+    /// The instructions emitted from `start` on, with their addresses,
+    /// for a rewrite that needs to see the whole of a loop body.
+    pub(crate) fn emitted_from(
+        &mut self,
+        start: usize,
+    ) -> impl Iterator<Item = (usize, &mut Instruction)> {
+        self.instructions.iter_mut().enumerate().skip(start)
+    }
+
+    /// Turns the instruction at `addr` into one that does nothing,
+    /// dropping the jump it had still to be patched with.
+    pub(crate) fn erase(&mut self, addr: usize) {
+        self.patches.retain(|(at, _)| *at != addr);
+        let next = i32::try_from(addr.saturating_add(1)).unwrap_or(i32::MAX);
+        if let Some(instr) = self.instructions.get_mut(addr) {
+            *instr = Instruction::new(Opcode::Goto, 0, next, 0);
+        }
     }
 
     pub(crate) fn new_label(&mut self) -> Label {
@@ -824,8 +865,20 @@ impl Scope {
             return Ok(idx);
         }
         let mut found: Option<usize> = None;
+        // A name joined by NATURAL/USING means the left-most table's
+        // column, as in `*`. Not under a RIGHT or FULL join, where
+        // sqlite3 coalesces the two sides.
+        let keeps = self
+            .dedup_star
+            .first()
+            .is_some_and(|s| s.contains(select::KEEPS_BOTH_SIDES));
         for (i, binding) in self.tables.iter().enumerate() {
-            if expr::column_index(&binding.schema, name).is_some() {
+            let merged = !keeps
+                && self
+                    .dedup_star
+                    .get(i)
+                    .is_some_and(|s| s.contains(&name.to_ascii_lowercase()));
+            if !merged && expr::column_index(&binding.schema, name).is_some() {
                 if found.is_some() {
                     return Err(select::CodegenError::AmbiguousColumn {
                         name: name.to_string(),

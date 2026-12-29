@@ -899,8 +899,8 @@ fn explain_column_plan(
         stats
             .iter()
             .find(|(n, _)| n.eq_ignore_ascii_case(name))
-            .map_or_else(
-                || TableStats {
+            .map_or(
+                TableStats {
                     row_groups: 0,
                     rows: 0,
                     source: None,

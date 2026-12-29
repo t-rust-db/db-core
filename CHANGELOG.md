@@ -4,6 +4,165 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.249.0] - 2026-12-29
+
+### Added
+- Row engine window functions: `ROWS`, `RANGE` and `GROUPS` frames with `EXCLUDE`, named windows and base-window references. The column dialect still refuses frames.
+- `RETURNING`, and `UPDATE ... FROM`.
+- Aggregates over `FULL JOIN`, and a result alias in `WHERE`.
+- A statement matrix for the row engine, with expected results written by `sqlite3`.
+
+### Fixed
+- The answers that differed from sqlite3 in that matrix, including the join key lost by `SELECT *` over `RIGHT`/`FULL JOIN ... USING` (#1096).
+
+### Changed
+- Public API: window frame types and `WindowDef.frame`, a new opcode and P4 variant, `AggregateError::Argument`, and a `returning` field. These may break code that builds or matches these types.
+
+## [0.248.2] - 2026-12-29
+
+### Fixed
+- `IN` and `NOT IN` over a subquery apply collation and type affinity as sqlite3 does (#1105).
+- The arms of a compound subquery can read the outer row (#1103).
+- The tiered-writer crash test no longer fails when its random kills miss a phase (#1080).
+
+## [0.248.1] - 2026-12-28
+
+### Fixed
+- `IN` and `DISTINCT` match an integer with an equal real value, and `UNION` removes such duplicates (#1101).
+- A compound `SELECT` used in `IN`, `EXISTS` or as a scalar subquery runs every arm, also in `DELETE` and `UPDATE` (#1102).
+- `IN` and `NOT IN` over a subquery return unknown where sqlite3 does when a NULL is involved (#1104).
+
+## [0.248.0] - 2026-12-28
+
+### Changed
+- SQL joins run up to 2.5x faster: `WHERE` comparisons are tested at the first join level that has their columns, an index that holds every column read is used without seeking the table, sorted joins buffer only the columns they read, and a join opens each index cursor once (#1092).
+
+## [0.247.1] - 2026-12-28
+
+### Fixed
+- `rowid` in a sorted or grouped join no longer returns another column's value on tables without an `INTEGER PRIMARY KEY`.
+- `IS` and `IS NOT` now apply column affinity and collation.
+- An unqualified `USING`/`NATURAL` join column is accepted under inner and left joins.
+
+## [0.247.0] - 2026-12-28
+
+### Added
+- `functions::register` lets an extension crate add scalar SQL functions, process-wide, to the row, column and stream engines (#1091).
+
+## [0.246.3] - 2026-12-28
+
+### Changed
+- Index seeks and index key comparisons no longer allocate: keys are compared from the record bytes, up to the first column that differs. Index-heavy queries run up to 40% faster.
+
+## [0.246.2] - 2026-12-27
+
+### Fixed
+- Joins and correlated subqueries seek any index on its leading column, choosing from `ON` and `WHERE` terms, so large joins no longer hit the step limit (#1088).
+- Join seeks with a NULL, non-integer, type-mismatched or NOCASE probe now return the same rows as sqlite3.
+
+## [0.246.1] - 2026-12-27
+
+### Fixed
+- A column added with `ALTER TABLE ... ADD COLUMN ... DEFAULT` now reads its default in rows written before it was added, instead of `NULL` (#1086).
+
+## [0.246.0] - 2026-12-27
+
+### Added
+- `RowEngine::run_program` runs a read-only VDBE program built outside db-core.
+
+## [0.245.1] - 2026-12-27
+
+### Fixed
+- A comment after or between statements was rejected as an unrecognized statement.
+
+## [0.245.0] - 2026-12-27
+
+### Added
+- `RowEngine::page_source()`: a read-only view of the engine's pages, including the open transaction's writes.
+
+## [0.244.1] - 2026-12-26
+
+### Fixed
+- A join refused a result expression mixed with other columns ("result columns must land in contiguous registers") (#1078).
+
+## [0.244.0] - 2026-12-26
+
+### Added
+- Foreign key actions `CASCADE`, `SET NULL` and `SET DEFAULT`, `ON DELETE` and `ON UPDATE`, when `PRAGMA foreign_keys` is on (#1065).
+- `REPLACE` of several `VALUES` rows into a table its own `ON DELETE` actions reach (#1065).
+- Deferred foreign keys inside a transaction, `PRAGMA defer_foreign_keys` and `PRAGMA foreign_key_check` (#1065).
+- **Breaking:** the public `Pragma` enum has the new variants `DeferForeignKeys` and `ForeignKeyCheck` (#1065).
+
+### Changed
+- Foreign key checks use a user index on the child columns where only the parent is written (#1065).
+- **Breaking:** writing or dropping a table that has a trigger is now refused, since triggers are not run (#1076).
+
+### Fixed
+- `ON DELETE` clauses now apply to a `DELETE` from a `WITHOUT ROWID` parent table (#1065).
+- Column affinity is applied before index keys, `CHECK` constraints and unique probes, so an indexed column no longer gets index entries that differ from the row.
+- `INSERT OR REPLACE` keeps an explicit `NULL` in a nullable column instead of the column `DEFAULT`.
+
+## [0.243.1] - 2026-12-25
+
+### Fixed
+
+- A table with a partial index (`CREATE INDEX ... WHERE`) no longer returns missing rows or gets its index damaged: the index is not read, and writes to the table are refused as unsupported (#958). `TableSchema` gains a `partial_indexes` field.
+
+## [0.243.0] - 2026-12-23
+
+### Added
+
+- The row engine enforces foreign keys under `PRAGMA foreign_keys = ON`, and answers `PRAGMA foreign_key_list`. Referential actions and deferred violations in a transaction are not yet supported (#1065).
+
+### Changed
+
+- **Breaking:** the public `Pragma` enum has the new variants `ForeignKeys` and `ForeignKeyList` (#1065).
+
+## [0.242.1] - 2026-12-23
+
+### Fixed
+
+- Grammar file: the column dialect's `EXTRACT` rule no longer refers to a row-only rule, so the `fuzz/gen` reference test passes again (#1070)
+
+## [0.242.0] - 2026-12-23
+
+### Added
+
+- Tables with `REFERENCES` or `FOREIGN KEY` declarations can be created, read and written; the constraints are not enforced.
+
+## [0.241.2] - 2026-12-23
+
+### Fixed
+
+- A table whose `CREATE TABLE` text db-core cannot parse is now refused, instead of being misread and corrupted on `DELETE`/`DROP TABLE` (#1067)
+
+## [0.241.1] - 2026-12-23
+
+### Fixed
+
+- **CI skips all jobs for docs-only pull requests and merge-queue entries** (`.openspec/**`, `README.md`, `CHANGELOG.md`)
+- README no longer describes the stream engine as unimplemented
+
+## [0.241.0] - 2026-11-14
+
+### Added
+
+- Object-store tables: a cold query reads each file's footer in one request (a file up to 64 KiB entirely), fetches a row group's column chunks together, and reads footers and chunks in parallel, bounded per file and per store (`S3Config::prefetch_gap`, `prefetch_per_file`, `max_in_flight`): 10–46× fewer requests and 6–62× shorter chains of requests on a 30-day table (#1059)
+- New `VfsFile::prefetch` (default: nothing) and `RowGroupReader::prefetch` (#1059)
+
+## [0.240.1] - 2026-11-13
+
+### Fixed
+
+- Column engine: `round(x, n)` with a negative `n` rounds to tens, hundreds, ... as DuckDB does, instead of returning `x` unrounded; rounding past BIGINT is an error (#1027)
+- Column engine: a decimal literal keeps the scale it is written with (`1.50` is DECIMAL(3,2), `2.0` DECIMAL(2,1)); a literal with an exponent is a DOUBLE (#1027)
+- Column engine: a BLOB in arithmetic, negated, or compared with a number or boolean is an error, as in DuckDB, instead of NULL or no rows (#948)
+- Column engine: `CAST(x AS VARCHAR|TEXT|INTEGER|BIGINT|DOUBLE)`, `expr::TYPE` and `decode(blob)` with DuckDB's conversion rules (#948)
+
+### Changed
+
+- **Breaking:** `parser::ast::Literal::Float` and `parser::row::tokenizer::TokenKind::Float` carry the literal's source text; new `TokenKind::DoubleColon` (#1027, #948)
+
 ## [0.240.0] - 2026-11-12
 
 ### Added

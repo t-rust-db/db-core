@@ -12,7 +12,7 @@ use super::order_by::{
     output_column_names, resolve_compound_order_by, resolve_order_by,
     resolve_single_table_group_terms, OrderByTarget,
 };
-use super::projection::{compile_row_values, emit_dedup_check, result_columns, ResultColumnPlan};
+use super::projection::{compile_row_values, result_columns, ResultColumnPlan};
 use super::*;
 use crate::codegen::row::index_maintenance::valid_table_root_page;
 use std::rc::Rc;
@@ -285,6 +285,7 @@ where
         is_virtual: false,
         sql: String::new(),
         indexes: vec![],
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     });
     let (first, count) = compile_row_values(em, reg, &no_table, &cols, -1, false, catalog)?;
@@ -347,6 +348,18 @@ pub(crate) fn compile_select_scan<F>(
 where
     F: FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError>,
 {
+    // A windowed select, wherever it is written, scans its own way.
+    if super::window::select_has_window(select) {
+        return super::window::compile_windowed_scan(
+            em,
+            reg,
+            select,
+            std::slice::from_ref(&**schema),
+            catalog,
+            end_label,
+            sink,
+        );
+    }
     // #604: an aliased table is known by its alias alone (`SELECT x.abc
     // FROM t AS x`; `t.abc` is then refused, as in sqlite3). Every scope
     // this scan builds binds `schema.name`, so rename it here, once, the
@@ -567,7 +580,7 @@ pub(crate) fn select_result_column_count_joined(
 /// same way the compound's first arm is — `order_by`/`limit` are always
 /// empty since those bind to the whole compound statement, not any one
 /// arm (see [`crate::parser::ast::Select::compound`]).
-pub(super) fn arm_as_select(arm: &CompoundSelect) -> Select {
+pub(crate) fn arm_as_select(arm: &CompoundSelect) -> Select {
     Select {
         with_clause: None,
         distinct: arm.distinct,
@@ -598,15 +611,14 @@ pub(super) fn arm_as_select(arm: &CompoundSelect) -> Select {
 /// this.
 ///
 /// If any arm's `op` is `CompoundOp::Union`, every row from every arm
-/// (not just that arm's own) is routed through one ephemeral index
-/// opened once for the whole statement, reusing the exact
-/// `Found`/`IdxInsert` dedup check `SELECT DISTINCT` already performs
-/// (`projection::emit_dedup_check`) — a row already seen from an
-/// earlier arm is silently dropped instead of re-emitted. Mixing
-/// `UNION` and `UNION ALL` arms in one statement (rare in practice) is
-/// simplified to "any `UNION` arm dedups the whole result", rather
-/// than SQLite's pairwise left-to-right operator semantics — a known,
-/// documented narrowing rather than the general case.
+/// (not just that arm's own) goes into one sorter keyed on all columns,
+/// and the last row of each run of equal rows is emitted (#1101): as in
+/// sqlite3, `SELECT 1 UNION SELECT 1.0` is `1.0`, and without `ORDER BY`
+/// the rows come out sorted. Mixing `UNION` and `UNION ALL` arms in one
+/// statement (rare in practice) is simplified to "any `UNION` arm dedups
+/// the whole result", rather than SQLite's pairwise left-to-right
+/// operator semantics — a known, documented narrowing rather than the
+/// general case.
 ///
 /// Joins within any arm are out of scope for this ticket — every arm's
 /// `from` must have no joins. A subquery-in-`FROM` arm (including a
@@ -662,7 +674,8 @@ pub(crate) fn with_one_row_sources(select: &Select) -> std::borrow::Cow<'_, Sele
     };
     let first_needs = select.from.is_none()
         && !has_star(&select.columns)
-        && (select.where_clause.is_some()
+        && (super::window::select_has_window(select)
+            || select.where_clause.is_some()
             || !select.group_by.is_empty()
             || select.having.is_some()
             || select.distinct.is_some()
@@ -797,6 +810,38 @@ where
     // names/aliases), since only the outermost select-stmt carries a
     // trailing ORDER BY/LIMIT and its terms bind to the compound's
     // result columns, never to any arm's table columns.
+    // Each output column compares under the first arm's collation for it,
+    // in the dedup of UNION and in ORDER BY.
+    let collations = {
+        let refs: Vec<_> = first.from.iter().flat_map(arm_table_refs).collect();
+        let mut tables = first_joined
+            .clone()
+            .unwrap_or_else(|| vec![first_schema.clone()]);
+        for (arm, arm_schema) in first.compound.iter().zip(arm_schemas) {
+            tables.push(arm_schema.clone());
+            if let Some(from) = &arm.from {
+                for join in &from.joins {
+                    tables.push(crate::codegen::row::resolve_from_table_schema(
+                        &join.table,
+                        catalog,
+                    )?);
+                }
+            }
+        }
+        let all_refs: Vec<_> = refs
+            .into_iter()
+            .chain(
+                first
+                    .compound
+                    .iter()
+                    .flat_map(|arm| arm.from.iter().flat_map(arm_table_refs)),
+            )
+            .collect();
+        let mut out =
+            crate::codegen::row::subquery::subquery_column_meta(first, &all_refs, &tables).1;
+        out.resize(expected, Collation::Binary);
+        out
+    };
     let output_schema = TableSchema {
         name: String::new(),
         database: 0,
@@ -812,14 +857,15 @@ where
         without_rowid: false,
         strict: false,
         column_types: vec![String::new(); expected],
-        column_collations: vec![],
+        column_collations: collations.clone(),
         is_virtual: false,
         sql: String::new(),
         indexes: Vec::new(),
+        partial_indexes: Vec::new(),
         rowid_alias: None,
     };
     // A compound's ORDER BY names its own output columns (#939).
-    let order_by_plans = resolve_compound_order_by(first, first_schema, &output_schema.columns)?;
+    let order_by_plans = resolve_compound_order_by(first, first_schema, &output_schema)?;
     let needs_sort = !order_by_plans.is_empty();
     let mut arm_selects = Vec::with_capacity(first.compound.len());
     for (arm, arm_schema) in first.compound.iter().zip(arm_schemas) {
@@ -832,9 +878,23 @@ where
         arm_selects.push((arm_select, joined));
     }
 
-    let has_union = first.compound.iter().any(|arm| arm.op == CompoundOp::Union);
+    // The compound is left-associative, so a UNION deduplicates every arm
+    // before it too, while the UNION ALL arms after the last one append
+    // their rows as they are. `last_union` is that arm's index, counting
+    // `first` as 0.
+    let last_union = first
+        .compound
+        .iter()
+        .rposition(|arm| arm.op != CompoundOp::UnionAll)
+        .map(|index| index.saturating_add(1));
+    let has_union = last_union.is_some();
+    // The sorter's rows carry their arm number after the columns.
+    let set_operators: Vec<CompoundOp> = first.compound.iter().map(|arm| arm.op).collect();
+    let current_arm = std::cell::Cell::new(0_i32);
+    // True while arm rows still go to the dedup sorter.
+    let deduplicating = std::cell::Cell::new(has_union);
     // One cursor block per arm (`ScanCursors::for_arm`, 4 cursors
-    // each) — the shared dedup cursor sits right past the last arm's
+    // each) — the shared dedup sorter sits right past the last arm's
     // block so it never collides with any arm's own table/sort/pseudo/
     // distinct cursors. The whole-compound sorter (only opened when
     // `needs_sort`) and its pseudo-cursor (for reading a sorted row
@@ -843,9 +903,24 @@ where
         ScanCursors::after_arms(arm_schemas.len().saturating_add(1)).saturating_add(cursor_base);
     let sort_cursor = dedup_cursor.saturating_add(1);
     let pseudo_cursor = dedup_cursor.saturating_add(2);
+    let dedup_pseudo = dedup_cursor.saturating_add(3);
 
     if has_union {
-        em.emit(Instruction::new(Opcode::OpenEphemeral, dedup_cursor, 0, 0));
+        let keys = (0..expected)
+            .map(|index| SortKeyColumn {
+                index,
+                descending: false,
+                collation: collations.get(index).copied().unwrap_or_default(),
+                nulls_first: true,
+            })
+            .collect();
+        em.emit(Instruction::with_p4(
+            Opcode::SorterOpen,
+            dedup_cursor,
+            0,
+            0,
+            P4::SortKey(keys),
+        ));
     }
 
     let limit_state = match &first.limit {
@@ -871,76 +946,98 @@ where
     };
     let mut sort_keys_patched = false;
 
-    let mut arm_sink = |em: &mut Emitter, reg: &mut RegAlloc, reg_first: i32, count: i32| {
-        let mut emit_row = |em: &mut Emitter, reg: &mut RegAlloc| -> Result<(), CodegenError> {
-            if needs_sort {
-                // Buffer this row's already-projected tuple into the
-                // shared sorter — every ORDER BY term is a bare output
-                // column/ordinal (`OrderByTarget::Column`, enforced
-                // above), so its sort key is just that column's own
-                // position within the tuple, no re-evaluation needed.
-                if let (false, Some(addr)) = (sort_keys_patched, sorter_open_addr) {
-                    // Every `plan.target` is `OrderByTarget::Column` here
-                    // — `OrderByTarget::Expr` was already rejected above
-                    // — so `0` is never actually reached.
-                    let computed_keys = order_by_plans
-                        .iter()
-                        .map(|plan| {
-                            let index = match &plan.target {
-                                OrderByTarget::Column(index) => *index,
-                                OrderByTarget::Expr(_) => 0,
-                            };
-                            SortKeyColumn {
-                                index,
-                                descending: plan.descending,
-                                collation: plan.collation,
-                                nulls_first: plan.nulls_first,
-                            }
-                        })
-                        .collect();
-                    em.patch_p4(addr, P4::SortKey(computed_keys));
-                    sort_keys_patched = true;
-                }
-                let record_reg = reg.alloc();
-                em.emit(Instruction::new(
-                    Opcode::MakeRecord,
-                    reg_first,
-                    count,
-                    record_reg,
-                ));
-                em.emit(Instruction::new(
-                    Opcode::SorterInsert,
-                    sort_cursor,
-                    record_reg,
-                    0,
-                ));
-            } else if let Some(limit) = &limit_state {
-                let row_skip = em.new_label();
-                emit_offset_guard(em, limit, row_skip);
-                emit_limit_guard(em, limit, end_label);
-                out(em, reg, reg_first, count)?;
-                em.place(row_skip);
-            } else {
-                out(em, reg, reg_first, count)?;
+    // Where each row of the compound's result goes: the ORDER BY sorter,
+    // or straight to `out` under OFFSET/LIMIT.
+    let mut emit_row = |em: &mut Emitter,
+                        reg: &mut RegAlloc,
+                        reg_first: i32,
+                        count: i32|
+     -> Result<(), CodegenError> {
+        if needs_sort {
+            // Buffer this row's already-projected tuple into the
+            // shared sorter — every ORDER BY term is a bare output
+            // column/ordinal (`OrderByTarget::Column`, enforced
+            // above), so its sort key is just that column's own
+            // position within the tuple, no re-evaluation needed.
+            if let (false, Some(addr)) = (sort_keys_patched, sorter_open_addr) {
+                // Every `plan.target` is `OrderByTarget::Column` here
+                // — `OrderByTarget::Expr` was already rejected above
+                // — so `0` is never actually reached.
+                let computed_keys = order_by_plans
+                    .iter()
+                    .map(|plan| {
+                        let index = match &plan.target {
+                            OrderByTarget::Column(index) => *index,
+                            OrderByTarget::Expr(_) => 0,
+                        };
+                        SortKeyColumn {
+                            index,
+                            descending: plan.descending,
+                            collation: plan.collation,
+                            nulls_first: plan.nulls_first,
+                        }
+                    })
+                    .collect();
+                em.patch_p4(addr, P4::SortKey(computed_keys));
+                sort_keys_patched = true;
             }
-            Ok(())
-        };
-
-        if has_union {
-            let skip = em.new_label();
-            // UNION's compound-arm dedup stays `Binary`-only (matching
-            // `output_schema.column_collations` being intentionally empty
-            // above, so the compound's own ORDER BY is Binary too) — a
-            // synthetic per-arm output schema has no single declared
-            // COLLATE to consult, unlike a single-table `SELECT DISTINCT`.
-            let collations = vec![Collation::Binary; usize::try_from(count).unwrap_or(0)];
-            emit_dedup_check(em, dedup_cursor, reg_first, collations, skip);
-            emit_row(em, reg)?;
-            em.place(skip);
+            let record_reg = reg.alloc();
+            em.emit(Instruction::new(
+                Opcode::MakeRecord,
+                reg_first,
+                count,
+                record_reg,
+            ));
+            em.emit(Instruction::new(
+                Opcode::SorterInsert,
+                sort_cursor,
+                record_reg,
+                0,
+            ));
+        } else if let Some(limit) = &limit_state {
+            let row_skip = em.new_label();
+            emit_offset_guard(em, limit, row_skip);
+            emit_limit_guard(em, limit, end_label);
+            out(em, reg, reg_first, count)?;
+            em.place(row_skip);
         } else {
-            emit_row(em, reg)?;
+            out(em, reg, reg_first, count)?;
         }
         Ok(())
+    };
+
+    let mut arm_sink = |em: &mut Emitter, reg: &mut RegAlloc, reg_first: i32, count: i32| {
+        if deduplicating.get() {
+            let tagged_first = reg.peek();
+            for i in 0..count {
+                let copy = reg.alloc();
+                em.emit(Instruction::new(
+                    Opcode::Copy,
+                    reg_first.saturating_add(i),
+                    copy,
+                    0,
+                ));
+            }
+            let tag = reg.alloc();
+            em.emit(Instruction::new(Opcode::Integer, current_arm.get(), tag, 0));
+            let (reg_first, count) = (tagged_first, count.saturating_add(1));
+            let record_reg = reg.alloc();
+            em.emit(Instruction::new(
+                Opcode::MakeRecord,
+                reg_first,
+                count,
+                record_reg,
+            ));
+            em.emit(Instruction::new(
+                Opcode::SorterInsert,
+                dedup_cursor,
+                record_reg,
+                0,
+            ));
+            Ok(())
+        } else {
+            emit_row(em, reg, reg_first, count)
+        }
     };
 
     let mut compile_arm = |em: &mut Emitter,
@@ -950,6 +1047,7 @@ where
                            schema: &TableSchema,
                            joined: Option<&[TableSchema]>|
      -> Result<(), CodegenError> {
+        current_arm.set(i32::try_from(arm_index).unwrap_or(0));
         // #940: an arm with a JOIN runs the joined scan, which opens its
         // own cursors from a block reserved here (more than an arm's 4).
         if let Some(tables) = joined {
@@ -970,48 +1068,59 @@ where
                 &mut arm_sink,
             )?;
             em.place(arm_end);
-            return Ok(());
-        }
-        let arm = ScanCursors::for_arm(arm_index);
-        let cursors = ScanCursors {
-            table: arm.table.saturating_add(cursor_base),
-            sort: arm.sort.saturating_add(cursor_base),
-            pseudo: arm.pseudo.saturating_add(cursor_base),
-            distinct: arm.distinct.saturating_add(cursor_base),
-        };
-        match select.from.as_ref().map(|from| &from.first.kind) {
-            Some(TableRefKind::Subquery(subquery)) => {
-                crate::codegen::row::subquery::materialize_from_subquery(
-                    em,
-                    reg,
-                    subquery,
-                    catalog,
-                    cursors.table,
-                )?;
+        } else {
+            let arm = ScanCursors::for_arm(arm_index);
+            let cursors = ScanCursors {
+                table: arm.table.saturating_add(cursor_base),
+                sort: arm.sort.saturating_add(cursor_base),
+                pseudo: arm.pseudo.saturating_add(cursor_base),
+                distinct: arm.distinct.saturating_add(cursor_base),
+            };
+            match select.from.as_ref().map(|from| &from.first.kind) {
+                Some(TableRefKind::Subquery(subquery)) => {
+                    crate::codegen::row::subquery::materialize_from_subquery(
+                        em,
+                        reg,
+                        subquery,
+                        catalog,
+                        cursors.table,
+                    )?;
+                }
+                _ => {
+                    let root_page = valid_table_root_page(schema)?;
+                    em.emit(Instruction::new(
+                        Opcode::OpenRead,
+                        cursors.table,
+                        root_page,
+                        schema.database_p3(),
+                    ));
+                }
             }
-            _ => {
-                let root_page = valid_table_root_page(schema)?;
-                em.emit(Instruction::new(
-                    Opcode::OpenRead,
-                    cursors.table,
-                    root_page,
-                    schema.database_p3(),
-                ));
-            }
+            let arm_end = em.new_label();
+            compile_select_scan(
+                em,
+                reg,
+                select,
+                &Rc::new(schema.clone()),
+                cursors,
+                arm_end,
+                catalog,
+                &crate::codegen::row::planner::Stats::default(),
+                &mut arm_sink,
+            )?;
+            em.place(arm_end);
         }
-        let arm_end = em.new_label();
-        compile_select_scan(
-            em,
-            reg,
-            select,
-            &Rc::new(schema.clone()),
-            cursors,
-            arm_end,
-            catalog,
-            &crate::codegen::row::planner::Stats::default(),
-            &mut arm_sink,
-        )?;
-        em.place(arm_end);
+        if last_union == Some(arm_index) {
+            deduplicating.set(false);
+            emit_set_operations(
+                em,
+                reg,
+                (dedup_cursor, dedup_pseudo),
+                &collations,
+                set_operators.get(..arm_index).unwrap_or(&[]),
+                &mut arm_sink,
+            )?;
+        }
         Ok(())
     };
 
@@ -1086,6 +1195,179 @@ where
         em.patch_p2(sorted_next, sorted_loop);
     }
 
+    Ok(())
+}
+
+/// Walks the dedup sorter of a compound, whose rows are the columns followed
+/// by the arm number, and emits through a subroutine holding `emit`'s single
+/// copy. Each run of equal rows is folded left to right through `operators`
+/// (one per arm after the first). The row that stands for a surviving run is
+/// the one sqlite3 keeps (#1101): an arm's first, and the left side's except
+/// where a `UNION` arm has it too.
+fn emit_set_operations<F>(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    (sorter, pseudo): (i32, i32),
+    collations: &[Collation],
+    operators: &[CompoundOp],
+    emit: &mut F,
+) -> Result<(), CodegenError>
+where
+    F: FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError>,
+{
+    let count = i32::try_from(collations.len()).unwrap_or(0);
+    let block = |reg: &mut RegAlloc| {
+        let first = reg.peek();
+        for _ in 0..count {
+            reg.alloc();
+        }
+        first
+    };
+    let prev = block(reg);
+    let current = block(reg);
+    let tag = reg.alloc();
+    let kept = block(reg);
+    // Per arm: whether the run has a row from it, and that row.
+    let arms: Vec<(i32, i32)> = (0..=operators.len())
+        .map(|_| {
+            let seen = reg.alloc();
+            (seen, block(reg))
+        })
+        .collect();
+    let present = reg.alloc();
+    let row_reg = reg.alloc();
+    let return_reg = reg.alloc();
+    let body = em.new_label();
+    let changed = em.new_label();
+    let keep = em.new_label();
+    let last = em.new_label();
+    let subroutine = em.new_label();
+    let done = em.new_label();
+
+    let copy_row = |em: &mut Emitter, from: i32, to: i32| {
+        for i in 0..count {
+            em.emit(Instruction::new(
+                Opcode::Copy,
+                from.saturating_add(i),
+                to.saturating_add(i),
+                0,
+            ));
+        }
+    };
+    let read_row = |em: &mut Emitter| {
+        em.emit(Instruction::new(Opcode::SorterData, sorter, row_reg, 0));
+        em.emit(Instruction::new(Opcode::OpenPseudo, pseudo, row_reg, 0));
+        for i in 0..count {
+            em.emit(Instruction::new(
+                Opcode::Column,
+                pseudo,
+                i,
+                current.saturating_add(i),
+            ));
+        }
+        em.emit(Instruction::new(Opcode::Column, pseudo, count, tag));
+    };
+    // Files the current row under its arm, counting `tag` down to it.
+    let file_row = |em: &mut Emitter| {
+        let filed = em.new_label();
+        for &(seen, row) in &arms {
+            let next_arm = em.new_label();
+            let skip = em.emit(Instruction::new(Opcode::IfPos, tag, 0, 1));
+            em.patch_p2(skip, next_arm);
+            let store = em.new_label();
+            let test = em.emit(Instruction::new(Opcode::IfNot, seen, 0, 0));
+            em.patch_p2(test, store);
+            let goto = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+            em.patch_p2(goto, filed);
+            em.place(store);
+            em.emit(Instruction::new(Opcode::Integer, 1, seen, 0));
+            copy_row(em, current, row);
+            let goto = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+            em.patch_p2(goto, filed);
+            em.place(next_arm);
+        }
+        em.place(filed);
+        copy_row(em, current, prev);
+    };
+
+    for &(seen, _) in &arms {
+        em.emit(Instruction::new(Opcode::Integer, 0, seen, 0));
+    }
+    let sort = em.emit(Instruction::new(Opcode::SorterSort, sorter, 0, 0));
+    em.patch_p2(sort, done);
+    read_row(em);
+    file_row(em);
+    let first_next = em.emit(Instruction::new(Opcode::SorterNext, sorter, 0, 0));
+    em.patch_p2(first_next, body);
+    let only = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+    em.patch_p2(only, last);
+
+    em.place(body);
+    read_row(em);
+    em.emit(Instruction::with_p4(
+        Opcode::Compare,
+        prev,
+        current,
+        count,
+        P4::SeekKey(collations.to_vec()),
+    ));
+    let jump = em.emit(Instruction::new(Opcode::Jump, 0, 0, 0));
+    em.patch_p1(jump, changed);
+    em.patch_p2(jump, keep);
+    em.patch_p3(jump, changed);
+    em.place(changed);
+    let gosub = em.emit(Instruction::new(Opcode::Gosub, return_reg, 0, 0));
+    em.patch_p2(gosub, subroutine);
+    em.place(keep);
+    file_row(em);
+    let next = em.emit(Instruction::new(Opcode::SorterNext, sorter, 0, 0));
+    em.patch_p2(next, body);
+
+    em.place(last);
+    let gosub = em.emit(Instruction::new(Opcode::Gosub, return_reg, 0, 0));
+    em.patch_p2(gosub, subroutine);
+    let skip = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+    em.patch_p2(skip, done);
+
+    em.place(subroutine);
+    let mut remaining = arms.iter();
+    if let Some(&(seen, row)) = remaining.next() {
+        em.emit(Instruction::new(Opcode::Copy, seen, present, 0));
+        copy_row(em, row, kept);
+    }
+    for (&(seen, row), &operator) in remaining.zip(operators) {
+        let absent = em.new_label();
+        let applied = em.new_label();
+        let test = em.emit(Instruction::new(Opcode::IfNot, seen, 0, 0));
+        em.patch_p2(test, absent);
+        match operator {
+            CompoundOp::Union | CompoundOp::UnionAll => {
+                em.emit(Instruction::new(Opcode::Integer, 1, present, 0));
+                copy_row(em, row, kept);
+            }
+            CompoundOp::Except => {
+                em.emit(Instruction::new(Opcode::Integer, 0, present, 0));
+            }
+            CompoundOp::Intersect => {}
+        }
+        let goto = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+        em.patch_p2(goto, applied);
+        em.place(absent);
+        if operator == CompoundOp::Intersect {
+            em.emit(Instruction::new(Opcode::Integer, 0, present, 0));
+        }
+        em.place(applied);
+    }
+    let dropped = em.new_label();
+    let test = em.emit(Instruction::new(Opcode::IfNot, present, 0, 0));
+    em.patch_p2(test, dropped);
+    emit(em, reg, kept, count)?;
+    em.place(dropped);
+    for &(seen, _) in &arms {
+        em.emit(Instruction::new(Opcode::Integer, 0, seen, 0));
+    }
+    em.emit(Instruction::new(Opcode::Return, return_reg, 0, 0));
+    em.place(done);
     Ok(())
 }
 

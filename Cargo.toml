@@ -3,7 +3,7 @@ members = [".", "fuzz/gen", "fuzz/run"]
 
 [package]
 name = "db-core"
-version = "0.240.0"
+version = "0.249.0"
 # The [[bench]] targets below are declared explicitly; `benches/common.rs`
 # is their shared harness module, not a bench of its own.
 autobenches = false
@@ -45,6 +45,16 @@ path = "tests/unit/parser_public_api_test.rs"
 [[test]]
 name = "unit_sqlite_parity"
 path = "tests/unit/sqlite_parity_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_short_row_default"
+path = "tests/unit/row_short_row_default_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_run_program"
+path = "tests/unit/row_run_program_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
@@ -113,6 +123,26 @@ path = "tests/unit/ipk_affinity_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
+name = "unit_foreign_key_enforce"
+path = "tests/unit/foreign_key_enforce_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_partial_index"
+path = "tests/unit/partial_index_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_foreign_key_parse"
+path = "tests/unit/foreign_key_parse_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_unreadable_ddl"
+path = "tests/unit/unreadable_ddl_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
 name = "unit_upsert"
 path = "tests/unit/upsert_test.rs"
 required-features = ["engine-row"]
@@ -135,6 +165,11 @@ required-features = ["engine-row"]
 [[test]]
 name = "unit_autoindex"
 path = "tests/unit/autoindex_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_join_seek"
+path = "tests/unit/join_seek_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
@@ -644,3 +679,33 @@ mod_module_files = "deny"
 # without changing codegen, so timings stay comparable (ADR 0015, tier 6).
 [profile.bench]
 debug = "line-tables-only"
+
+[[test]]
+name = "unit_extension_function"
+path = "tests/unit/extension_function_test.rs"
+required-features = ["engine-row", "engine-column"]
+
+[[test]]
+name = "unit_numeric_set_equality"
+path = "tests/unit/numeric_set_equality_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_compound_subquery"
+path = "tests/unit/compound_subquery_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_in_subquery_null"
+path = "tests/unit/in_subquery_null_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_subquery_semantics"
+path = "tests/unit/subquery_semantics_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "row_sqllogictest"
+path = "tests/sqllogictest/row.rs"
+required-features = ["engine-row"]

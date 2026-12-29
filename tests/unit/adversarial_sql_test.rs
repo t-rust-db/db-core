@@ -187,8 +187,8 @@ fn sql_rows() -> Vec<(&'static str, String, Expect)> {
         // that the row planner's per-table recursion overflowed 2 MiB.
         ("join_64", joined(64), Rows("1")),
         ("join_3000", joined(3_000), Error("at most 64 tables in a join")),
-        ("values_wide", format!("VALUES ({})", repeat_join("1", 50_000, ",")), Error("unsupported or unrecognized statement: \"VALUES\" ...")),
-        ("values_many", format!("VALUES {}", repeat_join("(1)", 200_000, ",")), Error("unsupported or unrecognized statement: \"VALUES\" ...")),
+        ("values_wide", format!("VALUES ({})", repeat_join("1", 50_000, ",")), Error("too many columns in result set")),
+        ("values_many", format!("SELECT count(*) FROM (VALUES {})", repeat_join("(1)", 200_000, ",")), Rows("200000")),
         // JSON.
         ("json_deep", format!("SELECT json('{deep_json}')"), Error("malformed JSON")),
         ("json_valid_deep", format!("SELECT json_valid('{deep_json}')"), Rows("0")),
@@ -223,9 +223,8 @@ fn sql_rows() -> Vec<(&'static str, String, Expect)> {
             "SELECT length(CAST(x'c3' AS TEXT)), upper(CAST(x'80ff' AS TEXT)), substr(CAST(x'e282' AS TEXT),1,1)".into(),
             Rows("1,��,�"),
         ),
-        // #940: the FROM-less UNION runs; two-argument group_concat is
-        // what db-core still refuses.
-        ("group_concat_sep", "SELECT group_concat(x, zeroblob(100)) FROM (SELECT 1 x UNION SELECT 2)".into(), Error("group_concat with more than one argument is not yet supported")),
+        // #940: the FROM-less UNION runs; group_concat takes a separator.
+        ("group_concat_sep", "SELECT group_concat(x, zeroblob(100)) FROM (SELECT 1 x UNION SELECT 2)".into(), Rows("1\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x002")),
         // Clauses with edge values.
         // #940: a FROM-less SELECT reads one row, as in sqlite3.
         ("limit_neg", "SELECT 1 LIMIT -9223372036854775808 OFFSET 9223372036854775807".into(), Rows("")),
@@ -241,12 +240,12 @@ fn sql_rows() -> Vec<(&'static str, String, Expect)> {
         (
             "window_frame_huge",
             "SELECT sum(1) OVER (ROWS BETWEEN 9223372036854775807 PRECEDING AND 9223372036854775807 FOLLOWING)".into(),
-            Error("window frame (ROWS/RANGE/GROUPS) not yet supported"),
+            Rows("1"),
         ),
         (
             "ntile_zero",
             "SELECT ntile(0) OVER (), nth_value(1, 0) OVER (), lag(1, -9223372036854775808) OVER ()".into(),
-            Error("unsupported: window functions (OVER) not yet supported"),
+            Error("argument of ntile must be a positive integer"),
         ),
         // Lexing.
         ("nul_in_sql", "SELECT 'a\0b'".into(), Rows("a\0b")),

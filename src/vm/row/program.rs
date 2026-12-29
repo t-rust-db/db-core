@@ -17,7 +17,7 @@
 //! `MakeRecord`'s record encoding, the remaining cursor/index opcodes)
 //! is unimplemented (`ExecError::Unimplemented`) pending later phases.
 
-use crate::value::Collation;
+use crate::value::{Collation, KeyOrder};
 
 /// `BEGIN`'s locking mode, carried through `Opcode::Transaction`'s `p1`
 /// (db-core#97, mirroring sqlite-rs's `vdbe::control` constants).
@@ -34,6 +34,16 @@ pub const OPFLAG_NCHANGE: u16 = 0x01;
 /// `p5` flag on `Insert` (sqlite3's `OPFLAG_LASTROWID`): the row's rowid
 /// becomes `last_insert_rowid()` (#651).
 pub const OPFLAG_LASTROWID: u16 = 0x20;
+/// `p5` flag on a `Delete` that resolves a `REPLACE` conflict (#1065): the
+/// VM keeps what names the deleted row, its rowid when `P3` is 0, else the
+/// `P3` registers from `P2` (a `WITHOUT ROWID` key). See
+/// `Vm::replaced_rows`.
+pub const OPFLAG_REPLACED: u16 = 0x40;
+/// `p5` flag on the `Delete` half of an `UPDATE` that moves a row to a new
+/// rowid or primary key (#1065), `P4` naming the table. With `P3` 0 the
+/// new rowid is register `P2`; otherwise the old `P3`-column key starts at
+/// register `P2` and the new one follows it. See `Vm::moved_rows`.
+pub const OPFLAG_MOVED: u16 = 0x80;
 
 /// `PRAGMA journal_mode`'s two supported values, carried through
 /// `Opcode::SetJournalMode`'s `p1` (db-core#97).
@@ -79,7 +89,7 @@ impl Opcode {
     /// verbatim (#134). Excludes sqlite-rs's own additions (`AutoCommit`,
     /// `SetJournalMode`, `Synchronous`, `WalAutocheckpoint`, `IntegrityCheck`, the index-scan
     /// and DDL families), which the harvested set does not name.
-    pub const ALL: [Opcode; 71] = [
+    pub const ALL: [Opcode; 72] = [
         Opcode::Init,
         Opcode::Goto,
         Opcode::Once,
@@ -109,6 +119,7 @@ impl Opcode {
         Opcode::SeekRowid,
         Opcode::NullRow,
         Opcode::Sequence,
+        Opcode::Window,
         Opcode::Found,
         Opcode::IdxInsert,
         Opcode::IdxLE,
@@ -252,6 +263,10 @@ pub enum Opcode {
     NullRow,
     /// Stores cursor `p1`'s next sequence number into register `p2`.
     Sequence,
+    /// Reads every row of ephemeral cursor `p1` and inserts it into
+    /// ephemeral cursor `p2` with one more column per function of the
+    /// `P4::Window` plan.
+    Window,
     /// Seeks cursor `p1` for a key from registers `p3..p3+p4`, jumping
     /// to `p2` if found.
     Found,
@@ -364,6 +379,9 @@ pub enum Opcode {
     Lt,
     /// Applies REAL affinity to register `p1` in place.
     RealAffinity,
+    /// Applies the comparison affinity named by `p2` (as a `P4` affinity
+    /// byte) to register `p1` in place.
+    Affinity,
     // arithmetic
     /// `r[p3] = r[p1] + r[p2]`.
     Add,
@@ -518,6 +536,8 @@ pub enum P4 {
     /// `HashAggOpen`'s group-key descriptor (db-core#86): one entry per
     /// `GROUP BY` term, in `GROUP BY` order.
     GroupKey(Vec<GroupKeyColumn>),
+    /// `Window`'s functions.
+    Window(Box<super::window::WindowPlan>),
     /// `CreateTable` (db-core#97): the new table's name and verbatim
     /// `sqlite_master.sql` text, plus what #694 added: whether its
     /// b-tree is an index b-tree and the implicit indexes to create.
@@ -578,7 +598,7 @@ pub enum P4 {
         unique: bool,
         /// Per key column, whether it sorts `DESC` (#945); parallel to
         /// `column_indices`.
-        desc: Vec<bool>,
+        desc: Vec<KeyOrder>,
         /// `Some(reg)` for an index with expression key columns (#945): the
         /// VM does not populate it (the program does, row by row), and
         /// stores the new root page in `reg` for an `OpenWrite` with
@@ -856,6 +876,7 @@ impl Opcode {
             | Opcode::Checkpoint
             | Opcode::WalAutocheckpoint
             | Opcode::AggReset
+            | Opcode::Window
             | Opcode::Jump => NONE,
             Opcode::Gosub
             | Opcode::Return
@@ -867,6 +888,7 @@ impl Opcode {
             | Opcode::NotNull
             | Opcode::MustBeInt
             | Opcode::RealAffinity
+            | Opcode::Affinity
             | Opcode::Cast => P1,
             Opcode::OffsetLimit => P1_P2_P3,
 
@@ -951,7 +973,8 @@ impl Opcode {
             // `AggStep`'s `p1` is an aggregate slot, `HashAggStep`'s `p3` a
             // cursor slot.
             Opcode::Function => P2_P3,
-            Opcode::AggStep | Opcode::HashAggStep => P2,
+            Opcode::AggStep => P2_P3,
+            Opcode::HashAggStep => P2,
 
             // Loads: `p1` is the literal for `Integer`, unused otherwise.
             Opcode::Integer

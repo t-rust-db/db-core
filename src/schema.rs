@@ -48,6 +48,11 @@ pub struct TableSchema {
     pub sql: String,
     /// Every `CREATE INDEX`/`CREATE UNIQUE INDEX` on this table.
     pub indexes: Vec<IndexSchema>,
+    /// The table's partial indexes (`CREATE INDEX ... WHERE`), kept out
+    /// of [`indexes`](Self::indexes) because this engine cannot evaluate
+    /// their predicate: they are never read or used as a parent key, a
+    /// write to the table is refused, and `DROP TABLE` frees them (#958).
+    pub partial_indexes: Vec<IndexSchema>,
     /// The rowid-alias column index (0-based into `columns`) -- SQLite's
     /// single-`INTEGER PRIMARY KEY` special case. Codegen reads this
     /// field per column reference, so it is a field, not a re-parse of
@@ -73,6 +78,29 @@ impl TableSchema {
             rowid_alias_from_sql(&self.sql)
         };
         self
+    }
+
+    /// Why this table must not be read or written (#1067): the message
+    /// for a stored `CREATE TABLE` text the parser cannot read. The rowid
+    /// alias, implicit indexes and `WITHOUT ROWID` layout all come from
+    /// that text. `None` for a readable table, a virtual table, or a
+    /// hand-built schema that carries no text.
+    #[cfg(any(feature = "codegen-row", feature = "engine-row"))]
+    pub(crate) fn unreadable_definition(&self) -> Option<String> {
+        use crate::parser::row::error::ParseOutcome;
+        if self.is_virtual || self.sql.is_empty() {
+            return None;
+        }
+        let why = match crate::parser::row::parse_create_table(&self.sql) {
+            ParseOutcome::Accepted(_) => return None,
+            ParseOutcome::Unsupported { message, .. } | ParseOutcome::Invalid { message, .. } => {
+                message
+            }
+        };
+        Some(format!(
+            "cannot use table {}: unsupported syntax in its definition: {why}",
+            self.name
+        ))
     }
 
     /// [`TableSchema::database`] as the P3 operand of a cursor open on
@@ -279,7 +307,7 @@ pub(crate) fn autoindexes(create: &crate::parser::ast::CreateTable) -> Vec<AutoI
                 constraints.push((true, table_key(terms)));
             }
             TableConstraint::Unique(terms) => constraints.push((false, table_key(terms))),
-            TableConstraint::Check { .. } => {}
+            TableConstraint::Check { .. } | TableConstraint::ForeignKey { .. } => {}
         }
     }
 
@@ -312,6 +340,68 @@ pub(crate) fn autoindexes_from_sql(sql: &str) -> Vec<AutoIndex> {
     match crate::parser::row::parse_create_table(sql) {
         ParseOutcome::Accepted(create) => autoindexes(&create),
         _ => Vec::new(),
+    }
+}
+
+/// What each column of a table reads in a row written before the column
+/// existed (#1086): the literal `DEFAULT` it was added with, under the
+/// column's affinity, else `NULL`. `ALTER TABLE ... ADD COLUMN` leaves
+/// older rows short and allows only constant defaults. Empty when the text
+/// does not parse.
+#[cfg(feature = "engine-row")]
+pub(crate) fn short_row_defaults(sql: &str) -> Vec<crate::storage::row::record::Value> {
+    use crate::parser::ast::{ColumnConstraint, DefaultValue};
+    use crate::parser::row::error::ParseOutcome;
+    use crate::storage::row::record::Value;
+    use crate::vm::row::{affinity_of, apply_affinity};
+
+    let ParseOutcome::Accepted(create) = crate::parser::row::parse_create_table(sql) else {
+        return Vec::new();
+    };
+    create
+        .columns
+        .iter()
+        .map(|column| {
+            let mut value = column
+                .constraints
+                .iter()
+                .find_map(|c| match c {
+                    ColumnConstraint::Default(
+                        DefaultValue::Literal(e) | DefaultValue::Paren(e),
+                    ) => constant(e),
+                    _ => None,
+                })
+                .unwrap_or(Value::Null);
+            let declared = column.type_name.as_deref().unwrap_or("");
+            apply_affinity(&mut value, affinity_of(declared));
+            value
+        })
+        .collect()
+}
+
+/// A literal, possibly signed, as a value.
+#[cfg(feature = "engine-row")]
+fn constant(expr: &crate::parser::ast::Expr) -> Option<crate::storage::row::record::Value> {
+    use crate::parser::ast::{ExprKind, Literal, UnaryOp};
+    use crate::storage::row::record::Value;
+
+    match &expr.kind {
+        ExprKind::Literal(literal) => Some(match literal {
+            Literal::Integer(i) => Value::Integer(*i),
+            Literal::Float(x, _) => Value::Real(*x),
+            Literal::Str(s) => Value::Text(s.as_str().into()),
+            Literal::Blob(b) => Value::Blob(b.as_slice().into()),
+            Literal::True => Value::Integer(1),
+            Literal::False => Value::Integer(0),
+            _ => return None,
+        }),
+        ExprKind::Unary { op, expr } => match (op, constant(expr)?) {
+            (UnaryOp::Plus, value) => Some(value),
+            (UnaryOp::Minus, Value::Integer(i)) => i.checked_neg().map(Value::Integer),
+            (UnaryOp::Minus, Value::Real(x)) => Some(Value::Real(-x)),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -367,12 +457,24 @@ pub struct IndexSchema {
     pub root_page: u32,
 }
 
+impl TableSchema {
+    /// Every `CREATE INDEX` and implicit index of the table, partial ones
+    /// included: for name lookups and storage bookkeeping, never for
+    /// reads.
+    pub fn all_indexes(&self) -> impl Iterator<Item = &IndexSchema> {
+        self.indexes.iter().chain(&self.partial_indexes)
+    }
+}
+
 impl IndexSchema {
-    /// Whether any key column sorts `DESC`: such an index is stored in an
-    /// order the ascending seek/range walks do not follow (#945).
+    /// Whether any key column sorts `DESC` or by a collation other than
+    /// `BINARY`: such an index is stored in an order the planner's
+    /// ascending byte-order walks do not follow (#945, #298).
     #[must_use]
-    pub fn has_desc(&self) -> bool {
-        self.columns.iter().any(|c| c.desc)
+    pub fn is_reordered(&self) -> bool {
+        self.columns
+            .iter()
+            .any(|c| c.desc || c.collation != crate::value::Collation::Binary)
     }
 }
 

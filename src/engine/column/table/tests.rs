@@ -601,7 +601,7 @@ fn flush_timing_invariance(kind: Kind) {
     let cases = std::env::var("DB_CORE_FLUSH_CASES")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(12u64);
+        .unwrap_or_else(|| crate::test_rng::cases(4, 12));
     let (queries, sort_keys): (&[&str], [&[&str]; 3]) = match kind {
         Kind::Lines => (&INVARIANCE_QUERIES, [&[], &["s"], &["k", "n"]]),
         Kind::Records => (&RECORD_INVARIANCE_QUERIES, [&[], &["kind"], &["u", "n"]]),
@@ -739,7 +739,7 @@ fn a_single_key_top_n_keeps_its_filter_columns_over_every_tier() {
             50,
         ),
     ];
-    for seed in 0..6u64 {
+    for seed in 0..crate::test_rng::cases(2, 6) {
         let mut rng = Rng::new(seed);
         let t = TempTable::new();
         let mut w = t.writer_with(TableOptions {

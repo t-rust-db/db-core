@@ -102,7 +102,7 @@ fn is_seekable_equality(schema: &TableSchema, expr: &Expr) -> bool {
             return true;
         }
         schema.indexes.iter().any(|idx| {
-            !idx.has_desc()
+            !idx.is_reordered()
                 && idx.unique
                 && idx.columns.len() == 1
                 && idx
@@ -293,6 +293,7 @@ mod tests {
             is_virtual: false,
             sql: String::new(),
             indexes,
+            partial_indexes: Vec::new(),
             rowid_alias: None,
         }
     }

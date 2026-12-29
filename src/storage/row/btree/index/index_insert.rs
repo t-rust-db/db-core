@@ -33,6 +33,7 @@ use crate::storage::row::btree::{
 use crate::storage::row::header::DatabaseHeader;
 use crate::storage::row::pager::Pager;
 use crate::storage::row::record::{encode_record, encode_varint, TextEncoding, Value};
+use crate::value::KeyOrder;
 
 /// Inserts one entry (`key`, a full record — indexed columns plus the
 /// referenced rowid for an ordinary secondary index, or the whole row for
@@ -58,7 +59,7 @@ pub fn insert_entry_ordered(
     root_page: u32,
     key: &[Value],
     encoding: TextEncoding,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let usable_size = header.usable_page_size();
     let (ancestors, leaf_page) =
@@ -162,7 +163,7 @@ fn insert_into_index_leaf(
     key: &[Value],
     payload: &[u8],
     encoding: TextEncoding,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let header_start = page1_header_start(leaf_page);
     let buf = pager.get_page_mut(leaf_page)?.clone();
@@ -659,7 +660,10 @@ mod tests {
         let page_size = 512u32;
         let (vfs, header) = minimal_index_db(page_size);
         let mut pager = Pager::open(&vfs, Path::new("/test.db"), page_size).unwrap();
-        let desc = [true];
+        let desc = [crate::value::KeyOrder {
+            desc: true,
+            collation: crate::value::Collation::Binary,
+        }];
         let n = 300i64;
         for i in 0..n {
             let k = (i * 97) % n;
@@ -684,7 +688,7 @@ mod tests {
         assert!(matches!(dup, Err(BtreeError::DuplicateKey)));
         let walk = |pager: &Pager| -> Vec<i64> {
             let mut c =
-                IndexCursor::new(pager, header.usable_page_size(), 1).with_desc(desc.to_vec());
+                IndexCursor::new(pager, header.usable_page_size(), 1).with_key_order(desc.to_vec());
             let mut out = Vec::new();
             let mut row = c.first().unwrap();
             while let Some(r) = row {
@@ -700,7 +704,8 @@ mod tests {
         assert_eq!(walk(&pager), expected);
         // seek: the first entry at or after 100 in index order is 100;
         // 100 + 0.5 lands on 100 as well (entries below it come first).
-        let mut c = IndexCursor::new(&pager, header.usable_page_size(), 1).with_desc(desc.to_vec());
+        let mut c =
+            IndexCursor::new(&pager, header.usable_page_size(), 1).with_key_order(desc.to_vec());
         let hit = c
             .seek(&[Value::Integer(100)], TextEncoding::Utf8)
             .unwrap()

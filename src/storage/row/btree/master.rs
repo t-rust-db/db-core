@@ -243,6 +243,24 @@ fn find_master_rootpage(
     Ok(None)
 }
 
+/// What each column of the table rooted at `root` reads in a row too short
+/// to hold it (#1086). Empty for a root no statement can add a column to, and
+/// without the SQL engine, which is what knows how to read `CREATE TABLE`.
+pub(crate) fn short_row_defaults_by_root<P: crate::storage::row::vfs::PageSource>(
+    source: P,
+    header: &DatabaseHeader,
+    root: u32,
+) -> Result<Vec<Value>, BtreeError> {
+    #[cfg(feature = "engine-row")]
+    if root > SQLITE_MASTER_ROOT_PAGE {
+        let sql = table_sql_by_root(source, header, root)?;
+        return Ok(sql.map_or_else(Vec::new, |sql| crate::schema::short_row_defaults(&sql)));
+    }
+    #[cfg(not(feature = "engine-row"))]
+    let _ = (source, header, root);
+    Ok(Vec::new())
+}
+
 /// The `CREATE TABLE` text of the table whose b-tree is rooted at `root`,
 /// read straight from `sqlite_master` (#722). A cursor factory uses it to
 /// learn the layout of a `WITHOUT ROWID` table from its root page alone.

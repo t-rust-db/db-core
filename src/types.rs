@@ -41,6 +41,30 @@ impl From<Literal> for Value {
     }
 }
 
+/// What a frame's offsets count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameUnit {
+    /// Rows.
+    Rows,
+    /// Distance between `ORDER BY` values.
+    Range,
+    /// Groups of peers.
+    Groups,
+}
+
+/// A frame's `EXCLUDE` clause.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameExclude {
+    /// `EXCLUDE NO OTHERS`.
+    NoOthers,
+    /// `EXCLUDE CURRENT ROW`.
+    CurrentRow,
+    /// `EXCLUDE GROUP`.
+    Group,
+    /// `EXCLUDE TIES`.
+    Ties,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

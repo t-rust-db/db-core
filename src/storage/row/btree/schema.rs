@@ -12,6 +12,7 @@ use super::{page1_header_start, write_leaf_page, BtreeError};
 use crate::storage::row::header::DatabaseHeader;
 use crate::storage::row::pager::Pager;
 use crate::storage::row::record::{decode_record, Value};
+use crate::value::KeyOrder;
 
 /// Allocates a page and initializes it as an empty table-b-tree leaf,
 /// returning its page number — the root of a brand-new `CREATE TABLE`.
@@ -67,7 +68,7 @@ pub fn populate_index_from_table_ordered(
     table_root_page: u32,
     index_root_page: u32,
     column_indices: &[usize],
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let encoding = header.text_encoding;
     // Collect every row's key up front rather than interleaving reads
@@ -77,6 +78,8 @@ pub fn populate_index_from_table_ordered(
     // interleaved against the same `&mut Pager`.
     let mut keys: Vec<Vec<Value>> = Vec::new();
     {
+        // Read once, and only if some row is too short for a key column.
+        let mut defaults: Option<Vec<Value>> = None;
         let mut cursor =
             crate::storage::row::btree::TableCursor::new(&*pager, header, table_root_page);
         let mut row = cursor.first_row()?;
@@ -86,8 +89,18 @@ pub fn populate_index_from_table_ordered(
             for &idx in column_indices {
                 key.push(if idx == crate::schema::INDEX_KEY_ROWID {
                     Value::Integer(r.rowid)
+                } else if let Some(value) = values.get(idx) {
+                    value.clone()
                 } else {
-                    values.get(idx).cloned().unwrap_or(Value::Null)
+                    let columns = match &defaults {
+                        Some(columns) => columns,
+                        None => defaults.insert(super::short_row_defaults_by_root(
+                            &*pager,
+                            header,
+                            table_root_page,
+                        )?),
+                    };
+                    columns.get(idx).cloned().unwrap_or(Value::Null)
                 });
             }
             key.push(Value::Integer(r.rowid));

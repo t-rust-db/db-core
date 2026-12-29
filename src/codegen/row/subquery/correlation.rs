@@ -9,12 +9,13 @@ use super::from_clause::resolve_subquery_schema;
 use super::scalar::{
     compile_scalar_subquery, materialize_in_literal_set, materialize_in_subquery_index,
 };
-use super::{select_id, HoistedSubquery};
+use super::{select_id, Comparison, HoistedSet, HoistedSubquery};
 use crate::codegen::row::expr::expr_affinity;
 use crate::codegen::row::select::CodegenError;
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{Emitter, RegAlloc, Scope};
 use crate::parser::ast::{BinaryOp, Expr, ExprKind, FunctionArgs, Literal, ResultColumn, Select};
+use crate::value::Collation;
 use crate::vm::row::Affinity;
 
 /// Whether `subselect` is correlated — references a column that isn't
@@ -168,6 +169,10 @@ pub(crate) fn is_comparison_op(op: BinaryOp) -> bool {
 /// (non-joined, single-table) `FROM` this pass can resolve, and it's
 /// not correlated against the enclosing query.
 pub(crate) fn subquery_hoistable(subquery: &Select, outer_scope: &Scope) -> bool {
+    // db-core#1103: a compound is judged over all of its arms.
+    if !subquery.compound.is_empty() {
+        return !super::outer::compound_is_correlated(subquery, outer_scope);
+    }
     let Ok(resolved) = resolve_subquery_schema(subquery, &outer_scope.catalog) else {
         return false;
     };
@@ -221,11 +226,20 @@ fn try_hoist_conjunct(
     conjunct: &Expr,
 ) -> Result<Option<(usize, HoistedSubquery)>, CodegenError> {
     match &conjunct.kind {
-        ExprKind::InSubquery { subquery, .. } if subquery_hoistable(subquery, outer_scope) => {
-            let eph_cursor = materialize_in_subquery_index(em, reg, outer_scope, subquery)?;
+        ExprKind::InSubquery {
+            expr: lhs,
+            subquery,
+            ..
+        } if subquery_hoistable(subquery, outer_scope) => {
+            let (eph_cursor, nonempty, comparison) =
+                materialize_in_subquery_index(em, reg, outer_scope, lhs, subquery)?;
             Ok(Some((
                 select_id(subquery),
-                HoistedSubquery::In { eph_cursor },
+                HoistedSubquery::In(HoistedSet {
+                    eph_cursor,
+                    nonempty: Some(nonempty),
+                    comparison,
+                }),
             )))
         }
         ExprKind::Binary { op, lhs, rhs } if is_comparison_op(*op) => {
@@ -256,7 +270,14 @@ fn try_hoist_conjunct(
             let eph_cursor = materialize_in_literal_set(em, reg, outer_scope, list)?;
             Ok(Some((
                 in_list_id(conjunct),
-                HoistedSubquery::In { eph_cursor },
+                HoistedSubquery::In(HoistedSet {
+                    eph_cursor,
+                    nonempty: None,
+                    comparison: Comparison {
+                        collation: Collation::Binary,
+                        affinity: Affinity::Blob,
+                    },
+                }),
             )))
         }
         _ => Ok(None),

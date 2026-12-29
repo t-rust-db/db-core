@@ -116,7 +116,11 @@ fn three_table_join_reports_one_row_per_table() {
             "SELECT * FROM eq_a, eq_b, eq_c \
              WHERE eq_a.k = eq_b.k AND eq_b.k = eq_c.k"
         ),
-        vec!["SCAN eq_a", "SCAN eq_b", "SCAN eq_c"]
+        vec![
+            "SCAN eq_a",
+            "SEARCH eq_b USING INDEX eq_b_k (k=?)",
+            "SCAN eq_c"
+        ]
     );
 }
 
@@ -127,11 +131,13 @@ fn left_right_and_full_join_report_from_clause_order() {
     let (_db, e) = seeded("outer-joins");
     for op in ["LEFT", "RIGHT", "FULL"] {
         let sql = format!("SELECT * FROM eq_a {op} JOIN eq_b ON eq_a.k = eq_b.k");
-        assert_eq!(
-            plan(&e, &sql),
-            vec!["SCAN eq_a", "SEARCH eq_b USING INDEX eq_b_k (k=?)"],
-            "{op}"
-        );
+        // A FULL JOIN runs two passes that both scan.
+        let inner = if op == "FULL" {
+            "SCAN eq_b"
+        } else {
+            "SEARCH eq_b USING INDEX eq_b_k (k=?)"
+        };
+        assert_eq!(plan(&e, &sql), vec!["SCAN eq_a", inner], "{op}");
     }
 }
 

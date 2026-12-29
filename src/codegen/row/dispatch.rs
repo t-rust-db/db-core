@@ -18,7 +18,7 @@ use crate::parser::row::error::{
     parse_create_view, parse_delete, parse_drop_index, parse_drop_table, parse_drop_view,
     parse_explain, parse_insert, parse_pragma, parse_rollback, parse_select, parse_update,
 };
-use crate::vm::row::{Instruction, Opcode, Program, P4};
+use crate::vm::row::{Instruction, Opcode, Program, OPFLAG_P2ISREG, P4};
 
 use super::stmt::insert::compile_insert_with_catalog;
 use super::{
@@ -157,7 +157,8 @@ pub fn leading_keywords(sql: &str) -> Vec<String> {
 /// can return.
 const DISPATCH_WORDS: &[&str] = &[
     "ANALYZE", "BEGIN", "COMMIT", "CREATE", "DELETE", "DROP", "END", "EXPLAIN", "INDEX", "INSERT",
-    "PRAGMA", "ROLLBACK", "SELECT", "TABLE", "UNIQUE", "UPDATE", "VIEW", "WITH",
+    "PRAGMA", "REPLACE", "ROLLBACK", "SELECT", "TABLE", "UNIQUE", "UPDATE", "VALUES", "VIEW",
+    "WITH",
 ];
 
 /// `word`'s canonical uppercase spelling if it's one of the statement
@@ -195,7 +196,7 @@ fn parse_error<T: std::fmt::Debug>(other: ParseOutcome<T>) -> DispatchError {
 fn name_taken(name: &str, schemas: &[TableSchema], views: &[ViewSchema]) -> Option<DispatchError> {
     if schemas
         .iter()
-        .flat_map(|s| &s.indexes)
+        .flat_map(TableSchema::all_indexes)
         .any(|idx| idx.name.eq_ignore_ascii_case(name))
     {
         return Some(DispatchError::NameTakenByOtherKind {
@@ -346,7 +347,7 @@ fn dispatch_delete(
 
 /// `INSERT` (also led by `WITH`, #939): resolves the SELECT source's
 /// tables (after WITH/view expansion), then compiles.
-fn dispatch_insert(
+pub(crate) fn dispatch_insert(
     mut insert: Insert,
     schemas: &[TableSchema],
     views: &[ViewSchema],
@@ -440,7 +441,7 @@ fn dispatch_create_index(
             }
             let exists = schemas
                 .iter()
-                .flat_map(|s| &s.indexes)
+                .flat_map(TableSchema::all_indexes)
                 .any(|idx| idx.name.eq_ignore_ascii_case(&ci.name));
             if exists {
                 if ci.if_not_exists {
@@ -518,7 +519,7 @@ fn dispatch_drop_index(sql: &str, schemas: &[TableSchema]) -> Result<Program, Di
         ParseOutcome::Accepted(di) => {
             let root_page = schemas
                 .iter()
-                .flat_map(|s| &s.indexes)
+                .flat_map(TableSchema::all_indexes)
                 .find(|idx| idx.name.eq_ignore_ascii_case(&di.name))
                 .map(|idx| idx.root_page);
             match root_page {
@@ -546,6 +547,52 @@ fn no_op_program() -> Program {
     em.finish()
 }
 
+/// Refuses a `program` that touches a table whose stored `CREATE TABLE`
+/// text the parser cannot read (#1067). The rowid alias, implicit indexes
+/// and `WITHOUT ROWID` layout all come from that text, so running anyway
+/// returns wrong rows and leaves index entries behind.
+fn reject_unreadable_tables(
+    program: Program,
+    schemas: &[TableSchema],
+) -> Result<Program, DispatchError> {
+    for schema in schemas {
+        if !program.instructions.iter().any(|i| touches(i, schema)) {
+            continue;
+        }
+        if let Some(reason) = schema.unreadable_definition() {
+            return Err(CodegenError::Unsupported { reason }.into());
+        }
+    }
+    Ok(program)
+}
+
+/// Whether `instruction` reads or writes `schema`'s table or an index on it.
+fn touches(instruction: &Instruction, schema: &TableSchema) -> bool {
+    let root_of = |page: i32, database: i32| {
+        database == schema.database_p3()
+            && u32::try_from(page).is_ok_and(|page| {
+                page == schema.root_page || schema.all_indexes().any(|i| i.root_page == page)
+            })
+    };
+    match instruction.opcode {
+        Opcode::OpenRead | Opcode::OpenWrite if instruction.p5 & OPFLAG_P2ISREG == 0 => {
+            root_of(instruction.p2, instruction.p3)
+        }
+        Opcode::Count => root_of(instruction.p1, instruction.p3),
+        _ => match &instruction.p4 {
+            P4::DropTable { name, .. } => name.eq_ignore_ascii_case(&schema.name),
+            P4::CreateIndex { table_name, .. } => table_name.eq_ignore_ascii_case(&schema.name),
+            P4::DropIndex { name, .. } => schema
+                .all_indexes()
+                .any(|i| i.name.eq_ignore_ascii_case(name)),
+            P4::Analyze { targets } => targets
+                .iter()
+                .any(|t| t.table_name.eq_ignore_ascii_case(&schema.name)),
+            _ => false,
+        },
+    }
+}
+
 /// Parses `sql`, picks the compiler for its leading keyword(s), and
 /// compiles it against `schemas` — the `exec <file> "<SQL>"` CLI
 /// subcommand's core (#215's write-path CLI surface), shared by any
@@ -553,6 +600,15 @@ fn no_op_program() -> Program {
 /// TABLE/CREATE INDEX/DROP TABLE/DROP INDEX statement against a known
 /// catalog.
 pub fn compile_statement(
+    sql: &str,
+    schemas: &[TableSchema],
+    views: &[ViewSchema],
+) -> Result<Program, DispatchError> {
+    let program = dispatch_statement(sql, schemas, views)?;
+    reject_unreadable_tables(program, schemas)
+}
+
+fn dispatch_statement(
     sql: &str,
     schemas: &[TableSchema],
     views: &[ViewSchema],
@@ -598,7 +654,7 @@ pub fn compile_statement(
                             Vec::new()
                         } else if schemas
                             .iter()
-                            .flat_map(|s| &s.indexes)
+                            .flat_map(TableSchema::all_indexes)
                             .any(|idx| idx.name.eq_ignore_ascii_case(name))
                         {
                             // Real SQLite also accepts `ANALYZE index-name`
@@ -629,7 +685,7 @@ pub fn compile_statement(
         // [`explain_select_statement`], and `compile_statement` covers the
         // whole statement vocabulary as a library entry point. `WITH` is a
         // `SELECT`'s CTE prefix (only `Select` carries a `with_clause`).
-        "SELECT" | "WITH" => match parse_select(sql) {
+        "SELECT" | "VALUES" | "WITH" => match parse_select(sql) {
             ParseOutcome::Accepted(select) => {
                 compile_select_statement(&select, schemas, views, &HashMap::new())
             }
@@ -666,7 +722,7 @@ pub fn compile_statement(
             }
             other => Err(parse_error(other)),
         },
-        "INSERT" => match parse_insert(sql) {
+        "INSERT" | "REPLACE" => match parse_insert(sql) {
             ParseOutcome::Accepted(insert) => dispatch_insert(*insert, schemas, views),
             other => Err(parse_error(other)),
         },
@@ -748,6 +804,16 @@ pub fn compile_select_statement(
     views: &[ViewSchema],
     stats_by_table: &HashMap<String, Stats>,
 ) -> Result<Program, DispatchError> {
+    let program = select_program(select, schemas, views, stats_by_table)?;
+    reject_unreadable_tables(program, schemas)
+}
+
+fn select_program(
+    select: &Select,
+    schemas: &[TableSchema],
+    views: &[ViewSchema],
+    stats_by_table: &HashMap<String, Stats>,
+) -> Result<Program, DispatchError> {
     let select = rewrite_select(select, views)?;
     // #940: a FROM-less core with WHERE, a compound, … reads one row.
     let select = super::select::with_one_row_sources(&select).into_owned();
@@ -762,7 +828,20 @@ pub fn compile_select_statement(
     };
     let schema = resolve_table(&from.first)?;
 
-    let program = if !select.compound.is_empty() {
+    let mut from_schemas = vec![schema.clone()];
+    for join in &from.joins {
+        from_schemas.push(resolve_table(&join.table)?);
+    }
+    let aliased = super::subquery::resolve_where_aliases(&select, &from_schemas)?;
+    let select = aliased.as_ref().unwrap_or(&select);
+    let Some(from) = &select.from else {
+        return Err(CodegenError::NoFromClause.into());
+    };
+
+    let program = if select.compound.is_empty() && super::select::window::select_has_window(select)
+    {
+        super::select::window::compile_windowed_select(select, &from_schemas, schemas)?
+    } else if !select.compound.is_empty() {
         let mut arm_schemas = Vec::with_capacity(select.compound.len());
         for arm in &select.compound {
             let Some(arm_from) = &arm.from else {
@@ -770,19 +849,15 @@ pub fn compile_select_statement(
             };
             arm_schemas.push(resolve_table(&arm_from.first)?);
         }
-        compile_select_compound(&select, &schema, &arm_schemas, schemas)?
+        compile_select_compound(select, &schema, &arm_schemas, schemas)?
     } else if from.joins.is_empty() {
         let stats = stats_by_table
             .get(&schema.name)
             .cloned()
             .unwrap_or_default();
-        compile_select_with_catalog_and_stats(&select, &schema, schemas, &stats)?
+        compile_select_with_catalog_and_stats(select, &schema, schemas, &stats)?
     } else {
-        let mut joined_schemas = vec![schema];
-        for join in &from.joins {
-            joined_schemas.push(resolve_table(&join.table)?);
-        }
-        compile_select_joined(&select, &joined_schemas, schemas, stats_by_table)?
+        compile_select_joined(select, &from_schemas, schemas, stats_by_table)?
     };
     Ok(program)
 }

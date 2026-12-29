@@ -576,7 +576,7 @@ fn a_record_table_is_read_incrementally() {
 /// seals, flushes and compactions always holds what a fresh open does.
 #[test]
 fn a_reader_refreshed_at_random_points_matches_a_fresh_open() {
-    for seed in 1..=3u64 {
+    for seed in 1..=crate::test_rng::cases(1, 3) {
         let t = TempTable::new();
         let mut rng = crate::test_rng::Rng::new(seed);
         let mut w = TableWriter::open(

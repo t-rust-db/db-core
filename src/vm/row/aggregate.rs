@@ -32,11 +32,15 @@ pub enum AggregateError {
     /// `integer overflow`, even when later rows bring the total back in
     /// range. A REAL input after the overflow makes the sum REAL instead.
     IntegerOverflow,
+    /// A window function's argument is out of its range, with sqlite3's
+    /// message.
+    Argument(&'static str),
 }
 
 impl std::fmt::Display for AggregateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Argument(message) => f.write_str(message),
             AggregateError::Unknown { name } => write!(f, "no such aggregate function: {name}"),
             AggregateError::IntegerOverflow => write!(f, "integer overflow"),
         }
@@ -46,16 +50,22 @@ impl std::fmt::Display for AggregateError {
 impl std::error::Error for AggregateError {}
 
 /// `sum()`/`avg()`'s per-row argument, normalized to `Integer`/`Real`
-/// (`None` for a missing/`NULL` arg, which the caller skips). A
-/// TEXT/BLOB argument is coerced via its longest numeric prefix -- the
-/// same rule `CAST(x AS NUMERIC)` applies -- so a non-numeric-looking
-/// string becomes `0` rather than being skipped like a `NULL` argument.
+/// (`None` for a missing/`NULL` arg, which the caller skips). As sqlite3
+/// does, TEXT that is a number in full keeps that number's type; any other
+/// TEXT, and every BLOB, adds its longest numeric prefix as a REAL.
 fn numeric_arg(arg: Option<&Value>) -> Option<Value> {
+    let approximate = |text: &str| match coerce_text_to_numeric(text) {
+        #[allow(clippy::cast_precision_loss)]
+        Value::Integer(i) => Value::Real(i as f64),
+        other => other,
+    };
     match arg {
         None | Some(Value::Null) => None,
         Some(v @ (Value::Integer(_) | Value::Real(_))) => Some(v.clone()),
-        Some(Value::Text(s)) => Some(coerce_text_to_numeric(s)),
-        Some(Value::Blob(b)) => Some(coerce_text_to_numeric(&String::from_utf8_lossy(b))),
+        Some(Value::Text(s)) => {
+            Some(crate::coerce::numeric_text(s).unwrap_or_else(|| approximate(s)))
+        }
+        Some(Value::Blob(b)) => Some(approximate(&String::from_utf8_lossy(b))),
     }
 }
 
@@ -109,13 +119,17 @@ pub enum AggState {
     /// `max(x)`: see `Min` -- the same running extremum, keeping the
     /// largest value seen so far instead of the smallest.
     Max(Option<Value>),
+    /// `group_concat(x[, sep])`/`string_agg(x, sep)`: the text joined so
+    /// far, `None` until a non-NULL `x` is seen.
+    Concat(Option<String>),
 }
 
 impl AggState {
     fn initial(name: &str) -> Result<Self, AggregateError> {
         match name.to_ascii_lowercase().as_str() {
             "count" => Ok(AggState::Count(0)),
-            "sum" => Ok(AggState::Sum {
+            // `total` accumulates as `sum` does and differs in `finalize`.
+            "sum" | "total" => Ok(AggState::Sum {
                 int_total: 0,
                 real_total: 0.0,
                 saw_real: false,
@@ -130,10 +144,25 @@ impl AggState {
             }),
             "min" => Ok(AggState::Min(None)),
             "max" => Ok(AggState::Max(None)),
+            "group_concat" | "string_agg" => Ok(AggState::Concat(None)),
             other => Err(AggregateError::Unknown {
                 name: other.to_string(),
             }),
         }
+    }
+}
+
+/// Whether stepping `arg` makes its row the one a plain column beside this
+/// `min`/`max` is read from: a new extremum, or no extremum so far.
+pub(super) fn takes_row(state: Option<&AggState>, arg: &Value, collation: Collation) -> bool {
+    let (current, wanted) = match state {
+        Some(AggState::Min(current)) => (current, Ordering::Less),
+        Some(AggState::Max(current)) => (current, Ordering::Greater),
+        _ => return true,
+    };
+    match current {
+        None => true,
+        Some(best) => !matches!(arg, Value::Null) && compare(arg, best, collation) == wanted,
     }
 }
 
@@ -153,6 +182,25 @@ pub fn step(
         None => AggState::initial(name)?,
     };
     match &mut state {
+        AggState::Concat(joined) => match args.first() {
+            None | Some(Value::Null) => {}
+            Some(value) => {
+                let text = crate::functions::as_text(value);
+                match joined {
+                    // The separator is the one on the row being appended.
+                    Some(joined) => {
+                        match args.get(1) {
+                            None => joined.push(','),
+                            Some(separator) => {
+                                joined.push_str(&crate::functions::as_text(separator));
+                            }
+                        }
+                        joined.push_str(&text);
+                    }
+                    None => *joined = Some(text),
+                }
+            }
+        },
         AggState::Count(n) => {
             if args.first().is_none_or(|v| !matches!(v, Value::Null)) {
                 *n = n.saturating_add(1);
@@ -258,12 +306,16 @@ pub fn finalize(name: &str, state: Option<&AggState>) -> Result<Value, Aggregate
     match state {
         None => match name.to_ascii_lowercase().as_str() {
             "count" => Ok(Value::Integer(0)),
-            "sum" | "avg" | "min" | "max" => Ok(Value::Null),
+            "sum" | "avg" | "min" | "max" | "group_concat" | "string_agg" => Ok(Value::Null),
+            "total" => Ok(Value::Real(0.0)),
             other => Err(AggregateError::Unknown {
                 name: other.to_string(),
             }),
         },
         Some(AggState::Count(n)) => Ok(Value::Integer(*n)),
+        Some(AggState::Concat(joined)) => Ok(joined
+            .as_deref()
+            .map_or(Value::Null, |text| Value::Text(text.into()))),
         Some(AggState::Sum {
             int_total,
             real_total,
@@ -271,6 +323,12 @@ pub fn finalize(name: &str, state: Option<&AggState>) -> Result<Value, Aggregate
             saw_any,
             overflowed,
         }) => {
+            // `total()` is always REAL, 0.0 over no rows, and never overflows.
+            if name.eq_ignore_ascii_case("total") {
+                #[allow(clippy::cast_precision_loss)]
+                let total = *real_total + *int_total as f64;
+                return Ok(Value::Real(total));
+            }
             if !saw_any {
                 return Ok(Value::Null);
             }
