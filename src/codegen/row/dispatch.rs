@@ -828,6 +828,16 @@ fn select_program(
     };
     let schema = resolve_table(&from.first)?;
 
+    let mut from_schemas = vec![schema.clone()];
+    for join in &from.joins {
+        from_schemas.push(resolve_table(&join.table)?);
+    }
+    let aliased = super::subquery::resolve_where_aliases(&select, &from_schemas)?;
+    let select = aliased.as_ref().unwrap_or(&select);
+    let Some(from) = &select.from else {
+        return Err(CodegenError::NoFromClause.into());
+    };
+
     let program = if !select.compound.is_empty() {
         let mut arm_schemas = Vec::with_capacity(select.compound.len());
         for arm in &select.compound {
@@ -836,19 +846,15 @@ fn select_program(
             };
             arm_schemas.push(resolve_table(&arm_from.first)?);
         }
-        compile_select_compound(&select, &schema, &arm_schemas, schemas)?
+        compile_select_compound(select, &schema, &arm_schemas, schemas)?
     } else if from.joins.is_empty() {
         let stats = stats_by_table
             .get(&schema.name)
             .cloned()
             .unwrap_or_default();
-        compile_select_with_catalog_and_stats(&select, &schema, schemas, &stats)?
+        compile_select_with_catalog_and_stats(select, &schema, schemas, &stats)?
     } else {
-        let mut joined_schemas = vec![schema];
-        for join in &from.joins {
-            joined_schemas.push(resolve_table(&join.table)?);
-        }
-        compile_select_joined(&select, &joined_schemas, schemas, stats_by_table)?
+        compile_select_joined(select, &from_schemas, schemas, stats_by_table)?
     };
     Ok(program)
 }

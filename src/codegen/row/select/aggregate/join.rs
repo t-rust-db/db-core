@@ -1,5 +1,6 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
+use super::super::join_full::{emit_full_join_sort_row, scan_full_join, FullScan};
 use super::super::join_access::{
     compile_join_level_for_sort, joined_column_offset, joined_width, named_result_column,
     resolve_scope_column, JoinOrderPlan, NamedColumn,
@@ -59,6 +60,8 @@ pub(crate) fn compile_joined_grouped_scan<F>(
     distinct_cursor: Option<i32>,
     end_label: Label,
     implicit_group: bool,
+    // `Some` for a `FULL JOIN`, whose rows come from its own two passes.
+    full: Option<&FullScan>,
     sink: &mut F,
 ) -> Result<(), CodegenError>
 where
@@ -174,27 +177,50 @@ where
         0,
         P4::None,
     ));
-    let mut null_mask = vec![false; exec_bindings.len()];
-    let mut matched_regs: Vec<Option<i32>> = vec![None; exec_bindings.len()];
-    compile_join_level_for_sort(
-        em,
-        reg,
-        select,
-        exec_bindings,
-        orig_bindings,
-        pos_of,
-        levels,
-        dedup_star,
-        &mut null_mask,
-        &mut matched_regs,
-        0,
-        catalog,
-        &order_by_plans,
-        sort_cursor,
-        sorter_open_addr,
-        None,
-        None,
-    )?;
+    if let Some(full) = full {
+        scan_full_join(
+            em,
+            reg,
+            exec_bindings,
+            dedup_star,
+            catalog,
+            full,
+            &mut |em, reg, scope| {
+                emit_full_join_sort_row(
+                    em,
+                    reg,
+                    select,
+                    scope,
+                    sort_cursor,
+                    sorter_open_addr,
+                    &order_by_plans,
+                    None,
+                )
+            },
+        )?;
+    } else {
+        let mut null_mask = vec![false; exec_bindings.len()];
+        let mut matched_regs: Vec<Option<i32>> = vec![None; exec_bindings.len()];
+        compile_join_level_for_sort(
+            em,
+            reg,
+            select,
+            exec_bindings,
+            orig_bindings,
+            pos_of,
+            levels,
+            dedup_star,
+            &mut null_mask,
+            &mut matched_regs,
+            0,
+            catalog,
+            &order_by_plans,
+            sort_cursor,
+            sorter_open_addr,
+            None,
+            None,
+        )?;
+    }
 
     let sort_addr = em.emit(Instruction::new(Opcode::SorterSort, sort_cursor, 0, 0));
     let empty_sorter_target = if implicit_group {

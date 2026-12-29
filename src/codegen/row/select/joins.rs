@@ -520,6 +520,7 @@ where
             distinct_cursor,
             end_label,
             implicit_group,
+            None,
             sink,
         );
     }

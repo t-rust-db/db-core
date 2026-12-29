@@ -41,6 +41,7 @@
 //! [`memoize`] (#314's per-probe-value memoization cache for correlated
 //! scalar subqueries).
 
+mod alias;
 mod correlation;
 mod cte;
 mod flatten;
@@ -61,6 +62,7 @@ pub use cte::expand_with_clause;
 pub use flatten::flatten_from_subqueries;
 pub use from_clause::resolve_from_table_schema;
 pub use pushdown::push_down_where_predicates;
+pub(crate) use alias::resolve_where_aliases;
 pub(crate) use using::coalesce_shared_columns;
 pub(crate) use views::reject_unparsable_view_refs;
 pub use views::{resolve_views, ExpandViews, ResolvedView};
