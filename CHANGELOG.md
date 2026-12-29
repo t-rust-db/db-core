@@ -4,6 +4,20 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.249.0] - 2026-12-29
+
+### Added
+- Row engine window functions: `ROWS`, `RANGE` and `GROUPS` frames with `EXCLUDE`, named windows and base-window references. The column dialect still refuses frames.
+- `RETURNING`, and `UPDATE ... FROM`.
+- Aggregates over `FULL JOIN`, and a result alias in `WHERE`.
+- A statement matrix for the row engine, with expected results written by `sqlite3`.
+
+### Fixed
+- The answers that differed from sqlite3 in that matrix, including the join key lost by `SELECT *` over `RIGHT`/`FULL JOIN ... USING` (#1096).
+
+### Changed
+- Public API: window frame types and `WindowDef.frame`, a new opcode and P4 variant, `AggregateError::Argument`, and a `returning` field. These may break code that builds or matches these types.
+
 ## [0.248.2] - 2026-12-29
 
 ### Fixed
