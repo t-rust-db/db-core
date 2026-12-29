@@ -4,6 +4,13 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.248.2] - 2026-12-29
+
+### Fixed
+- `IN` and `NOT IN` over a subquery apply collation and type affinity as sqlite3 does (#1105).
+- The arms of a compound subquery can read the outer row (#1103).
+- The tiered-writer crash test no longer fails when its random kills miss a phase (#1080).
+
 ## [0.248.1] - 2026-12-28
 
 ### Fixed
