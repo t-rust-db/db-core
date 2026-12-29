@@ -23,8 +23,8 @@
 #       (not a pull_request push, no BEFORE, a fetch or API error, the job
 #       not green on BEFORE) is `skip=false`, a full run.
 #
-# merge_group and push events never skip, so the merge queue still tests
-# every merge commit in full.
+# merge_group and push events never skip here; a queue entry identical to its
+# tested PR head is skipped by tools/ci_same_tree.sh instead.
 set -euo pipefail
 
 # The files a release commit may touch. Anything else is a full run.
