@@ -329,8 +329,34 @@ pub(crate) fn compare_serial_value(
             return Ok(text.as_bytes().cmp(other.as_bytes()));
         }
     }
+    // An integer key, the common case, needs no `Value`: every `values`
+    // orders two integers numerically.
+    if let Value::Integer(other) = other {
+        if let Some(own) = integer_at(serial_type, buf, pos)? {
+            return Ok(own.cmp(other));
+        }
+    }
     let (value, _) = decode_serial_value(serial_type, buf, pos, encoding)?;
     Ok(values(&value, other))
+}
+
+/// The body of an integer serial type, `None` for every other type.
+#[inline]
+fn integer_at(serial_type: u64, buf: &[u8], pos: usize) -> Result<Option<i64>, RecordError> {
+    let width = match serial_type {
+        1..=4 => serial_type_len(serial_type),
+        5 => 6,
+        6 => 8,
+        8 => return Ok(Some(0)),
+        9 => return Ok(Some(1)),
+        _ => return Ok(None),
+    };
+    let bytes = take(buf, pos, width)?;
+    let negative = bytes.first().is_some_and(|b| b & 0x80 != 0);
+    let sign = if negative { -1i64 } else { 0 };
+    Ok(Some(
+        bytes.iter().fold(sign, |v, &b| (v << 8) | i64::from(b)),
+    ))
 }
 
 /// How the key record `payload` orders against `target`, column `i` reversed
@@ -545,6 +571,40 @@ fn decode_utf16(bytes: &[u8], unit_from_bytes: fn([u8; 2]) -> u16) -> Result<Str
 #[allow(clippy::arithmetic_side_effects)]
 mod tests {
     use super::*;
+
+    /// The integer path of `compare_serial_value` (#1099) orders as
+    /// decoding does, and fails on a short body with the same error.
+    #[test]
+    fn integer_comparison_agrees_with_decoding_also_on_a_short_body() {
+        use crate::value::Collation;
+
+        let body = [0x80, 1, 2, 3, 4, 5, 6, 7];
+        let other = Value::Integer(-3);
+        for serial_type in 0..=11 {
+            for len in 0..=body.len() {
+                let buf = &body[..len];
+                let compared = compare_serial_value(
+                    serial_type,
+                    buf,
+                    0,
+                    TextEncoding::Utf8,
+                    &other,
+                    |a, b| crate::compare::compare(a, b, Collation::Binary),
+                );
+                let decoded = decode_serial_value(serial_type, buf, 0, TextEncoding::Utf8);
+                match (compared, decoded) {
+                    (Ok(c), Ok((v, _))) => {
+                        assert_eq!(c, crate::compare::compare(&v, &other, Collation::Binary))
+                    }
+                    (compared, decoded) => assert_eq!(
+                        format!("{:?}", compared.err()),
+                        format!("{:?}", decoded.err()),
+                        "serial type {serial_type}, {len} bytes"
+                    ),
+                }
+            }
+        }
+    }
 
     /// The table-driven `serial_type_len` (#525) agrees with the match it
     /// replaced, for every small serial type and at the u64 extremes.

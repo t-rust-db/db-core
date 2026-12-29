@@ -21,8 +21,15 @@
 //! binary-searching each level's cell array rather than scanning linearly
 //! from the first entry.
 
+#![allow(
+    clippy::unnecessary_lazy_evaluations,
+    reason = "an eager `ok_or` builds and drops a `BtreeError` on every cell read (#1099)"
+)]
+
 use std::cmp::Ordering;
 use std::rc::Rc;
+
+use crate::compare::compare_int_real;
 
 use super::{
     cell_ptr_offset, local_payload_size, page1_header_start, read_cell_pointer, read_num_cells,
@@ -489,10 +496,12 @@ pub(super) fn decode_payload_len(
     offset: usize,
     page_num: u32,
 ) -> Result<(u64, usize), BtreeError> {
-    let cell = page.get(offset..).ok_or(BtreeError::InvalidCellPointer {
-        page_num,
-        index: offset,
-    })?;
+    let cell = page
+        .get(offset..)
+        .ok_or_else(|| BtreeError::InvalidCellPointer {
+            page_num,
+            index: offset,
+        })?;
     let (payload_len, n1) =
         decode_varint(cell).map_err(|source| BtreeError::InvalidCellVarint { page_num, source })?;
     Ok((payload_len, offset.saturating_add(n1)))
@@ -518,12 +527,10 @@ pub(super) fn compare_values(a: &Value, b: &Value) -> Ordering {
         (Value::Null, Value::Null) => Ordering::Equal,
         (Value::Integer(x), Value::Integer(y)) => x.cmp(y),
         (Value::Real(x), Value::Real(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
-        (Value::Integer(x), Value::Real(y)) => {
-            (*x as f64).partial_cmp(y).unwrap_or(Ordering::Equal)
-        }
-        (Value::Real(x), Value::Integer(y)) => {
-            x.partial_cmp(&(*y as f64)).unwrap_or(Ordering::Equal)
-        }
+        // Exact: through `f64`, 2^53 + 1 ties with 2^53.0 and the index
+        // ends up out of order for sqlite3.
+        (Value::Integer(x), Value::Real(y)) => compare_int_real(*x, *y),
+        (Value::Real(x), Value::Integer(y)) => compare_int_real(*y, *x).reverse(),
         (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),
         (Value::Blob(x), Value::Blob(y)) => x.cmp(y),
         _ => Ordering::Equal, // unreachable: value_rank already separated these
@@ -653,7 +660,7 @@ fn decode_value_cell(
         .saturating_add(if has_overflow { 4 } else { 0 });
     let cell_bytes = buf
         .get(value_start..cell_end)
-        .ok_or(BtreeError::PayloadTooShort { page_num })?
+        .ok_or_else(|| BtreeError::PayloadTooShort { page_num })?
         .to_vec();
     let payload = reassemble_payload(
         source,
@@ -932,6 +939,18 @@ mod tests {
             Value::Integer(7),
             Value::Real(7.0),
             Value::Real(7.5),
+            // One per integer serial type, then where `f64` stops being exact.
+            Value::Integer(0),
+            Value::Integer(-300),
+            Value::Integer(-70_000),
+            Value::Integer(1 << 30),
+            Value::Integer(-(1 << 40)),
+            Value::Integer(i64::MIN),
+            Value::Integer(i64::MAX),
+            Value::Integer((1 << 53) + 1),
+            Value::Integer(1 << 53),
+            Value::Real(9_007_199_254_740_992.0),
+            Value::Real(9_223_372_036_854_775_808.0),
             Value::Text("".into()),
             Value::Text("kind".into()),
             Value::Text("kindé".into()),

@@ -93,6 +93,11 @@ path = "tests/unit/index_delete_test.rs"
 required-features = ["engine-row"]
 
 [[test]]
+name = "unit_index_numeric_key"
+path = "tests/unit/index_numeric_key_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
 name = "unit_index_desc"
 path = "tests/unit/index_desc_test.rs"
 required-features = ["engine-row"]
