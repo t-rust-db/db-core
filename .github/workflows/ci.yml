@@ -332,9 +332,9 @@ jobs:
       checks: read
     steps:
       - uses: actions/checkout@v4
-      # #880: a push that only bumps the release version and CHANGELOG
+      # #880: a release commit (version bump and CHANGELOG only)
       # (`/merge`'s release commit) cannot change this job's result, and the
-      # same job already passed on the previous head: skip the rest, still
+      # same job already passed on what it sits on: skip the rest, still
       # reporting green (the merge queue waits on this check). Fails open;
       # merge_group and push are not skipped here. See the script's header.
       - name: Skip if this push only bumps the release version
@@ -343,6 +343,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -383,9 +384,9 @@ jobs:
         with:
           path: db-core
           fetch-depth: 0
-      # #880: a push that only bumps the release version and CHANGELOG
+      # #880: a release commit (version bump and CHANGELOG only)
       # (`/merge`'s release commit) cannot change this job's result, and the
-      # same job already passed on the previous head: skip the rest, still
+      # same job already passed on what it sits on: skip the rest, still
       # reporting green (the merge queue waits on this check). Fails open;
       # merge_group and push are not skipped here. See the script's header.
       - name: Skip if this push only bumps the release version
@@ -395,6 +396,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -499,9 +501,9 @@ jobs:
       checks: read
     steps:
       - uses: actions/checkout@v4
-      # #880: a push that only bumps the release version and CHANGELOG
+      # #880: a release commit (version bump and CHANGELOG only)
       # (`/merge`'s release commit) cannot change this job's result, and the
-      # same job already passed on the previous head: skip the rest, still
+      # same job already passed on what it sits on: skip the rest, still
       # reporting green (the merge queue waits on this check). Fails open;
       # merge_group and push are not skipped here. See the script's header.
       - name: Skip if this push only bumps the release version
@@ -510,6 +512,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
