@@ -240,6 +240,7 @@ mod order_by;
 mod post_group;
 mod projection;
 mod range_scan;
+pub(crate) mod window;
 
 pub use entry::{
     compile_select, compile_select_compound, compile_select_with_catalog,

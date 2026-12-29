@@ -746,7 +746,7 @@ fn render_window_def(def: &WindowDef) -> String {
     let partition_by: Vec<String> = def.partition_by.iter().map(render_expr).collect();
     let order_by: Vec<String> = def.order_by.iter().map(render_ordering_term).collect();
     format!(
-        "WindowDef {{ partition_by: vec![{}], order_by: vec![{}] }}",
+        "WindowDef {{ partition_by: vec![{}], order_by: vec![{}], frame: None }}",
         partition_by.join(", "),
         order_by.join(", ")
     )

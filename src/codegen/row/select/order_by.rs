@@ -419,8 +419,9 @@ pub(super) fn order_by_target_for_expr(
 pub(super) fn resolve_compound_order_by(
     first: &Select,
     first_schema: &TableSchema,
-    output_names: &[String],
+    output: &TableSchema,
 ) -> Result<Vec<OrderByPlan>, CodegenError> {
+    let output_names = &output.columns;
     let entries = order_by_entries(first, first_schema);
     let not_a_column = || CodegenError::Unsupported {
         reason: "ORDER BY on a UNION compound SELECT only supports an output column name \
@@ -475,7 +476,9 @@ pub(super) fn resolve_compound_order_by(
         plans.push(OrderByPlan {
             target: OrderByTarget::Column(index),
             descending,
-            collation: collation_of(&term.expr).unwrap_or(Collation::Binary),
+            collation: collation_of(&term.expr)
+                .or_else(|| output.column_collations.get(index).copied())
+                .unwrap_or_default(),
             nulls_first: term
                 .nulls_last
                 .map_or(!descending, |nulls_last| !nulls_last),

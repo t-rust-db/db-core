@@ -828,6 +828,8 @@ fn compound_arm_as_select(arm: &CompoundSelect) -> Select {
 fn compound_op_label(op: CompoundOp) -> &'static str {
     match op {
         CompoundOp::Union => "UNION USING TEMP B-TREE",
+        CompoundOp::Intersect => "INTERSECT USING TEMP B-TREE",
+        CompoundOp::Except => "EXCEPT USING TEMP B-TREE",
         CompoundOp::UnionAll => "UNION ALL",
     }
 }

@@ -862,6 +862,12 @@ fn window_spec(
         PlanError::UnsupportedSelectItem(format!("unknown window function {name}"))
     })?;
 
+    if window_def.frame.is_some() {
+        return Err(PlanError::UnsupportedSelectItem(
+            "window frames (ROWS/RANGE/GROUPS) are not supported here".into(),
+        ));
+    }
+
     let (arg, offset) = match (func.is_niladic(), args) {
         (true, FunctionArgs::List(list)) if list.is_empty() => (None, None),
         (true, _) => {

@@ -1414,6 +1414,7 @@ fn step(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> 
         | Opcode::SeekRowid
         | Opcode::NullRow
         | Opcode::Sequence
+        | Opcode::Window
         | Opcode::Count
         | Opcode::AutoIndexInsert
         | Opcode::AutoIndexSeek
@@ -2908,7 +2909,7 @@ mod tests {
                     sql: "CREATE INDEX idx ON t(a)".to_string(),
                     column_indices: vec![0],
                     unique: false,
-                    desc: vec![false],
+                    desc: vec![crate::value::KeyOrder::default()],
                     root_reg: None,
                 },
             ),
@@ -3768,7 +3769,7 @@ mod tests {
 
     #[test]
     fn opcode_all_is_sqlite_rs_harvested_inventory() {
-        assert_eq!(Opcode::ALL.len(), 71);
+        assert_eq!(Opcode::ALL.len(), 72);
         assert!(Opcode::ALL.contains(&Opcode::SorterOpen));
         assert!(!Opcode::ALL.contains(&Opcode::AutoCommit));
     }

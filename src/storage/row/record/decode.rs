@@ -6,6 +6,7 @@ use std::rc::Rc;
 use super::error::RecordError;
 use super::varint::decode_varint;
 use super::{TextEncoding, Value};
+use crate::value::{Collation, KeyOrder};
 
 /// Decodes a record (the payload of a table b-tree cell) into column
 /// values, per the record-format doc: varint header length, then one
@@ -338,7 +339,7 @@ pub(crate) fn compare_serial_value(
 pub(crate) fn compare_record(
     payload: &[u8],
     target: &[Value],
-    desc: &[bool],
+    desc: &[KeyOrder],
     encoding: TextEncoding,
     values: fn(&Value, &Value) -> Ordering,
 ) -> Result<Ordering, RecordError> {
@@ -363,11 +364,18 @@ pub(crate) fn compare_record(
         }
         pos = pos.saturating_add(len);
         if let Some(other) = target.get(columns) {
-            let ordering =
-                compare_serial_value(serial_type, payload, body_pos, encoding, other, values)?;
+            let key = desc.get(columns).copied().unwrap_or_default();
+            let ordering = match other {
+                Value::Text(text) if key.collation != Collation::Binary => {
+                    match decode_serial_value(serial_type, payload, body_pos, encoding)?.0 {
+                        Value::Text(own) => key.collation.compare_text(&own, text),
+                        own => values(&own, other),
+                    }
+                }
+                _ => compare_serial_value(serial_type, payload, body_pos, encoding, other, values)?,
+            };
             if !ordering.is_eq() {
-                let reversed = desc.get(columns).copied().unwrap_or(false);
-                return Ok(if reversed {
+                return Ok(if key.desc {
                     ordering.reverse()
                 } else {
                     ordering

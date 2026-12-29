@@ -53,6 +53,48 @@ pub enum Collation {
     RTrim,
 }
 
+impl Collation {
+    /// The collating function called `name`, ignoring ASCII case.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Binary, Self::NoCase, Self::RTrim]
+            .into_iter()
+            .find(|c| name.eq_ignore_ascii_case(c.name()))
+    }
+
+    /// The name SQL spells it with.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Binary => "BINARY",
+            Self::NoCase => "NOCASE",
+            Self::RTrim => "RTRIM",
+        }
+    }
+
+    /// How two texts order under this collating function.
+    #[must_use]
+    pub fn compare_text(self, a: &str, b: &str) -> std::cmp::Ordering {
+        match self {
+            Collation::Binary => a.as_bytes().cmp(b.as_bytes()),
+            Collation::NoCase => a
+                .bytes()
+                .map(|c| c.to_ascii_lowercase())
+                .cmp(b.bytes().map(|c| c.to_ascii_lowercase())),
+            Collation::RTrim => a.trim_end_matches(' ').cmp(b.trim_end_matches(' ')),
+        }
+    }
+}
+
+/// How one index key column is ordered in its b-tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct KeyOrder {
+    /// Whether the column sorts `DESC` (#945).
+    pub desc: bool,
+    /// The collating function its text compares by.
+    pub collation: Collation,
+}
+
 /// A length or count as a SQL `INTEGER`, saturating at `i64::MAX`
 /// rather than wrapping negative (db-core#225 -- replaces the bare
 /// `len as i64` the `cast_possible_wrap` lint now rejects). Unreachable

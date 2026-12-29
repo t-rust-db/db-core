@@ -96,8 +96,7 @@ pub fn read_schema_and_views<P: PageSource>(
     // Table name → position in `schemas`, so index attachment below is
     // a hash lookup instead of an O(indexes × tables) linear scan (#589).
     let mut table_pos: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    // `(table, index, is partial)` of each `CREATE INDEX`.
-    let mut pending_indexes: Vec<(String, IndexSchema, bool)> = Vec::new();
+    let mut pending_indexes: Vec<PendingIndex> = Vec::new();
     // `(table, index name, root page)` of each implicit PRIMARY KEY /
     // UNIQUE index (a `NULL` `sql`), resolved against its table's DDL
     // once every table is known (#694).
@@ -152,11 +151,18 @@ pub fn read_schema_and_views<P: PageSource>(
             });
         }
     }
-    for (table_name, index, partial) in pending_indexes {
+    for PendingIndex {
+        table_name,
+        mut index,
+        inherits,
+        partial,
+    } in pending_indexes
+    {
         if let Some(schema) = table_pos
             .get(&table_name)
             .and_then(|&pos| schemas.get_mut(pos))
         {
+            inherit_collations(schema, &mut index, &inherits);
             if partial {
                 schema.partial_indexes.push(index);
             } else {
@@ -287,7 +293,7 @@ fn autoindex_row(values: &[Value]) -> Option<(String, String, u32)> {
 /// auto-indexes (`sql` is `NULL` in `sqlite_master`; [`autoindex_row`]
 /// picks those up) — treated identically to unparseable table DDL:
 /// graceful, never an error.
-fn index_schema(values: &[Value]) -> Option<(String, IndexSchema, bool)> {
+fn index_schema(values: &[Value]) -> Option<PendingIndex> {
     let name = text(values.get(1)).to_string();
     let table_name = text(values.get(2)).to_string();
     let root_page = match values.get(3) {
@@ -300,21 +306,46 @@ fn index_schema(values: &[Value]) -> Option<(String, IndexSchema, bool)> {
 
     let (start, end) = column_list_span(sql)?;
     let inner = sql.get(start..end)?;
-    let columns = split_top_level_commas(inner)
+    let (columns, inherits) = split_top_level_commas(inner)
         .into_iter()
         .map(indexed_column)
-        .collect();
+        .unzip();
 
-    Some((
+    Some(PendingIndex {
         table_name,
-        IndexSchema {
+        index: IndexSchema {
             name,
             unique: is_unique_index(sql),
             columns,
             root_page,
         },
-        has_where_clause(sql.get(end..).unwrap_or_default()),
-    ))
+        inherits,
+        partial: has_where_clause(sql.get(end..).unwrap_or_default()),
+    })
+}
+
+/// A `CREATE INDEX` row waiting for its table's `CREATE TABLE`.
+struct PendingIndex {
+    table_name: String,
+    index: IndexSchema,
+    /// Per key column: it has no `COLLATE` of its own.
+    inherits: Vec<bool>,
+    partial: bool,
+}
+
+/// A key column with no `COLLATE` of its own compares by the collation its
+/// table column declares, as in sqlite3.
+fn inherit_collations(schema: &TableSchema, index: &mut IndexSchema, inherits: &[bool]) {
+    for (column, _) in index.columns.iter_mut().zip(inherits).filter(|(_, i)| **i) {
+        let declared = schema
+            .columns
+            .iter()
+            .zip(&schema.column_collations)
+            .find(|(name, _)| name.eq_ignore_ascii_case(&column.name));
+        if let Some((_, &collation)) = declared {
+            column.collation = collation;
+        }
+    }
 }
 
 /// Whether the text after a `CREATE INDEX` column list is a `WHERE`
@@ -378,7 +409,7 @@ fn is_unique_index(sql: &str) -> bool {
 /// Trailing `COLLATE name` suffixes are peeled off the end; a `COLLATE`
 /// inside the expression (`a COLLATE nocase || b`) stays in its text. As
 /// in sqlite3 the leftmost `COLLATE` wins when several are stacked.
-fn indexed_column(def: &str) -> IndexedColumn {
+fn indexed_column(def: &str) -> (IndexedColumn, bool) {
     let mut span = def.trim();
     let mut desc = false;
     if let Some(split) = suffix_start_ignore_case(span, " DESC") {
@@ -388,9 +419,9 @@ fn indexed_column(def: &str) -> IndexedColumn {
         span = span.get(..split).unwrap_or(span).trim_end();
     }
 
-    let mut collation = Collation::Binary;
+    let mut collation = None;
     while let Some((rest, name)) = split_trailing_collate(span) {
-        collation = collation_named(name);
+        collation = Some(collation_named(name));
         span = rest;
     }
 
@@ -402,11 +433,12 @@ fn indexed_column(def: &str) -> IndexedColumn {
         || span
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$' || c == '.');
-    IndexedColumn {
+    let column = IndexedColumn {
         name: if plain { unquoted } else { span }.to_string(),
         desc,
-        collation,
-    }
+        collation: collation.unwrap_or_default(),
+    };
+    (column, collation.is_none())
 }
 
 /// `span` split before a trailing ` COLLATE name`, where `name` is a single
@@ -973,7 +1005,12 @@ mod tests {
     #[test]
     fn unique_index_with_multiple_columns_and_desc() {
         let sql = "CREATE UNIQUE INDEX idx_ab ON t(a DESC, b)";
-        let (table_name, index, partial) = index_schema(&[
+        let PendingIndex {
+            table_name,
+            index,
+            partial,
+            ..
+        } = index_schema(&[
             Value::Null,
             Value::Text("idx_ab".to_string().into()),
             Value::Text("t".to_string().into()),

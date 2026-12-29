@@ -209,6 +209,13 @@ pub(super) fn step_sort_agg(vm: &mut Vm, instr: &Instruction) -> Result<Step, Ex
             } else {
                 None
             };
+            // With `p3`, report whether a plain column should now be read
+            // from this row: it is the new `min`/`max`, or there is none yet.
+            if instr.p3 != 0 {
+                let arg = vm.register(instr.p2)?;
+                let take = aggregate::takes_row(current.as_ref(), arg, collation);
+                vm.set_register(instr.p3, Value::Integer(i64::from(take)))?;
+            }
             // The arguments are borrowed in place when they all lie inside
             // the register file; the cloning path keeps the out-of-range
             // semantics (#961: no per-row Vec + clones).

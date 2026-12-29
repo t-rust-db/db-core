@@ -157,7 +157,8 @@ pub fn leading_keywords(sql: &str) -> Vec<String> {
 /// can return.
 const DISPATCH_WORDS: &[&str] = &[
     "ANALYZE", "BEGIN", "COMMIT", "CREATE", "DELETE", "DROP", "END", "EXPLAIN", "INDEX", "INSERT",
-    "PRAGMA", "ROLLBACK", "SELECT", "TABLE", "UNIQUE", "UPDATE", "VIEW", "WITH",
+    "PRAGMA", "REPLACE", "ROLLBACK", "SELECT", "TABLE", "UNIQUE", "UPDATE", "VALUES", "VIEW",
+    "WITH",
 ];
 
 /// `word`'s canonical uppercase spelling if it's one of the statement
@@ -684,7 +685,7 @@ fn dispatch_statement(
         // [`explain_select_statement`], and `compile_statement` covers the
         // whole statement vocabulary as a library entry point. `WITH` is a
         // `SELECT`'s CTE prefix (only `Select` carries a `with_clause`).
-        "SELECT" | "WITH" => match parse_select(sql) {
+        "SELECT" | "VALUES" | "WITH" => match parse_select(sql) {
             ParseOutcome::Accepted(select) => {
                 compile_select_statement(&select, schemas, views, &HashMap::new())
             }
@@ -721,7 +722,7 @@ fn dispatch_statement(
             }
             other => Err(parse_error(other)),
         },
-        "INSERT" => match parse_insert(sql) {
+        "INSERT" | "REPLACE" => match parse_insert(sql) {
             ParseOutcome::Accepted(insert) => dispatch_insert(*insert, schemas, views),
             other => Err(parse_error(other)),
         },
@@ -827,7 +828,20 @@ fn select_program(
     };
     let schema = resolve_table(&from.first)?;
 
-    let program = if !select.compound.is_empty() {
+    let mut from_schemas = vec![schema.clone()];
+    for join in &from.joins {
+        from_schemas.push(resolve_table(&join.table)?);
+    }
+    let aliased = super::subquery::resolve_where_aliases(&select, &from_schemas)?;
+    let select = aliased.as_ref().unwrap_or(&select);
+    let Some(from) = &select.from else {
+        return Err(CodegenError::NoFromClause.into());
+    };
+
+    let program = if select.compound.is_empty() && super::select::window::select_has_window(select)
+    {
+        super::select::window::compile_windowed_select(select, &from_schemas, schemas)?
+    } else if !select.compound.is_empty() {
         let mut arm_schemas = Vec::with_capacity(select.compound.len());
         for arm in &select.compound {
             let Some(arm_from) = &arm.from else {
@@ -835,19 +849,15 @@ fn select_program(
             };
             arm_schemas.push(resolve_table(&arm_from.first)?);
         }
-        compile_select_compound(&select, &schema, &arm_schemas, schemas)?
+        compile_select_compound(select, &schema, &arm_schemas, schemas)?
     } else if from.joins.is_empty() {
         let stats = stats_by_table
             .get(&schema.name)
             .cloned()
             .unwrap_or_default();
-        compile_select_with_catalog_and_stats(&select, &schema, schemas, &stats)?
+        compile_select_with_catalog_and_stats(select, &schema, schemas, &stats)?
     } else {
-        let mut joined_schemas = vec![schema];
-        for join in &from.joins {
-            joined_schemas.push(resolve_table(&join.table)?);
-        }
-        compile_select_joined(&select, &joined_schemas, schemas, stats_by_table)?
+        compile_select_joined(select, &from_schemas, schemas, stats_by_table)?
     };
     Ok(program)
 }

@@ -3,7 +3,7 @@
 //! [`super::step`]'s cursor ops opcode family (#661, #670).
 
 use super::*;
-use crate::vm::row::OPFLAG_P2ISREG;
+use crate::vm::row::{window, OPFLAG_P2ISREG};
 
 /// [`step`] for one family: opening, moving and reading table and index cursors. `step` sends
 /// only these opcodes here.
@@ -60,6 +60,17 @@ pub(super) fn step_cursor_ops(vm: &mut Vm, instr: &Instruction) -> Result<Step, 
         Opcode::Sequence => {
             let value = vm.next_sequence(instr.p1)?;
             vm.set_register(instr.p2, Value::Integer(value))?;
+            Ok(Step::Next)
+        }
+        Opcode::Window => {
+            let P4::Window(plan) = &instr.p4 else {
+                return Err(ExecError::MalformedInstruction {
+                    opcode: "Window",
+                    reason: "P4 is not a window plan".to_string(),
+                });
+            };
+            let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;
+            window::store(rows, vm.cursor_mut(instr.p2)?.as_mut())?;
             Ok(Step::Next)
         }
         Opcode::Count => {

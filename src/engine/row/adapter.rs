@@ -15,7 +15,7 @@ use std::cmp::Ordering;
 use std::rc::Rc;
 
 use crate::storage::row::pager::checkpoint::CheckpointMode;
-use crate::value::Collation;
+use crate::value::{Collation, KeyOrder};
 use crate::vm::row::cursor::{CursorError, CursorResult};
 use crate::vm::row::cursor_factory::{CursorFactory, CursorFactoryError};
 use crate::vm::row::schema_storage::{SchemaStorage, SchemaStorageError};
@@ -312,7 +312,7 @@ pub struct IndexCursorAdapter {
     header: DatabaseHeader,
     root_page: u32,
     /// Which key columns are `DESC` (empty: all ascending, #945).
-    desc: Vec<bool>,
+    desc: Vec<KeyOrder>,
     /// The entry most recently positioned on, `None` after a miss. Its key
     /// record (key columns then the trailing rowid) stays encoded: a
     /// column is decoded only when something reads it (#949).
@@ -329,11 +329,11 @@ impl IndexCursorAdapter {
         writer: Option<SharedPager>,
         header: DatabaseHeader,
         root_page: u32,
-        desc: Vec<bool>,
+        desc: Vec<KeyOrder>,
     ) -> Self {
         IndexCursorAdapter {
             cursor: IndexCursor::new(source, header.usable_page_size(), root_page)
-                .with_desc(desc.clone()),
+                .with_key_order(desc.clone()),
             writer,
             header,
             root_page,
@@ -423,7 +423,7 @@ impl IndexCursorAdapter {
             // body that still fails to decode (invalid text) has no
             // ordering: report "no entry" rather than a wrong one.
             let mut ordering = self.compare_column(col, p, c)?;
-            if self.desc.get(col).copied().unwrap_or(false) {
+            if self.desc.get(col).is_some_and(|k| k.desc) {
                 ordering = ordering.reverse();
             }
             if !ordering.is_eq() {
@@ -692,7 +692,12 @@ impl CursorFactory for StorageFactory {
             self.writer.clone(),
             self.header,
             root,
-            key.iter().map(|k| k.descending).collect(),
+            key.iter()
+                .map(|k| KeyOrder {
+                    desc: k.descending,
+                    collation: k.collation,
+                })
+                .collect(),
         )))
     }
 }
@@ -1144,7 +1149,7 @@ impl SchemaStorage for BtreeSchemaStorage {
         index_root: u32,
         table_root: u32,
         column_indices: &[usize],
-        desc: &[bool],
+        desc: &[KeyOrder],
     ) -> Result<(), SchemaStorageError> {
         btree::populate_index_from_table_ordered(
             &mut self.pager.borrow_mut(),

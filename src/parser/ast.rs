@@ -38,6 +38,7 @@
 //! `SELECT (a + b) * c` round-trips its grouping.
 
 use crate::parser::Span;
+pub use crate::types::{FrameExclude, FrameUnit};
 
 /// An `UPDATE table SET col = expr, ... [WHERE expr]` statement.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,6 +52,8 @@ pub struct Update {
     pub assignments: Vec<Assignment>,
     /// The `WHERE` clause, if given.
     pub where_clause: Option<Expr>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -208,6 +211,10 @@ pub enum CompoundOp {
     UnionAll,
     /// `UNION` — dedups rows across every arm.
     Union,
+    /// `INTERSECT` — the distinct rows on the left that the arm also has.
+    Intersect,
+    /// `EXCEPT` — the distinct rows on the left that the arm lacks.
+    Except,
 }
 
 /// `EXPLAIN [QUERY PLAN] stmt` (#243, widened by #524). `EXPLAIN QUERY
@@ -392,24 +399,45 @@ pub struct OrderingTerm {
     pub nulls_last: Option<bool>,
 }
 
-/// The inline, unnamed window spec of a `FunctionCall`'s `OVER (...)` tail
-/// (#74 follow-up: window functions). Only `PARTITION BY`/`ORDER BY` are
-/// carried -- a base window name (`OVER (base_name ...)`, requiring the
-/// still-unsupported `WINDOW` clause) and an explicit frame
-/// (`ROWS`/`RANGE`/`GROUPS BETWEEN ...`) are rejected during parsing with
-/// a clear "not yet supported" error rather than silently dropped: no
-/// frame is representable here, so every window function runs over the
-/// fixed default frame its kind implies (cumulative when `ORDER BY` is
-/// present, whole partition otherwise; see `vm::batch`'s window
-/// execution). Adding a real frame representation is tracked as a
-/// currently-unsupported feature (#67), not a consequence of any other
-/// type's shape.
+/// An inline window: `OVER (...)`, or what a `WINDOW` clause names.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDef {
     /// `PARTITION BY expr, ...`.
     pub partition_by: Vec<Expr>,
     /// `ORDER BY term, ...`.
     pub order_by: Vec<OrderingTerm>,
+    /// `ROWS`/`RANGE`/`GROUPS ...`; `None` is the default frame.
+    pub frame: Option<WindowFrame>,
+}
+
+/// One end of a frame.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FrameBound {
+    /// `UNBOUNDED PRECEDING`.
+    UnboundedPreceding,
+    /// `<expr> PRECEDING`.
+    Preceding(Box<Expr>),
+    /// `CURRENT ROW`.
+    CurrentRow,
+    /// `<expr> FOLLOWING`.
+    Following(Box<Expr>),
+    /// `UNBOUNDED FOLLOWING`.
+    UnboundedFollowing,
+}
+
+/// `ROWS`/`RANGE`/`GROUPS` with its bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowFrame {
+    /// What the offsets count.
+    pub unit: FrameUnit,
+    /// Where the frame starts.
+    pub start: FrameBound,
+    /// Where the frame ends.
+    pub end: FrameBound,
+    /// Which rows are left out, when `EXCLUDE` was written. Left out and
+    /// `EXCLUDE NO OTHERS` differ in which of two equal values sqlite3's
+    /// `min`/`max` returns.
+    pub exclude: Option<FrameExclude>,
 }
 
 /// A `FunctionCall`'s `FILTER (WHERE ...)` and/or `OVER (...)` tail
@@ -815,6 +843,8 @@ pub struct Insert {
     /// The `ON CONFLICT` upsert clauses (#696), in source order; empty
     /// when there is none. Only a `VALUES`/`SELECT` source takes them.
     pub upsert: Vec<UpsertClause>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }
@@ -889,6 +919,8 @@ pub struct Delete {
     pub table: String,
     /// The `WHERE` clause, if given.
     pub where_clause: Option<Expr>,
+    /// The `RETURNING` result columns; empty without the clause.
+    pub returning: Vec<ResultColumn>,
     /// The source span covering the whole statement.
     pub span: Span,
 }

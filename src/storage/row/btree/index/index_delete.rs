@@ -52,6 +52,7 @@ use crate::storage::row::btree::{
 use crate::storage::row::header::DatabaseHeader;
 use crate::storage::row::pager::Pager;
 use crate::storage::row::record::{TextEncoding, Value};
+use crate::value::KeyOrder;
 
 /// Returns the first overflow page of a value cell's raw bytes (`0` if
 /// its payload is entirely local). `value_bytes` is the verbatim
@@ -121,7 +122,7 @@ pub fn delete_entry_ordered(
     root_page: u32,
     key: &[Value],
     encoding: TextEncoding,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let usable_size = header.usable_page_size();
     match descend_index_tree(pager, root_page, usable_size, key, encoding, desc)? {
@@ -161,7 +162,7 @@ fn delete_from_leaf(
     leaf_page: u32,
     key: &[Value],
     encoding: TextEncoding,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let header_start = page1_header_start(leaf_page);
     let buf = pager.get_page_mut(leaf_page)?.clone();
@@ -208,7 +209,7 @@ fn delete_interior_entry(
     ancestors: Vec<u32>,
     interior_page: u32,
     entry_child: u32,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let usable_size = header.usable_page_size();
     let Some((predecessor_key, predecessor_bytes)) =
@@ -356,7 +357,7 @@ fn repair_if_empty(
     encoding: TextEncoding,
     ancestors: &[u32],
     page: u32,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let buf = pager.get_page_mut(page)?.clone();
     if read_num_cells(&buf, page1_header_start(page), page)? > 0 {
@@ -388,7 +389,7 @@ fn repair_emptied_page(
     encoding: TextEncoding,
     ancestors: &[u32],
     page: u32,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let usable_size = header.usable_page_size();
     let mut page = page;
@@ -548,7 +549,7 @@ fn delete_via_predecessor_swap(
     ancestors: &[u32],
     interior_page: u32,
     entry_child: u32,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<(), BtreeError> {
     let usable_size = header.usable_page_size();
     match extract_max_entry(pager, usable_size, entry_child, encoding, 0)? {

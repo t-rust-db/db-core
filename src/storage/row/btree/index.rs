@@ -34,6 +34,7 @@ use crate::storage::row::record::{
     compare_record, decode_record, decode_varint, TextEncoding, Value,
 };
 use crate::storage::row::vfs::PageSource;
+use crate::value::KeyOrder;
 
 #[path = "index/index_delete.rs"]
 mod delete;
@@ -88,7 +89,7 @@ pub struct IndexCursor<P: PageSource> {
     stack: Vec<IndexFrame>,
     pages_visited: usize,
     /// Which key columns are `DESC` (empty: all ascending), for [`Self::seek`].
-    desc: Vec<bool>,
+    desc: Vec<KeyOrder>,
 }
 
 impl<P: PageSource> IndexCursor<P> {
@@ -108,7 +109,7 @@ impl<P: PageSource> IndexCursor<P> {
     /// Declares which key columns of this index are `DESC` (#945), so
     /// [`Self::seek`] binary-searches in the order the tree is stored in.
     #[must_use]
-    pub fn with_desc(mut self, desc: Vec<bool>) -> Self {
+    pub fn with_key_order(mut self, desc: Vec<KeyOrder>) -> Self {
         self.desc = desc;
         self
     }
@@ -540,15 +541,15 @@ pub(super) fn compare_keys(a: &[Value], b: &[Value]) -> Ordering {
 /// `i` compares reversed when `desc[i]` is true (a missing flag is `ASC`).
 /// Only the declared key columns carry a direction; the trailing rowid
 /// (past `desc.len()`) always sorts ascending, as in sqlite3.
-pub(super) fn compare_keys_by(a: &[Value], b: &[Value], desc: &[bool]) -> Ordering {
+pub(super) fn compare_keys_by(a: &[Value], b: &[Value], desc: &[KeyOrder]) -> Ordering {
     for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
-        let c = compare_values(x, y);
+        let key = desc.get(i).copied().unwrap_or_default();
+        let c = match (x, y) {
+            (Value::Text(x), Value::Text(y)) => key.collation.compare_text(x, y),
+            _ => compare_values(x, y),
+        };
         if c != Ordering::Equal {
-            return if desc.get(i).copied().unwrap_or(false) {
-                c.reverse()
-            } else {
-                c
-            };
+            return if key.desc { c.reverse() } else { c };
         }
     }
     a.len().cmp(&b.len())
@@ -710,7 +711,7 @@ pub(super) fn search_index_leaf(
     usable_size: u32,
     encoding: TextEncoding,
     key: &[Value],
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<LeafSearch, BtreeError> {
     let num_cells = read_num_cells(buf, header_start, page_num)?;
     let ptr_base = header_start.saturating_add(8);
@@ -786,7 +787,7 @@ pub(super) fn descend_index_tree(
     usable_size: u32,
     key: &[Value],
     encoding: TextEncoding,
-    desc: &[bool],
+    desc: &[KeyOrder],
 ) -> Result<IndexDescent, BtreeError> {
     let mut ancestors = Vec::new();
     let mut visited = 0usize;
@@ -918,6 +919,7 @@ pub(super) fn write_index_interior_page(
 #[allow(clippy::arithmetic_side_effects)]
 mod tests {
     use super::*;
+    use crate::value::Collation;
 
     /// Comparing a record where it lies orders as decoding it first does.
     #[test]
@@ -947,7 +949,10 @@ mod tests {
             TextEncoding::Utf16Le,
             TextEncoding::Utf16Be,
         ] {
-            for desc in [&[][..], &[true, false], &[false, true]] {
+            let key = |desc, collation| KeyOrder { desc, collation };
+            let (asc, down) = (KeyOrder::default(), key(true, Collation::Binary));
+            let nocase = key(false, Collation::NoCase);
+            for desc in [&[][..], &[down, asc], &[asc, down], &[nocase, nocase]] {
                 for key in &keys {
                     let payload = encode_record(key, encoding);
                     for target in &keys {
