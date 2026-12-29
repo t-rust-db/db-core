@@ -31,8 +31,12 @@ NON_SPIKE_TESTS := $(shell cargo metadata --no-deps --format-version 1 2>/dev/nu
 	  print(' '.join('--test '+t['name'] for t in pkg['targets'] \
 	    if 'test' in t['kind'] and '/tests/spike/' not in t['src_path']))")
 
+# nextest runs the test binaries in parallel; cargo test runs them one after
+# another, several times slower. Falls back to cargo test without it.
+NEXTEST := $(shell command -v cargo-nextest 2>/dev/null)
+
 test: ## Run db-core's test suite with all features (spikes excluded; see make test-spike)
-	cargo test -p db-core --all-features --lib $(NON_SPIKE_TESTS)
+	cargo $(if $(NEXTEST),nextest run,test) -p db-core --all-features --lib $(NON_SPIKE_TESTS)
 
 # #726: the default run samples the Parquet corruption test (25% of its
 # truncations, flips and page-header bytes, see tests/unit/
@@ -171,7 +175,7 @@ coverage: ## Line coverage report over the library + tests/unit (cargo-llvm-cov)
 	# plus NON_SPIKE_TESTS -- under cargo-llvm-cov instrumentation
 	# instead of plain `cargo test`.
 	cargo llvm-cov clean --workspace
-	cargo llvm-cov --locked --all-features --no-report --lib $(NON_SPIKE_TESTS)
+	cargo llvm-cov $(if $(NEXTEST),nextest) --locked --all-features --no-report --lib $(NON_SPIKE_TESTS)
 	cargo llvm-cov report --ignore-filename-regex '$(COVERAGE_EXCLUDE_REGEX)'
 	cargo llvm-cov report --ignore-filename-regex '$(COVERAGE_EXCLUDE_REGEX)' --json --output-path target/llvm-cov.json
 
