@@ -1,0 +1,260 @@
+// Copyright 2026 Schuberg Philis
+// SPDX-License-Identifier: Apache-2.0
+//! `WITH RECURSIVE` in the row engine (#1077), checked against `sqlite3`.
+//! Needs `sqlite3` on `PATH`.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code fails fast (db-core#230); clippy.toml's allow-*-in-tests does not reach helper fns outside #[test]"
+)]
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use db_core::engine::row::RowEngine;
+use db_core::engine::{Cell, Engine};
+
+fn sqlite3(db: &Path, sql: &str) -> String {
+    let out = Command::new("sqlite3")
+        .args(["-batch", "-bail"])
+        .arg(db)
+        .arg(sql)
+        .output()
+        .expect("sqlite3 on PATH");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// A database file made by sqlite3, removed on drop.
+struct Db(PathBuf);
+
+impl Db {
+    fn new(sql: &str) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "db-core-recursive-{}-{}.db",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::remove_file(&path).ok();
+        sqlite3(&path, sql);
+        Db(path)
+    }
+}
+
+impl Drop for Db {
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.0).ok();
+    }
+}
+
+/// Rows as sqlite3's list mode prints them, with `quote()`d columns.
+fn rows(e: &mut RowEngine, sql: &str) -> String {
+    e.run_query(sql)
+        .unwrap_or_else(|err| panic!("{sql}: {err}"))
+        .rows
+        .iter()
+        .map(|row| {
+            let cells: Vec<String> = row
+                .iter()
+                .map(|cell| match cell {
+                    Cell::Int(i) => i.to_string(),
+                    Cell::Text(t) => t.to_string(),
+                    Cell::Null => String::new(),
+                    other => format!("{other:?}"),
+                })
+                .collect();
+            format!("{}\n", cells.join("|"))
+        })
+        .collect()
+}
+
+const GRAPH: &str = "
+    CREATE TABLE edge(src INTEGER, dst INTEGER);
+    INSERT INTO edge VALUES (1,2),(1,3),(2,4),(3,4),(4,5),(7,8);
+    CREATE TABLE cycle(src INTEGER, dst INTEGER);
+    INSERT INTO cycle VALUES (1,2),(2,3),(3,1),(3,4),(4,4);
+    CREATE INDEX cycle_src ON cycle(src);
+    CREATE TABLE names(id INTEGER PRIMARY KEY, name TEXT);
+    INSERT INTO names VALUES (1,'a'),(2,'B'),(3,'c'),(4,NULL),(5,'e');
+    CREATE VIEW reach AS WITH RECURSIVE r(n) AS
+      (SELECT 1 UNION SELECT dst FROM edge, r WHERE src = n) SELECT n FROM r;";
+
+/// Every query returns the same rows, in the same order, as sqlite3.
+const SAME: &[&str] = &[
+    // Transitive closure, hop distance, cycles.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT dst FROM edge, r WHERE src = n) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT dst FROM r JOIN edge ON src = n) SELECT n FROM r",
+    "WITH RECURSIVE r(n, hops) AS (SELECT 1, 0 UNION ALL
+       SELECT dst, hops + 1 FROM r JOIN edge ON src = n) SELECT n, min(hops) FROM r GROUP BY n",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT dst FROM cycle, r WHERE src = n) SELECT n FROM r",
+    "WITH RECURSIVE r(n, hops) AS (SELECT 1, 0 UNION
+       SELECT dst, hops + 1 FROM cycle, r WHERE src = n AND hops < 6) SELECT * FROM r",
+    "WITH RECURSIVE r(a, b) AS (SELECT src, dst FROM edge UNION
+       SELECT r.a, edge.dst FROM r, edge WHERE edge.src = r.b) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 4 UNION SELECT src FROM edge, r WHERE dst = n) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT dst FROM r LEFT JOIN edge ON src = n
+       WHERE n IS NOT NULL) SELECT quote(n) FROM r",
+    // RECURSIVE is optional; names and column lists.
+    "WITH r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT * FROM r",
+    "WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT r.n + 1 FROM r WHERE r.n < 3)
+       SELECT * FROM r a, r b",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT q.n + 1 FROM r AS q WHERE q.n < 3) SELECT * FROM r",
+    "WITH RECURSIVE edge(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM edge WHERE n < 3) SELECT * FROM edge",
+    // Several seeds and several recursive cores.
+    "WITH RECURSIVE r(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM r WHERE n < 3) SELECT sum(n) FROM r",
+    "WITH RECURSIVE r(n) AS (VALUES (1), (5) UNION ALL SELECT n + 1 FROM r WHERE n < 3) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT 2 UNION
+       SELECT n + 1 FROM r WHERE n < 3) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n * 2 FROM r WHERE n < 4
+       UNION ALL SELECT n * 2 + 1 FROM r WHERE n < 4) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT src FROM edge WHERE src > 3 UNION
+       SELECT dst FROM edge, r WHERE src = n) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 0 WHERE 0 UNION ALL SELECT n + 1 FROM r) SELECT count(*) FROM r",
+    // UNION compares under the column's collation and keeps types apart.
+    "WITH RECURSIVE r(x) AS (SELECT '1' UNION SELECT 1 UNION SELECT x FROM r) SELECT quote(x) FROM r",
+    "WITH RECURSIVE r(x) AS (SELECT 'a' COLLATE NOCASE UNION SELECT 'A' FROM r) SELECT x FROM r",
+    "WITH RECURSIVE r(x) AS (SELECT NULL UNION SELECT x FROM r) SELECT quote(x) FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT DISTINCT 1 UNION ALL SELECT DISTINCT dst FROM edge, r
+       WHERE src = n) SELECT n FROM r",
+    // ORDER BY makes the queue a priority queue.
+    "WITH RECURSIVE r(n, d) AS (SELECT 1, 0 UNION ALL
+       SELECT dst, d + 1 FROM edge, r WHERE src = n ORDER BY 2) SELECT * FROM r",
+    "WITH RECURSIVE r(n, d) AS (SELECT 1, 0 UNION ALL
+       SELECT dst, d + 1 FROM edge, r WHERE src = n ORDER BY 2 DESC, 1 DESC) SELECT * FROM r",
+    "WITH RECURSIVE r(x, d) AS (SELECT name, id FROM names WHERE id = 1 UNION ALL
+       SELECT name, names.id FROM names, r WHERE names.id > r.d AND names.id <= r.d + 2 AND d < 4
+       ORDER BY 1 COLLATE NOCASE DESC) SELECT quote(x), d FROM r",
+    // LIMIT and OFFSET inside the CTE stop the recursion.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r LIMIT 3) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r LIMIT 3 OFFSET 2) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r LIMIT -1 OFFSET 2)
+       SELECT n FROM r LIMIT 2",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r LIMIT 0) SELECT count(*) FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 9
+       ORDER BY 1 DESC LIMIT 3) SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT dst FROM cycle, r WHERE src = n LIMIT 2)
+       SELECT n FROM r",
+    // LIMIT on a plain read of an endless CTE stops it.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT n FROM r LIMIT 5",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT n * 10 FROM r LIMIT 3 OFFSET 4",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT n FROM r LIMIT 2, 3",
+    // Used from elsewhere in a statement.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3),
+       s(m) AS (SELECT n FROM r UNION ALL SELECT m + 10 FROM s WHERE m < 20) SELECT * FROM s",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3)
+       SELECT name FROM names WHERE id IN (SELECT n FROM r)",
+    "SELECT id, (WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT dst FROM edge, r WHERE src = n)
+       SELECT count(*) FROM r) FROM names",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT names.name, r.n FROM r JOIN names ON names.id = r.n WHERE r.n > 1 ORDER BY r.n DESC",
+    "SELECT * FROM (WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3)
+       SELECT n FROM r) WHERE n > 1",
+    "SELECT n FROM reach",
+    // A `WITH` below a statement that has none.
+    "SELECT * FROM (WITH r AS (SELECT src FROM edge) SELECT * FROM r)",
+    "SELECT id FROM names WHERE id IN
+       (SELECT * FROM (WITH r(n) AS (SELECT 1 UNION ALL SELECT 2) SELECT n FROM r))",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3)
+       SELECT n FROM r UNION ALL SELECT n FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL
+       SELECT n + 1 FROM r WHERE n < (SELECT max(dst) FROM edge)) SELECT count(*) FROM r",
+    "WITH RECURSIVE r(n) AS (WITH s AS (SELECT dst, src FROM edge) SELECT 1 UNION
+       SELECT dst FROM s, r WHERE src = n) SELECT n FROM r",
+];
+
+#[test]
+fn recursive_ctes_match_sqlite3() {
+    let db = Db::new(GRAPH);
+    let mut e = RowEngine::open(&db.0).unwrap();
+    let mut wrong = Vec::new();
+    for sql in SAME {
+        let want = sqlite3(&db.0, sql);
+        let got = e.run_query(sql).map(|_| rows(&mut e, sql));
+        match got {
+            Ok(got) if got == want => {}
+            Ok(got) => wrong.push(format!("{sql}\n  sqlite3: {want:?}\n  db-core: {got:?}")),
+            Err(err) => wrong.push(format!("{sql}\n  db-core: {err}")),
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// sqlite3 refuses these, and so does db-core, with the same message.
+const REFUSED: &[&str] = &[
+    "WITH RECURSIVE r(n) AS (SELECT n FROM r) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT n + 1 FROM r UNION ALL SELECT 1) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 INTERSECT SELECT n + 1 FROM r) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 EXCEPT SELECT n + 1 FROM r) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r UNION SELECT n + 2 FROM r)
+       SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT n + 1 FROM r UNION SELECT 2) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT r.n FROM r, r AS q) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT count(*) FROM r) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n FROM r GROUP BY n) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT row_number() OVER () FROM r) SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT 2 FROM edge WHERE src IN (SELECT n FROM r))
+       SELECT * FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT src FROM (SELECT * FROM r), edge)
+       SELECT * FROM r",
+    "WITH RECURSIVE r(a, b) AS (SELECT 1 UNION ALL SELECT a + 1 FROM r) SELECT * FROM r",
+    "WITH RECURSIVE r(a) AS (SELECT 1 UNION ALL SELECT a, 2 FROM r) SELECT * FROM r",
+];
+
+#[test]
+fn recursive_ctes_are_refused_as_sqlite3_refuses_them() {
+    let db = Db::new(GRAPH);
+    let mut e = RowEngine::open(&db.0).unwrap();
+    for sql in REFUSED {
+        let out = Command::new("sqlite3")
+            .arg("-batch")
+            .arg(&db.0)
+            .arg(sql)
+            .output()
+            .expect("sqlite3 on PATH");
+        let want = String::from_utf8(out.stderr).unwrap();
+        let ours = e
+            .run_query(sql)
+            .map(|r| r.rows.len())
+            .map_err(|e| e.to_string());
+        let ours = ours.expect_err(sql);
+        // `Parse error: <message>`, then a caret line.
+        let message = want
+            .lines()
+            .next()
+            .and_then(|line| line.split_once(": "))
+            .map(|(_, message)| message)
+            .unwrap_or_else(|| panic!("sqlite3 accepted {sql}"));
+        assert!(
+            ours.contains(message),
+            "{sql}\n sqlite3: {message}\n db-core: {ours}"
+        );
+    }
+}
+
+#[test]
+fn insert_from_a_recursive_cte_matches_sqlite3() {
+    let ours = Db::new("CREATE TABLE t(n INTEGER);");
+    let theirs = Db::new("CREATE TABLE t(n INTEGER);");
+    let inserts = [
+        "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+         INSERT INTO t SELECT n FROM r",
+        "INSERT INTO t WITH RECURSIVE r(n) AS (SELECT 10 UNION ALL SELECT n + 1 FROM r)
+         SELECT n FROM r LIMIT 3",
+    ];
+    let mut e = RowEngine::open(&ours.0).unwrap();
+    for sql in inserts {
+        e.run_query(sql).unwrap();
+        sqlite3(&theirs.0, sql);
+    }
+    assert_eq!(
+        rows(&mut e, "SELECT n FROM t"),
+        sqlite3(&theirs.0, "SELECT n FROM t")
+    );
+}

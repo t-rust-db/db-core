@@ -139,6 +139,7 @@ fn one_operand(values: Select) -> Select {
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span,
     }
 }
@@ -180,6 +181,7 @@ fn correlate_update_from(
             order_by: Vec::new(),
             limit,
             scope: None,
+            recursion: None,
             span,
         })
     };
@@ -242,6 +244,7 @@ fn values_as_select(rows: Vec<Vec<Expr>>, span: Span) -> Select {
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span,
     }
 }
@@ -349,6 +352,7 @@ fn attach_leading_with(select: &mut Select, outer: WithClause) {
                 order_by: Vec::new(),
                 limit: None,
                 scope: None,
+                recursion: None,
                 span,
             },
         );
@@ -366,6 +370,7 @@ fn attach_leading_with(select: &mut Select, outer: WithClause) {
     let mut ctes = outer.ctes;
     ctes.extend(inner.ctes);
     select.with_clause = Some(WithClause {
+        recursive: outer.recursive || inner.recursive,
         ctes,
         span: outer.span,
     });
@@ -2105,6 +2110,7 @@ impl Parser {
             order_by,
             limit,
             scope,
+            recursion: None,
             span: join_span(start, end),
         })
     }
@@ -2221,8 +2227,14 @@ impl Parser {
     /// RECURSIVE` is not yet supported — only the non-recursive form.
     fn parse_with_clause(&mut self) -> PResult<WithClause> {
         let start = self.expect_kw(Keyword::WITH)?;
-        if self.at_kw(Keyword::RECURSIVE) {
-            return self.unsupported("WITH RECURSIVE not yet supported");
+        // `WITH recursive AS (…)` names a CTE `recursive`.
+        let recursive = self.at_kw(Keyword::RECURSIVE)
+            && !matches!(
+                self.peek_at(1).kind,
+                TokenKind::Keyword(Keyword::AS) | TokenKind::LParen
+            );
+        if recursive {
+            self.expect_kw(Keyword::RECURSIVE)?;
         }
         let mut ctes = vec![self.parse_common_table_expr()?];
         while self.eat_punct(&TokenKind::Comma) {
@@ -2230,6 +2242,7 @@ impl Parser {
         }
         let end = ctes.last().map_or(start, |cte| cte.span);
         Ok(WithClause {
+            recursive,
             ctes,
             span: join_span(start, end),
         })
@@ -2675,6 +2688,7 @@ impl Parser {
             order_by: vec![],
             limit: None,
             scope: None,
+            recursion: None,
             span: join_span(start, end),
         })
     }

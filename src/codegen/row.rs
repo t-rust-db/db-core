@@ -50,6 +50,7 @@ pub use stmt::delete::{compile_delete, compile_delete_with_catalog};
 pub use stmt::insert::compile_insert;
 pub use stmt::update::{compile_update, compile_update_with_catalog};
 pub use stmt::{delete, insert, update};
+pub(crate) use subquery::bound_by_outer_limit;
 pub use subquery::{
     expand_with_clause, flatten_from_subqueries, push_down_where_predicates,
     resolve_from_table_schema, resolve_views, ExpandViews, ResolvedView,
@@ -494,6 +495,7 @@ impl RegAlloc {
     ) -> Option<(i32, crate::codegen::row::TableSchema)> {
         self.materialized_ctes
             .iter()
+            .rev()
             .find(|(cached, _, _)| cached == subquery)
             .map(|(_, cursor, schema)| (*cursor, schema.clone()))
     }
@@ -513,6 +515,29 @@ impl RegAlloc {
         }
         self.materialized_ctes
             .push((subquery.clone(), cursor, schema));
+    }
+
+    /// Binds a recursive CTE's queue row (#1077): `marker` then reads
+    /// `cursor`, even inside an expression's own source.
+    pub(crate) fn bind_queue_row(
+        &mut self,
+        marker: &crate::parser::ast::Select,
+        cursor: i32,
+        schema: crate::codegen::row::TableSchema,
+    ) {
+        self.materialized_ctes
+            .push((marker.clone(), cursor, schema));
+    }
+
+    /// How many materializations are cached, for [`Self::forget_ctes`].
+    pub(crate) fn cte_mark(&self) -> usize {
+        self.materialized_ctes.len()
+    }
+
+    /// Drops what was cached since `mark`: code emitted inside a loop
+    /// that may run zero times must not be reused after it.
+    pub(crate) fn forget_ctes(&mut self, mark: usize) {
+        self.materialized_ctes.truncate(mark);
     }
 
     /// Entering a subquery expression's own FROM source (#940).

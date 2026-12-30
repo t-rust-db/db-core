@@ -14,8 +14,9 @@
 //! purely a local AST rewrite, so it can never leak into a sibling
 //! statement.
 //!
-//! `WITH RECURSIVE` is rejected by the parser already (#375) — nothing
-//! here needs to guard against it.
+//! A CTE that refers to itself (#1077) is marked with
+//! [`Recursion`](crate::parser::ast::Recursion) here and run as a loop by
+//! [`super::recursive`].
 
 use std::borrow::Cow;
 
@@ -87,12 +88,17 @@ impl Expansion {
 /// [`CodegenError::ExpansionTooLarge`] when inlining the CTEs would copy
 /// too much SQL or nest too deep (#876).
 pub fn expand_with_clause(select: &Select) -> Result<Cow<'_, Select>, CodegenError> {
-    if select.with_clause.is_none() {
-        return Ok(Cow::Borrowed(select));
-    }
+    // No early return without a `WITH` of its own: a derived table or a
+    // subquery may carry one.
     let mut out = select.clone();
     expand_ctes_in(&mut out, &mut Expansion::new())?;
-    Ok(Cow::Owned(out))
+    // An untouched statement stays borrowed: hoisted subqueries are
+    // found again by address.
+    Ok(if out == *select {
+        Cow::Borrowed(select)
+    } else {
+        Cow::Owned(out)
+    })
 }
 
 /// Expands `select`'s own `WITH` clause, and any nested one, in place,
@@ -317,11 +323,15 @@ fn substitute_table_ref(
             expansion.enter(&cte.query)?;
             expansion.active.push(cte.name.clone());
             let mut query = (*cte.query).clone();
+            let setup = super::recursive::mark_self_references(&mut query, &cte.name)?;
             substitute_cte_refs(&mut query, earlier, expansion)?;
             expansion.active.pop();
             expansion.leave();
             if let Some(columns) = &cte.columns {
                 apply_column_aliases(&mut query, columns, &cte.name)?;
+            }
+            if let Some(setup) = setup {
+                super::recursive::finish_body(&mut query, setup);
             }
             // A subquery-in-FROM's alias is mandatory to the rest of
             // codegen (`resolve_from_table_schema`'s doc comment) —
@@ -360,6 +370,9 @@ pub(super) fn apply_column_aliases(
     columns: &[String],
     name: &str,
 ) -> Result<(), CodegenError> {
+    if let Some(rows) = values_rows_mut(query) {
+        return apply_column_aliases(rows, columns, name);
+    }
     if query
         .columns
         .iter()
@@ -382,6 +395,23 @@ pub(super) fn apply_column_aliases(
         }
     }
     Ok(())
+}
+
+/// The rows of a multi-row `VALUES`, which the parser reads as
+/// `SELECT * FROM (VALUES ...)`: a column list names the rows' columns.
+fn values_rows_mut(query: &mut Select) -> Option<&mut Select> {
+    let plain = matches!(query.columns.as_slice(), [ResultColumn::Star])
+        && query.where_clause.is_none()
+        && query.group_by.is_empty()
+        && query.having.is_none();
+    let from = query
+        .from
+        .as_mut()
+        .filter(|f| plain && f.joins.is_empty())?;
+    match &mut from.first.kind {
+        TableRefKind::Subquery(rows) => Some(rows),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

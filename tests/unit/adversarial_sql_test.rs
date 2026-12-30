@@ -235,7 +235,7 @@ fn sql_rows() -> Vec<(&'static str, String, Expect)> {
         (
             "recursive_cte_limit",
             "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r) SELECT n FROM r LIMIT 5".into(),
-            Error("WITH RECURSIVE not yet supported"),
+            Rows("1 | 2 | 3 | 4 | 5"),
         ),
         (
             "window_frame_huge",

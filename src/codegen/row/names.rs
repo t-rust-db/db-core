@@ -131,6 +131,7 @@ pub(crate) fn returning_column_names(
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span,
     };
     result_column_names(&select, sql, schemas, views)

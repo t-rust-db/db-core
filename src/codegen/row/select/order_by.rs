@@ -411,6 +411,27 @@ pub(super) fn order_by_target_for_expr(
     }
 }
 
+/// The sorter keys of a recursive CTE's `ORDER BY` (#1077), whose terms
+/// name its columns the way a compound's do.
+pub(in crate::codegen::row) fn recursive_queue_keys(
+    body: &Select,
+    output: &TableSchema,
+) -> Result<Vec<crate::vm::row::SortKeyColumn>, CodegenError> {
+    Ok(resolve_compound_order_by(body, output, output)?
+        .iter()
+        .map(|plan| crate::vm::row::SortKeyColumn {
+            index: match &plan.target {
+                OrderByTarget::Column(index) => *index,
+                // Compound terms resolve to columns only.
+                OrderByTarget::Expr(_) => 0,
+            },
+            descending: plan.descending,
+            collation: plan.collation,
+            nulls_first: plan.nulls_first,
+        })
+        .collect())
+}
+
 /// A compound `SELECT`'s trailing `ORDER BY`, resolved as sqlite3 does:
 /// each term names an output column -- an ordinal, an output name or
 /// alias, or a column reference matching one of the first arm's result

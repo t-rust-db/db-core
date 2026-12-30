@@ -810,6 +810,7 @@ fn compound_arm_as_select(arm: &CompoundSelect) -> Select {
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span: arm.span,
     }
 }

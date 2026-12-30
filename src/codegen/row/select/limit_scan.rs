@@ -9,12 +9,12 @@ use crate::codegen::row::planner::{is_skip_scan_worthwhile, Stats};
 use crate::codegen::row::{key_index, record_width};
 use std::rc::Rc;
 /// LIMIT/OFFSET counters, set up once before the scan loop starts.
-pub(super) struct LimitState {
+pub(in crate::codegen::row) struct LimitState {
     offset_reg: Option<i32>,
     limit_reg: Option<i32>,
 }
 
-pub(super) fn compile_limit_setup(
+pub(in crate::codegen::row) fn compile_limit_setup(
     em: &mut Emitter,
     reg: &mut RegAlloc,
     scope: &Scope,
@@ -37,7 +37,11 @@ pub(super) fn compile_limit_setup(
 /// Emits the OFFSET skip-guard (jumping to `row_skip` while
 /// `offset_reg` still has rows to skip) — call once per scanned row,
 /// before deciding whether to emit it.
-pub(super) fn emit_offset_guard(em: &mut Emitter, limit: &LimitState, row_skip: Label) {
+pub(in crate::codegen::row) fn emit_offset_guard(
+    em: &mut Emitter,
+    limit: &LimitState,
+    row_skip: Label,
+) {
     if let Some(offset_reg) = limit.offset_reg {
         let addr = em.emit(Instruction::new(Opcode::IfPos, offset_reg, 0, 1));
         em.patch_p2(addr, row_skip);
@@ -57,7 +61,11 @@ pub(super) fn emit_offset_guard(em: &mut Emitter, limit: &LimitState, row_skip: 
 /// `DecrJumpZero` never got a chance to run before the *first* row was
 /// already emitted, so `LIMIT 0` emitted every row instead of none
 /// (#129's benchmarking incidentally caught this pre-existing bug).
-pub(super) fn emit_limit_guard(em: &mut Emitter, limit: &LimitState, end_label: Label) {
+pub(in crate::codegen::row) fn emit_limit_guard(
+    em: &mut Emitter,
+    limit: &LimitState,
+    end_label: Label,
+) {
     if let Some(limit_reg) = limit.limit_reg {
         let has_budget_addr = em.emit(Instruction::new(Opcode::IfNotZero, limit_reg, 0, 0));
         let stop_addr = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
