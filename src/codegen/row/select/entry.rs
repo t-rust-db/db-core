@@ -94,7 +94,13 @@ pub fn compile_select_with_catalog_and_stats(
     em.patch_p2(init_addr, body_start);
 
     let cursors = ScanCursors::for_standalone_select();
+    // #1117: an aggregate reads a UNION ALL as it is produced.
+    let union = match &from.first.kind {
+        TableRefKind::Subquery(inner) if streams_into_aggregate(select, inner) => Some(inner),
+        _ => None,
+    };
     match &from.first.kind {
+        TableRefKind::Subquery(_) if union.is_some() => {}
         TableRefKind::Name(_) => {
             let root_page = valid_table_root_page(schema)?;
             em.emit(Instruction::new(
@@ -128,6 +134,7 @@ pub fn compile_select_with_catalog_and_stats(
     // One shared copy of the schema for every `Scope` this compile
     // builds (#252): the scan strategies below take `&Rc<TableSchema>`.
     let schema = Rc::new(schema.clone());
+    reg.streamed_union = union.map(|u| (**u).clone());
     compile_select_scan(
         &mut em, &mut reg, select, &schema, cursors, end_label, catalog, stats, &mut sink,
     )?;
@@ -136,6 +143,22 @@ pub fn compile_select_with_catalog_and_stats(
     em.emit(Instruction::new(Opcode::Halt, 0, 0, 0));
 
     Ok(em.finish())
+}
+
+/// Whether `select` aggregates the rows of `inner`, a `UNION ALL` of table
+/// reads that nothing has to see whole (#1117).
+fn streams_into_aggregate(select: &Select, inner: &Select) -> bool {
+    (!select.group_by.is_empty() || select_has_aggregate(select))
+        && !super::window::select_has_window(select)
+        && inner.recursion.is_none()
+        && inner.order_by.is_empty()
+        && inner.limit.is_none()
+        && inner.from.is_some()
+        && !inner.compound.is_empty()
+        && inner
+            .compound
+            .iter()
+            .all(|arm| arm.op == CompoundOp::UnionAll && arm.from.is_some())
 }
 
 /// `tbl.*` names the FROM item by its alias when it has one and by its
@@ -446,12 +469,18 @@ where
     // row — count(*) = 0, other aggregates NULL — instead of zero
     // rows the way an explicit `GROUP BY` over no matches would).
     if select_has_aggregate(select) {
-        if super::aggregate::try_compile_index_only_count(
-            em, reg, select, schema, cursors, catalog, sink,
-        )? {
+        // A streamed union (#1117) is no b-tree to count or seek.
+        let table = reg.streamed_union.is_none();
+        if table
+            && super::aggregate::try_compile_index_only_count(
+                em, reg, select, schema, cursors, catalog, sink,
+            )?
+        {
             return Ok(());
         }
-        if super::aggregate::try_compile_index_only_sum(em, reg, select, schema, cursors, sink)? {
+        if table
+            && super::aggregate::try_compile_index_only_sum(em, reg, select, schema, cursors, sink)?
+        {
             return Ok(());
         }
         if super::aggregate::try_compile_direct_agg_scan(

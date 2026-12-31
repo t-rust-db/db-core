@@ -430,6 +430,9 @@ pub(crate) struct RegAlloc {
     /// single monotonically-increasing counter suffices without needing
     /// to reason about lifetimes across subqueries.
     next_cursor: i32,
+    /// The `UNION ALL` the statement's `GROUP BY` reads as it is produced,
+    /// for `compile_grouped_scan` to pick up (#1117).
+    pub(crate) streamed_union: Option<crate::parser::ast::Select>,
     next_agg_slot: i32,
     /// Every `FROM`-subquery already materialized earlier in this same
     /// statement's compile, keyed by structural equality of its
@@ -467,6 +470,7 @@ impl Default for RegAlloc {
             next: 0,
             next_param: 0,
             next_cursor: 1000,
+            streamed_union: None,
             next_agg_slot: 0,
             materialized_ctes: Vec::new(),
             expression_sources: 0,
