@@ -11450,9 +11450,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_2ff36258",
+    "file": "src/codegen/row/select/limit_scan.rs",
+    "line": 301,
+    "decision": "let Some(found) = found",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_006feea1",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 303,
+    "line": 305,
     "decision": "let Some(list) = rowid_in_list_operands(schema, where_expr)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11462,7 +11472,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_f5d98dec",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 306,
+    "line": 308,
     "decision": "match or_chain_equality_operands(where_expr, |e| is_rowid_reference(schema, e)) {\n            Some(or_operands) => or_operands.into_iter().cloned().collect(),\n            None => return Ok(false),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11472,7 +11482,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_d14631c5",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 316,
+    "line": 318,
     "decision": "let Some(operand) = operands.next()",
     "conditions": 1,
     "vectors_required": 2,
@@ -11482,7 +11492,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_5a0184fc",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 318,
+    "line": 320,
     "decision": "operands.peek().is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -11492,7 +11502,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_13928563",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 342,
+    "line": 344,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11502,7 +11512,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_13928563_2",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 345,
+    "line": 347,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11512,7 +11522,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_rowid_seek_f346fdeb",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 350,
+    "line": 352,
     "decision": "not_found != end_label",
     "conditions": 1,
     "vectors_required": 2,
@@ -11522,7 +11532,7 @@
   {
     "id": "codegen_row_select_limit_scan_bare_result_column_names_64add122",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 369,
+    "line": 371,
     "decision": "match col {\n            ResultColumn::Star => out.extend(schema.columns.iter().cloned()),\n            ResultColumn::TableStar { table } if table.eq_ignore_ascii_case(&schema.name) => {\n                out.extend(schema.columns.iter().cloned());\n            }\n            ResultColumn::Expr {\n                expr:\n                    Expr {\n                        kind: ExprKind::Column { name, .. },\n                        ..\n                    },\n                ..\n            } => out.push(name.clone()),\n            _ => return None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11532,7 +11542,7 @@
   {
     "id": "codegen_row_select_limit_scan_bare_result_column_names_a005df4a",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 371,
+    "line": 373,
     "decision": "table.eq_ignore_ascii_case(&schema.name)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11542,7 +11552,7 @@
   {
     "id": "codegen_row_select_limit_scan_rowid_seek_term_b5ba86aa",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 393,
+    "line": 400,
     "decision": "is_rowid_reference(schema, lhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11552,7 +11562,7 @@
   {
     "id": "codegen_row_select_limit_scan_rowid_seek_term_4ccc9dd6",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 395,
+    "line": 402,
     "decision": "is_rowid_reference(schema, rhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11562,7 +11572,7 @@
   {
     "id": "codegen_row_select_limit_scan_equality_operand_913363ee",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 419,
+    "line": 439,
     "decision": "is_column(lhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11572,7 +11582,7 @@
   {
     "id": "codegen_row_select_limit_scan_equality_operand_ffb51010",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 421,
+    "line": 441,
     "decision": "is_column(rhs)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11582,7 +11592,7 @@
   {
     "id": "codegen_row_select_limit_scan_where_col_80463050",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 470,
+    "line": 490,
     "decision": "match &expr.kind {\n        ExprKind::Column { name, .. } => Some(name.as_str()),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11592,7 +11602,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_covering_index_4a09e420",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 504,
+    "line": 524,
     "decision": "matches!(select.distinct, Some(Distinctness::Distinct))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11602,7 +11612,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_covering_index_d0da386f",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 527,
+    "line": 547,
     "decision": "match direct {\n        Some(found) => found,\n        None => schema\n            .indexes\n            .iter()\n            .enumerate()\n            .find_map(|(index_position, idx)| {\n                let leading = idx.columns.first()?;\n                let matches =\n                    |e: &Expr| where_col(e).is_some_and(|n| n.eq_ignore_ascii_case(&leading.name));\n                let operands = or_chain_equality_operands(where_expr, matches)?;\n                if !operands\n                    .iter()\n                    .all(|o| super::range_scan::equality_seeks(schema, idx, 0, o))\n                {\n                    return None;\n                }\n                Some((index_position, operands.into_iter().cloned().collect()))\n            })?,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11612,7 +11622,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_covering_index_f9b70830",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 538,
+    "line": 558,
     "decision": "!operands\n                    .iter()\n                    .all(|o| super::range_scan::equality_seeks(schema, idx, 0, o))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11622,7 +11632,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_covering_index_c5419a00",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 561,
+    "line": 581,
     "decision": "!result_names.iter().all(|n| covers(n))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11632,7 +11642,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_40a8d920",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 624,
+    "line": 644,
     "decision": "let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11642,7 +11652,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_d14631c5",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 643,
+    "line": 663,
     "decision": "let Some(operand) = operands.next()",
     "conditions": 1,
     "vectors_required": 2,
@@ -11652,7 +11662,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_5a0184fc",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 644,
+    "line": 664,
     "decision": "operands.peek().is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -11662,7 +11672,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_13928563",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 665,
+    "line": 685,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11672,7 +11682,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_13928563_2",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 668,
+    "line": 688,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11682,7 +11692,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_76b66de0",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 675,
+    "line": 695,
     "decision": "match index\n                .columns\n                .iter()\n                .position(|c| c.name.eq_ignore_ascii_case(name))\n            {\n                Some(col_idx) => em.emit(Instruction::new(\n                    Opcode::Column,\n                    index_cursor,\n                    i32::try_from(col_idx).unwrap_or(0),\n                    r,\n                )),\n                // #535: not one of the index's own columns — must be the\n                // rowid-alias column `covers()` (in `find_covering_index`)\n                // let through, retrievable from the index leaf's own rowid\n                // rather than a declared column.\n                None => em.emit(Instruction::new(Opcode::IdxRowid, index_cursor, r, 0)),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11692,7 +11702,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_253bc4b8",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 694,
+    "line": 714,
     "decision": "match regs.first() {\n            Some(&first) => (first, i32::try_from(regs.len()).unwrap_or(0)),\n            None => (reg.alloc(), 0),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11702,7 +11712,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_covering_index_scan_f346fdeb",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 737,
+    "line": 757,
     "decision": "not_found != end_label",
     "conditions": 1,
     "vectors_required": 2,
@@ -11712,7 +11722,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_skip_scan_index_4a09e420",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 772,
+    "line": 792,
     "decision": "matches!(select.distinct, Some(Distinctness::Distinct))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11722,7 +11732,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_skip_scan_index_3633baaa",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 775,
+    "line": 795,
     "decision": "schema.without_rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -11732,7 +11742,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_skip_scan_index_9016e01a",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 787,
+    "line": 807,
     "decision": "column_position == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -11742,7 +11752,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_skip_scan_index_9ccd11fa",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 792,
+    "line": 812,
     "decision": "!is_skip_scan_worthwhile(&index.name, stats)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11752,7 +11762,7 @@
   {
     "id": "codegen_row_select_limit_scan_find_skip_scan_index_ee03a8de",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 797,
+    "line": 817,
     "decision": "!super::range_scan::equality_seeks(schema, index, column_position, operand)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11762,7 +11772,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_skip_scan_index_40a8d920",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 865,
+    "line": 885,
     "decision": "let Some(key) = crate::codegen::row::index_maintenance::index_sort_key(index)",
     "conditions": 1,
     "vectors_required": 2,
@@ -11772,7 +11782,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_skip_scan_index_13928563",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 919,
+    "line": 939,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11782,7 +11792,7 @@
   {
     "id": "codegen_row_select_limit_scan_try_compile_skip_scan_index_13928563_2",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 922,
+    "line": 942,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11792,7 +11802,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_54aaf3c5",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 948,
+    "line": 968,
     "decision": "try_compile_rowid_seek(em, reg, select, schema, cursors, end_label, catalog, sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11802,7 +11812,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_f8cc7db2",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 951,
+    "line": 971,
     "decision": "try_compile_covering_index_scan(em, reg, select, schema, cursors, end_label, catalog, sink)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11812,7 +11822,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_fb60b5b5",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 955,
+    "line": 975,
     "decision": "super::range_scan::try_compile_between_seek(\n        em, reg, select, schema, cursors, end_label, catalog, stats, sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11822,7 +11832,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_695c3309",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 960,
+    "line": 980,
     "decision": "super::range_scan::try_compile_like_prefix_seek(\n        em, reg, select, schema, cursors, end_label, catalog, sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11832,7 +11842,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_e2af7344",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 965,
+    "line": 985,
     "decision": "super::range_scan::try_compile_in_list_seek(\n        em, reg, select, schema, cursors, end_label, catalog, sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11842,7 +11852,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_22462bf6",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 970,
+    "line": 990,
     "decision": "super::range_scan::try_compile_forward_comparison_seek(\n        em, reg, select, schema, cursors, end_label, catalog, stats, sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11852,7 +11862,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_6c63b84c",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 975,
+    "line": 995,
     "decision": "super::range_scan::try_compile_conjunct_seek(\n        em, reg, select, schema, cursors, end_label, catalog, stats, sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11862,7 +11872,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_87d6bcc6",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 980,
+    "line": 1000,
     "decision": "try_compile_skip_scan_index(\n        em, reg, select, schema, cursors, end_label, catalog, stats, sink,\n    )?",
     "conditions": 1,
     "vectors_required": 2,
@@ -11872,7 +11882,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_4a09e420",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 985,
+    "line": 1005,
     "decision": "matches!(select.distinct, Some(Distinctness::Distinct))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11882,7 +11892,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_c6c9a4a7",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 997,
+    "line": 1017,
     "decision": "match &select.where_clause {\n        Some(where_expr) => crate::codegen::row::subquery::hoist_uncorrelated_where_subqueries(\n            em, reg, &scope, where_expr,\n        )?,\n        None => std::collections::HashMap::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11892,7 +11902,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_3eaf46a5",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1007,
+    "line": 1027,
     "decision": "match &select.where_clause {\n        Some(where_expr) => crate::codegen::row::subquery::memoize_correlated_where_subqueries(\n            em, reg, &scope, schema, where_expr,\n        ),\n        None => std::collections::HashMap::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11902,7 +11912,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_0d86c16d",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1022,
+    "line": 1042,
     "decision": "let Some(where_expr) = &select.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -11912,7 +11922,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_13928563",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1045,
+    "line": 1065,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11922,7 +11932,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_13928563_2",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1048,
+    "line": 1068,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11932,7 +11942,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_direct_scan_13928563_3",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1052,
+    "line": 1072,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -11942,7 +11952,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_4a09e420",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1077,
+    "line": 1097,
     "decision": "matches!(select.distinct, Some(Distinctness::Distinct))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11952,7 +11962,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_c6c9a4a7",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1088,
+    "line": 1108,
     "decision": "match &select.where_clause {\n        Some(where_expr) => crate::codegen::row::subquery::hoist_uncorrelated_where_subqueries(\n            em, reg, &scope, where_expr,\n        )?,\n        None => std::collections::HashMap::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11962,7 +11972,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_3eaf46a5",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1096,
+    "line": 1116,
     "decision": "match &select.where_clause {\n        Some(where_expr) => crate::codegen::row::subquery::memoize_correlated_where_subqueries(\n            em, reg, &scope, schema, where_expr,\n        ),\n        None => std::collections::HashMap::new(),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11972,7 +11982,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_ebdc7775",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1117,
+    "line": 1137,
     "decision": "match limit.as_ref() {\n        Some(limit_state) if !matches!(select.distinct, Some(Distinctness::Distinct)) => {\n            // No OFFSET clause -> offset 0 (SQL default).\n            let offset_reg = limit_state.offset_reg.unwrap_or_else(|| {\n                let zero = reg.alloc();\n                em.emit(Instruction::new(Opcode::Integer, 0, zero, 0));\n                zero\n            });\n            // The grammar only accepts OFFSET inside a LIMIT clause, so a\n            // limit state without a limit register is a planner bug, not a\n            // bound of \"register 0\" (db-core#232).\n            let limit_reg = limit_state\n                .limit_reg\n                .ok_or_else(|| CodegenError::Internal {\n                    reason: \"LIMIT state has an OFFSET register but no LIMIT register\".to_string(),\n                })?;\n            let combined = reg.alloc();\n            em.emit(Instruction::new(\n                Opcode::OffsetLimit,\n                limit_reg,\n                combined,\n                offset_reg,\n            ));\n            Some(combined)\n        }\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -11982,7 +11992,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_7f473e72",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1118,
+    "line": 1138,
     "decision": "!matches!(select.distinct, Some(Distinctness::Distinct))",
     "conditions": 1,
     "vectors_required": 2,
@@ -11992,7 +12002,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_5a1264fb",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1151,
+    "line": 1171,
     "decision": "let Some(bound_reg) = bound_reg",
     "conditions": 1,
     "vectors_required": 2,
@@ -12002,7 +12012,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_0d86c16d",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1171,
+    "line": 1191,
     "decision": "let Some(where_expr) = &select.where_clause",
     "conditions": 1,
     "vectors_required": 2,
@@ -12012,7 +12022,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_7d7c81b0",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1200,
+    "line": 1220,
     "decision": "has_rowid(schema) && schema.rowid_alias.is_none() && reads_rowid(select, schema)",
     "conditions": 3,
     "vectors_required": 4,
@@ -12022,7 +12032,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_40e02fd3",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1202,
+    "line": 1222,
     "decision": "key_index(r, first)? != virtual_rowid_index(schema)",
     "conditions": 1,
     "vectors_required": 2,
@@ -12032,7 +12042,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_49753d68",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1219,
+    "line": 1239,
     "decision": "match &plan.target {\n            OrderByTarget::Column(idx) => *idx,\n            OrderByTarget::Expr(expr) => {\n                let r = compile_value(em, reg, &scope, expr)?;\n                key_index(r, first)?\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -12042,7 +12052,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_13928563",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1296,
+    "line": 1316,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -12052,7 +12062,7 @@
   {
     "id": "codegen_row_select_limit_scan_compile_sorted_scan_13928563_2",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1299,
+    "line": 1319,
     "decision": "let Some(limit) = &limit",
     "conditions": 1,
     "vectors_required": 2,
@@ -12062,7 +12072,7 @@
   {
     "id": "codegen_row_select_limit_scan_resolved_ints_1ae77512",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1365,
+    "line": 1385,
     "decision": "match e.kind {\n                ExprKind::Literal(Literal::Integer(n)) => n,\n                _ => panic!(\"expected integer literal, got {e:?}\"),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -12072,7 +12082,7 @@
   {
     "id": "codegen_row_select_limit_scan_schema_cfa672e9",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1446,
+    "line": 1466,
     "decision": "indexed",
     "conditions": 1,
     "vectors_required": 2,
@@ -12082,7 +12092,7 @@
   {
     "id": "codegen_row_select_limit_scan_schema_3534660c",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1469,
+    "line": 1489,
     "decision": "alias",
     "conditions": 1,
     "vectors_required": 2,
@@ -12092,7 +12102,7 @@
   {
     "id": "codegen_row_select_limit_scan_in_list_where_d23002dd",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1509,
+    "line": 1529,
     "decision": "match crate::parser::row::parse_select(sql) {\n            crate::parser::row::ParseOutcome::Accepted(select) => {\n                select.where_clause.expect(\"a WHERE clause\")\n            }\n            other => panic!(\"{sql:?} must parse, got {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -12102,7 +12112,7 @@
   {
     "id": "codegen_row_select_limit_scan_mcdc__codegen_row_select_limit_scan_rowid_in_list_operands_b5c2c7fa__v2_an_empty_list_is_not_planned_31c20cc7",
     "file": "src/codegen/row/select/limit_scan.rs",
-    "line": 1529,
+    "line": 1549,
     "decision": "let ExprKind::In { list, .. } = &mut w.kind",
     "conditions": 1,
     "vectors_required": 2,
