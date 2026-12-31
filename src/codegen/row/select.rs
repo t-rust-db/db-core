@@ -261,7 +261,7 @@ pub(crate) use entry::{
 };
 pub(crate) use joins::compile_select_joined_scan;
 pub(in crate::codegen::row) use limit_scan::{
-    compile_limit_setup, emit_limit_guard, emit_offset_guard,
+    compile_limit_setup, emit_limit_exit, emit_limit_guard, emit_offset_guard,
 };
 pub(crate) use limit_scan::{is_rowid_reference, top_level_equality_operands};
 pub(in crate::codegen::row) use order_by::recursive_queue_keys;

@@ -4,7 +4,7 @@ use super::super::join_access::{
     choose_auto_index_probe, choose_join_access, emit_join_row, emit_seek,
 };
 use super::super::join_order::referenced_binding_indices;
-use super::super::limit_scan::{emit_limit_guard, emit_offset_guard, LimitState};
+use super::super::limit_scan::{emit_limit_exit, emit_limit_guard, emit_offset_guard, LimitState};
 use super::super::projection::{emit_dedup_check, joined_result_collations};
 use super::super::range_scan::conjuncts;
 use super::super::*;
@@ -699,6 +699,9 @@ where
         emit_limit_guard(em, limit, end_label);
     }
     emit_join_row(em, reg, select, scope, sink)?;
+    if let Some(limit) = limit {
+        emit_limit_exit(em, limit, end_label);
+    }
     em.place(row_skip);
     Ok(())
 }

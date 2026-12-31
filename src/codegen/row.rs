@@ -50,7 +50,6 @@ pub use stmt::delete::{compile_delete, compile_delete_with_catalog};
 pub use stmt::insert::compile_insert;
 pub use stmt::update::{compile_update, compile_update_with_catalog};
 pub use stmt::{delete, insert, update};
-pub(crate) use subquery::bound_by_outer_limit;
 pub use subquery::{
     expand_with_clause, flatten_from_subqueries, push_down_where_predicates,
     resolve_from_table_schema, resolve_views, ExpandViews, ResolvedView,
@@ -431,6 +430,7 @@ pub(crate) struct RegAlloc {
     /// single monotonically-increasing counter suffices without needing
     /// to reason about lifetimes across subqueries.
     next_cursor: i32,
+    next_agg_slot: i32,
     /// Every `FROM`-subquery already materialized earlier in this same
     /// statement's compile, keyed by structural equality of its
     /// `Select` — the cursor it was materialized into, plus its
@@ -467,6 +467,7 @@ impl Default for RegAlloc {
             next: 0,
             next_param: 0,
             next_cursor: 1000,
+            next_agg_slot: 0,
             materialized_ctes: Vec::new(),
             expression_sources: 0,
         }
@@ -480,6 +481,15 @@ impl RegAlloc {
 
     /// Hands out a fresh cursor number for a subquery's own table scan
     /// or ephemeral materialization (#238).
+    /// An aggregate-context slot (`AggStep`'s `P1`), its own numbering
+    /// across the statement: a subquery inside an aggregate's argument
+    /// must not share the accumulator of the query around it.
+    pub(crate) fn alloc_agg_slot(&mut self) -> i32 {
+        let slot = self.next_agg_slot;
+        self.next_agg_slot = self.next_agg_slot.saturating_add(1);
+        slot
+    }
+
     pub(crate) fn alloc_cursor(&mut self) -> i32 {
         let c = self.next_cursor;
         self.next_cursor = self.next_cursor.saturating_add(1);

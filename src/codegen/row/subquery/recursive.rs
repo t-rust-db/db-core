@@ -5,6 +5,8 @@
 //! one is emitted and then read by the recursive cores, whose rows join
 //! the queue. `UNION` never queues a row twice, `ORDER BY` turns the queue
 //! into a priority queue, and `LIMIT`/`OFFSET` count the rows leaving it.
+//! The loop is a coroutine: each emitted row yields to whoever reads the
+//! CTE, so an outer `LIMIT` ends an endless recursion.
 //!
 //! CTE expansion ([`super::cte`]) marks the body
 //! [`Recursion::Body`] and puts a [`Recursion::Queue`] subquery where a
@@ -14,13 +16,12 @@
 use super::from_clause::materialize_from_subquery;
 use crate::codegen::row::select::window::select_has_window;
 use crate::codegen::row::select::{
-    arm_as_select, compile_limit_setup, emit_dedup_check, emit_limit_guard, emit_offset_guard,
-    recursive_queue_keys, select_has_aggregate, CodegenError,
+    arm_as_select, compile_limit_setup, emit_dedup_check, emit_limit_exit, emit_limit_guard,
+    emit_offset_guard, recursive_queue_keys, select_has_aggregate, CodegenError,
 };
-use crate::codegen::row::{Emitter, RegAlloc, Scope, TableSchema};
+use crate::codegen::row::{Emitter, Label, RegAlloc, Scope, TableSchema};
 use crate::parser::ast::{
-    CompoundOp, CompoundSelect, Expr, ExprKind, FromClause, Limit, Literal, Recursion, Select,
-    TableRef, TableRefKind, UnaryOp,
+    CompoundOp, CompoundSelect, FromClause, Recursion, Select, TableRef, TableRefKind,
 };
 use crate::value::Collation;
 use crate::vm::row::{Instruction, Opcode, P4};
@@ -154,63 +155,6 @@ pub(super) fn finish_body(query: &mut Select, setup: usize) {
     query.recursion = Some(Recursion::Body { setup });
 }
 
-/// `SELECT ... FROM <recursive cte> LIMIT n` stops the recursion after
-/// `n` rows, as in sqlite3, when nothing between the two can drop, add or
-/// reorder rows. The CTE is materialized before the outer query runs, so
-/// without this an endless one would never finish.
-pub(crate) fn bound_by_outer_limit(select: &mut Select) {
-    let integer = |expr: &Expr| match &expr.kind {
-        ExprKind::Literal(Literal::Integer(n)) => Some(*n),
-        ExprKind::Unary {
-            op: UnaryOp::Minus,
-            expr,
-        } => match expr.kind {
-            ExprKind::Literal(Literal::Integer(n)) => n.checked_neg(),
-            _ => None,
-        },
-        _ => None,
-    };
-    let Some(limit) = &select.limit else {
-        return;
-    };
-    let offset = match &limit.offset {
-        Some(offset) => integer(offset),
-        None => Some(0),
-    };
-    let (Some(count), Some(offset)) = (integer(&limit.limit), offset) else {
-        return;
-    };
-    let span = limit.limit.span;
-    let plain = select.where_clause.is_none()
-        && select.group_by.is_empty()
-        && select.having.is_none()
-        && select.order_by.is_empty()
-        && select.distinct.is_none()
-        && select.compound.is_empty()
-        && !select_has_aggregate(select)
-        && !select_has_window(select);
-    let Some(from) = select.from.as_mut().filter(|f| plain && f.joins.is_empty()) else {
-        return;
-    };
-    if let TableRefKind::Subquery(body) = &mut from.first.kind {
-        // The body's own `LIMIT -1 OFFSET k` bounds nothing: keep the `k`.
-        let unbounded = body
-            .limit
-            .as_ref()
-            .is_none_or(|own| integer(&own.limit).is_some_and(|n| n < 0));
-        if matches!(body.recursion, Some(Recursion::Body { .. })) && unbounded {
-            let total = count.saturating_add(offset.max(0));
-            body.limit = Some(Limit {
-                limit: Expr {
-                    kind: ExprKind::Literal(Literal::Integer(total)),
-                    span,
-                },
-                offset: body.limit.take().and_then(|own| own.offset),
-            });
-        }
-    }
-}
-
 /// The registers and cursors the loop works with.
 struct Queue {
     queue: i32,
@@ -283,6 +227,48 @@ fn enqueue(em: &mut Emitter, reg: &mut RegAlloc, q: &Queue, source: i32) {
     em.place(done);
 }
 
+/// Opens the coroutine that fills `dest_cursor`: the code up to
+/// [`end_coroutine`] runs only as far as that table is read.
+pub(super) fn begin_coroutine(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    dest_cursor: i32,
+) -> (i32, Label) {
+    let coroutine = reg.alloc();
+    let entry = i32::try_from(em.here())
+        .unwrap_or(i32::MAX)
+        .saturating_add(1);
+    let after = em.new_label();
+    let init = em.emit(Instruction::with_p4(
+        Opcode::InitCoroutine,
+        coroutine,
+        0,
+        entry,
+        P4::Int(i64::from(dest_cursor)),
+    ));
+    em.patch_p2(init, after);
+    (coroutine, after)
+}
+
+pub(super) fn end_coroutine(em: &mut Emitter, coroutine: i32, after: Label) {
+    em.emit(Instruction::new(Opcode::EndCoroutine, coroutine, 0, 0));
+    em.place(after);
+}
+
+/// Whether `select`'s FROM reads a recursive CTE, directly or through
+/// further subqueries. Such a subquery has to be a coroutine itself:
+/// read to its end, an endless one never ends.
+pub(super) fn reads_recursive(select: &Select) -> bool {
+    select.from.as_ref().is_some_and(|from| {
+        std::iter::once(&from.first)
+            .chain(from.joins.iter().map(|j| &j.table))
+            .any(|item| match &item.kind {
+                TableRefKind::Subquery(s) => s.recursion.is_some() || reads_recursive(s),
+                _ => false,
+            })
+    })
+}
+
 /// Materializes the recursive body `body` into `dest_cursor`.
 pub(super) fn materialize_recursive(
     em: &mut Emitter,
@@ -317,6 +303,9 @@ pub(super) fn materialize_recursive(
     let pseudo = reg.alloc_cursor();
 
     open_table(em, dest_cursor);
+    // The loop is a coroutine, as in sqlite3: it runs only as far as the
+    // rows `dest_cursor`'s readers ask for.
+    let (coroutine, after) = begin_coroutine(em, reg, dest_cursor);
     if q.sorted {
         em.emit(Instruction::with_p4(
             Opcode::SorterOpen,
@@ -360,6 +349,10 @@ pub(super) fn materialize_recursive(
         emit_limit_guard(em, limit, done);
     }
     append(em, reg, dest_cursor, row, count);
+    em.emit(Instruction::new(Opcode::Yield, coroutine, 0, 0));
+    if let Some(limit) = &limit {
+        emit_limit_exit(em, limit, done);
+    }
     em.place(skip_row);
 
     open_table(em, current);
@@ -396,6 +389,7 @@ pub(super) fn materialize_recursive(
         em.patch_p2(next, top);
     }
     em.place(done);
+    end_coroutine(em, coroutine, after);
 
     // Nothing materialized inside the loop outlives it: with an empty
     // queue that code never ran.

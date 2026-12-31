@@ -462,6 +462,11 @@ pub(crate) fn materialize_from_subquery(
         comment: None,
     });
 
+    let windowed = crate::codegen::row::select::window::select_has_window(subquery);
+    let coroutine = (!windowed && super::recursive::reads_recursive(subquery))
+        .then(|| super::recursive::begin_coroutine(em, reg, dest_cursor));
+    // What the coroutine materializes is not there until it has run.
+    let mark = reg.cte_mark();
     let end_label = em.new_label();
     let mut sink = |em: &mut Emitter, reg: &mut RegAlloc, first: i32, count: i32| {
         let rowid_reg = reg.alloc();
@@ -484,10 +489,13 @@ pub(crate) fn materialize_from_subquery(
             rowid_reg,
             record_reg,
         ));
+        if let Some((coroutine, _)) = coroutine {
+            em.emit(Instruction::new(Opcode::Yield, coroutine, 0, 0));
+        }
         Ok(())
     };
 
-    if crate::codegen::row::select::window::select_has_window(subquery) {
+    if windowed {
         crate::codegen::row::select::window::compile_windowed_scan(
             em, reg, subquery, &schemas, catalog, end_label, &mut sink,
         )?;
@@ -560,6 +568,10 @@ pub(crate) fn materialize_from_subquery(
         )?;
     }
     em.place(end_label);
+    if let Some((coroutine, after)) = coroutine {
+        reg.forget_ctes(mark);
+        super::recursive::end_coroutine(em, coroutine, after);
+    }
 
     reg.cache_cte(original, dest_cursor, synthetic_schema.clone());
 

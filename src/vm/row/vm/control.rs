@@ -44,6 +44,44 @@ pub(super) fn step_control(vm: &mut Vm, pc: usize, instr: &Instruction) -> Resul
                 found: value_kind(other),
             }),
         },
+        Opcode::InitCoroutine => {
+            vm.set_register(
+                instr.p1,
+                Value::Integer(i64::from(instr.p3).saturating_sub(1)),
+            )?;
+            vm.coroutines.insert(instr.p1, Coroutine::default());
+            if let P4::Int(cursor) = instr.p4 {
+                let cursor =
+                    i32::try_from(cursor).map_err(|_| ExecError::MalformedInstruction {
+                        opcode: "InitCoroutine",
+                        reason: format!("{cursor} is not a cursor slot"),
+                    })?;
+                vm.set_feed(cursor, Some(instr.p1))?;
+            }
+            Ok(if instr.p2 == 0 {
+                Step::Next
+            } else {
+                Step::Jump(to_pc(instr.p2))
+            })
+        }
+        Opcode::Yield => {
+            let here = i64::try_from(pc).unwrap_or(i64::MAX);
+            vm.swap_pc(instr.p1, here, to_pc(instr.p2))
+        }
+        Opcode::EndCoroutine => {
+            let coroutine = vm.coroutines.get_mut(&instr.p1).ok_or_else(|| {
+                ExecError::MalformedInstruction {
+                    opcode: "EndCoroutine",
+                    reason: format!("register {} holds no coroutine", instr.p1),
+                }
+            })?;
+            coroutine.done = true;
+            let exit = coroutine.exit;
+            // A further `Yield` comes back here and ends again.
+            let here = i64::try_from(pc).unwrap_or(i64::MAX);
+            vm.set_register(instr.p1, Value::Integer(here.saturating_sub(1)))?;
+            Ok(Step::Jump(exit))
+        }
         Opcode::Halt => {
             let message = match &instr.p4 {
                 P4::Str(s) => Some(s.clone()),

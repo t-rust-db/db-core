@@ -101,7 +101,7 @@ where
             call,
             name,
             arg,
-            slot: i32::try_from(slot).unwrap_or(0),
+            slot: reg.alloc_agg_slot(),
             eph_cursor: distinct.then(|| eph_base.saturating_add(i32::try_from(slot).unwrap_or(0))),
         })
         .collect();

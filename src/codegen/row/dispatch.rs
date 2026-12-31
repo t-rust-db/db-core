@@ -22,13 +22,13 @@ use crate::vm::row::{Instruction, Opcode, Program, OPFLAG_P2ISREG, P4};
 
 use super::stmt::insert::compile_insert_with_catalog;
 use super::{
-    bound_by_outer_limit, compile_analyze, compile_begin, compile_commit, compile_create_index,
-    compile_create_table, compile_create_view, compile_delete_with_catalog, compile_drop_index,
-    compile_drop_table, compile_drop_view, compile_pragma, compile_rollback,
-    compile_select_compound, compile_select_joined, compile_select_with_catalog,
-    compile_select_with_catalog_and_stats, compile_update_with_catalog, expand_with_clause,
-    explain_query_plan, flatten_from_subqueries, push_down_where_predicates,
-    resolve_from_table_schema, resolve_views, CodegenError, EqpRow, ExpandViews,
+    compile_analyze, compile_begin, compile_commit, compile_create_index, compile_create_table,
+    compile_create_view, compile_delete_with_catalog, compile_drop_index, compile_drop_table,
+    compile_drop_view, compile_pragma, compile_rollback, compile_select_compound,
+    compile_select_joined, compile_select_with_catalog, compile_select_with_catalog_and_stats,
+    compile_update_with_catalog, expand_with_clause, explain_query_plan, flatten_from_subqueries,
+    push_down_where_predicates, resolve_from_table_schema, resolve_views, CodegenError, EqpRow,
+    ExpandViews,
 };
 
 /// Failure compiling one dispatched statement — everything
@@ -372,9 +372,8 @@ pub(crate) fn dispatch_insert(
             // materializes like a plain SELECT does (#939).
             let resolved_views = resolve_views(views);
             let cte_expanded = expand_with_clause(select)?;
-            let mut expanded = cte_expanded.expand_views(&resolved_views)?.into_owned();
+            let expanded = cte_expanded.expand_views(&resolved_views)?.into_owned();
             super::subquery::reject_unparsable_view_refs(&expanded, views)?;
-            bound_by_outer_limit(&mut expanded);
 
             // #939: a FROM-less source has no FROM tables.
             if expanded.from.is_none() {
@@ -767,7 +766,6 @@ fn rewrite_select(select: &Select, views: &[ViewSchema]) -> Result<Select, Dispa
     let mut expanded = expanded.into_owned();
     flatten_from_subqueries(&mut expanded);
     push_down_where_predicates(&mut expanded);
-    bound_by_outer_limit(&mut expanded);
     Ok(expanded)
 }
 
