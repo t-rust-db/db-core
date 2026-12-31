@@ -4,6 +4,13 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.251.1] - 2026-12-31
+
+### Fixed
+- A scan or `GROUP BY` over a large table no longer fails with `StepLimitExceeded`; the step cap counts instructions since the last row advanced.
+- A `WHERE` term that fixes the column it equals seeks on rowid.
+- An aggregate over a `UNION ALL` subquery in `FROM` streams the union instead of materialising it.
+
 ## [0.251.0] - 2026-12-31
 
 ### Added
