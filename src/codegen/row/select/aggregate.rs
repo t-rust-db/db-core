@@ -419,6 +419,8 @@ where
     if aggs.iter().any(|(_, _, _, distinct)| *distinct) {
         return Ok(false);
     }
+    // #1117: taken before anything below can compile a nested aggregate.
+    let union = reg.streamed_union.take();
 
     let table_scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
     // #915: `rowid IN (...)` seeks each member below, so its list is
@@ -426,6 +428,7 @@ where
     let rowid_seeks = select
         .where_clause
         .as_ref()
+        .filter(|_| union.is_none())
         .and_then(|where_expr| super::limit_scan::rowid_in_list_operands(schema, where_expr));
     // #322: hoist any uncorrelated WHERE-clause subquery once, up
     // front — see `compile_grouped_scan`'s identical comment.
@@ -575,7 +578,10 @@ where
     // `try_compile_index_ordered_group_by`'s own convention — reuse the
     // sort cursor number for the range seek's index cursor.
     let range_index_cursor = cursors.sort;
-    let used_range_seek = match (&select.where_clause, covering) {
+    let used_range_seek = match (
+        select.where_clause.as_ref().filter(|_| union.is_none()),
+        covering,
+    ) {
         // #915: one `SeekRowid` per member, as the non-aggregate scan does.
         _ if rowid_seeks.is_some() => {
             for operand in rowid_seeks.iter().flatten() {
@@ -667,7 +673,30 @@ where
         (None, _) => false,
     };
 
-    if !used_range_seek {
+    if let Some(union) = &union {
+        compile_union_rows(em, reg, union, catalog, cursors.table, &mut |em, reg| {
+            let skip = em.new_label();
+            if let Some(where_expr) = &select.where_clause {
+                compile_cond(
+                    em,
+                    reg,
+                    &table_scope,
+                    where_expr,
+                    CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                )?;
+            }
+            accumulate_row(
+                em,
+                reg,
+                &table_scope,
+                schema,
+                cursors.table,
+                &identity_positions,
+            )?;
+            em.place(skip);
+            Ok(())
+        })?;
+    } else if !used_range_seek {
         let scan_rewind = em.emit(Instruction::new(Opcode::Rewind, cursors.table, 0, 0));
         em.patch_p2(scan_rewind, tail_label);
         let scan_loop = em.new_label();
@@ -1193,6 +1222,88 @@ fn emit_reset_subroutine(
     em.place(after_subrtn);
 }
 
+/// The sink of [`compile_union_rows`]: opens `cursor` over the arm's row and
+/// calls the subroutine. Not generic, so an arm that aggregates a union of
+/// its own does not instantiate the compiler without end.
+fn call_per_row(
+    cursor: i32,
+    return_reg: i32,
+    subrtn: Label,
+) -> impl FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError> {
+    move |em, reg, first, count| {
+        let record = reg.alloc();
+        em.emit(Instruction::new(Opcode::MakeRecord, first, count, record));
+        em.emit(Instruction::new(Opcode::OpenPseudo, cursor, record, 0));
+        let gosub = em.emit(Instruction::new(Opcode::Gosub, return_reg, 0, 0));
+        em.patch_p2(gosub, subrtn);
+        Ok(())
+    }
+}
+
+/// Runs `body` over every row of `union`, a `UNION ALL`, each one readable
+/// on `cursor` while `body` runs.
+fn compile_union_rows<B>(
+    em: &mut Emitter,
+    reg: &mut RegAlloc,
+    union: &Select,
+    catalog: &[TableSchema],
+    cursor: i32,
+    body: &mut B,
+) -> Result<(), CodegenError>
+where
+    B: FnMut(&mut Emitter, &mut RegAlloc) -> Result<(), CodegenError>,
+{
+    let schema_of = |from: &Option<FromClause>| {
+        let from = from.as_ref().ok_or_else(|| CodegenError::Unsupported {
+            reason: "no tables specified".to_string(),
+        })?;
+        crate::codegen::row::resolve_from_table_schema(&from.first, catalog)
+    };
+    let first_schema = schema_of(&union.from)?;
+    let arm_schemas = union
+        .compound
+        .iter()
+        .map(|arm| schema_of(&arm.from))
+        .collect::<Result<Vec<_>, _>>()?;
+    // Numbered by arithmetic from the base: 4 per arm, then 3 more.
+    let cursor_base = reg.alloc_cursor();
+    for _ in 0..union
+        .compound
+        .len()
+        .saturating_add(1)
+        .saturating_mul(4)
+        .saturating_add(3)
+    {
+        reg.alloc_cursor();
+    }
+    // `body` is emitted once, as a subroutine every arm calls: emitted per
+    // arm, a hoisted constant would give each copy its own register layout.
+    let return_reg = reg.alloc();
+    let subrtn = em.new_label();
+    let arms = em.new_label();
+    let skip_subrtn = em.emit(Instruction::new(Opcode::Goto, 0, 0, 0));
+    em.patch_p2(skip_subrtn, arms);
+    em.place(subrtn);
+    em.emit(Instruction::new(Opcode::BeginSubrtn, 0, 0, 0));
+    body(em, reg)?;
+    em.emit(Instruction::new(Opcode::Return, return_reg, 0, 0));
+    em.place(arms);
+    let end = em.new_label();
+    super::entry::compile_select_compound_scan(
+        em,
+        reg,
+        union,
+        &first_schema,
+        &arm_schemas,
+        catalog,
+        cursor_base,
+        end,
+        &mut call_per_row(cursor, return_reg, subrtn),
+    )?;
+    em.place(end);
+    Ok(())
+}
+
 #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
 pub(crate) fn compile_grouped_scan<F>(
     em: &mut Emitter,
@@ -1210,6 +1321,8 @@ pub(crate) fn compile_grouped_scan<F>(
 where
     F: FnMut(&mut Emitter, &mut RegAlloc, i32, i32) -> Result<(), CodegenError>,
 {
+    // #1117: taken before anything below can compile a nested grouping.
+    let union = reg.streamed_union.take();
     let mut table_scope = Scope::single_shared(schema, cursors.table).with_catalog(catalog);
     if let Some(outer) = outer_scope {
         table_scope = table_scope.with_outer(outer.clone());
@@ -1340,7 +1453,7 @@ where
     // cursor slot this function never otherwise touches for the range
     // seek's own index cursor.
     let range_index_cursor = cursors.distinct;
-    let used_range_seek = match &select.where_clause {
+    let used_range_seek = match select.where_clause.as_ref().filter(|_| union.is_none()) {
         Some(where_expr) => try_compile_range_row_seek(
             em,
             reg,
@@ -1372,7 +1485,23 @@ where
         None => false,
     };
 
-    if !used_range_seek {
+    if let Some(union) = &union {
+        compile_union_rows(em, reg, union, catalog, cursors.table, &mut |em, reg| {
+            let skip = em.new_label();
+            if let Some(where_expr) = &select.where_clause {
+                compile_cond(
+                    em,
+                    reg,
+                    &table_scope,
+                    where_expr,
+                    CondTargets::null_is_false(Target::Fallthrough, Target::Jump(skip)),
+                )?;
+            }
+            emit_pass1_row(em, reg)?;
+            em.place(skip);
+            Ok(())
+        })?;
+    } else if !used_range_seek {
         let scan_rewind = em.emit(Instruction::new(Opcode::Rewind, cursors.table, 0, 0));
         em.patch_p2(scan_rewind, sort_step);
         let scan_loop = em.new_label();

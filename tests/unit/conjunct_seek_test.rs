@@ -281,3 +281,40 @@ fn update_and_delete_with_a_conjunction_seek_the_index() {
         .unwrap();
     assert_eq!(ids(&mut e, "ct", "1 = 1"), ids(&mut e, "cm", "1 = 1"));
 }
+
+/// #1116: the rowid equated to a column that a term fixes is a seek, with
+/// every term still filtering. `+id` keeps the same predicate on a scan.
+#[test]
+fn rowid_equal_to_a_fixed_column_seeks_and_filters() {
+    let (_db, mut e) = seeded("propagate");
+    e.run_query(
+        "INSERT INTO ct(id, a, b, n) VALUES (500, '500', 'x', 500); \
+         INSERT INTO ct(id, a, b, n) VALUES (501, '0501', NULL, 7)",
+    )
+    .unwrap();
+    for (seek, scan) in [
+        ("id = n AND n = 500", "+id = n AND n = 500"),
+        (
+            "n = id AND 500 = n AND b = 'x'",
+            "n = +id AND 500 = n AND b = 'x'",
+        ),
+        (
+            "id = n AND n = 500 AND b = 'y'",
+            "+id = n AND n = 500 AND b = 'y'",
+        ),
+        ("id = n AND n = 2", "+id = n AND n = 2"),
+        ("id = a AND a = 500", "+id = a AND a = 500"),
+        ("id = a AND a = 501", "+id = a AND a = 501"),
+        (
+            "rowid = n AND n = 7 AND n = 500",
+            "+rowid = n AND n = 7 AND n = 500",
+        ),
+    ] {
+        assert_eq!(ids(&mut e, "ct", seek), ids(&mut e, "ct", scan), "{seek}");
+        assert_eq!(
+            plan(&e, seek),
+            "SEARCH ct USING INTEGER PRIMARY KEY (rowid=?)",
+            "{seek}"
+        );
+    }
+}

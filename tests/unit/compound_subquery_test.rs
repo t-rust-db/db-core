@@ -190,3 +190,40 @@ fn what_cannot_run_is_refused() {
         assert!(engine.run_query(sql).is_err(), "{sql}");
     }
 }
+
+/// #1117: an aggregate over a `UNION ALL` in `FROM` reads the arms as they
+/// are produced.
+#[test]
+fn an_aggregate_streams_a_union_all_in_from() {
+    let (_db, mut engine) = database("stream");
+    check(
+        &mut engine,
+        &[
+            (
+                "SELECT count(*), sum(k) FROM (SELECT k FROM a UNION ALL SELECT w FROM b)",
+                &["4|8"],
+            ),
+            (
+                "SELECT count(*) FROM (SELECT k FROM a UNION ALL SELECT w FROM b) WHERE k > 1",
+                &["3"],
+            ),
+            // The constant is loaded once and both arms group by it.
+            (
+                "SELECT k % 2, count(*) FROM (SELECT k FROM a UNION ALL SELECT w FROM b) \
+                 GROUP BY k % 2",
+                &["0|2", "1|2"],
+            ),
+            (
+                "SELECT k AS v, count(*) AS c FROM (SELECT k FROM a UNION ALL SELECT w FROM b) \
+                 GROUP BY v ORDER BY c DESC, v LIMIT 2",
+                &["2|2", "1|1"],
+            ),
+            // An arm that aggregates for itself.
+            (
+                "SELECT k, count(*) FROM (SELECT count(*) AS k FROM a UNION ALL SELECT k FROM a) \
+                 GROUP BY k",
+                &["1|1", "2|1", "3|2"],
+            ),
+        ],
+    );
+}

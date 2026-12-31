@@ -298,7 +298,9 @@ where
     // isn't equated to a supported operand by a term of its own.
     let operands: Vec<Expr> = if let Some((found, operand)) = direct {
         residual = terms.clone();
-        residual.remove(found);
+        if let Some(found) = found {
+            residual.remove(found);
+        }
         vec![operand]
     } else if let Some(list) = rowid_in_list_operands(schema, where_expr) {
         list
@@ -385,27 +387,45 @@ fn bare_result_column_names(select: &Select, schema: &TableSchema) -> Option<Vec
     Some(out)
 }
 
-/// The first of `terms` that equates the rowid to a seekable operand, with
-/// that operand: what a rowid seek runs on while the other terms filter.
-pub(super) fn rowid_seek_term(schema: &TableSchema, terms: &[&Expr]) -> Option<(usize, Expr)> {
-    let (found, operand) = terms.iter().enumerate().find_map(|(i, term)| {
+/// What a rowid seek runs on: the operand the first of `terms` equates the
+/// rowid to, with that term's index, or else the constant of a column the
+/// rowid is equated to (`rowid = a AND a = 2`, #1116), with no index, as
+/// every term still has to filter.
+pub(super) fn rowid_seek_term(
+    schema: &TableSchema,
+    terms: &[&Expr],
+) -> Option<(Option<usize>, Expr)> {
+    let rowid_equals = |term: &&Expr| {
         let (lhs, rhs) = top_level_equality_operands(term)?;
-        let operand = if is_rowid_reference(schema, lhs) {
-            rhs
+        if is_rowid_reference(schema, lhs) {
+            Some(rhs.clone())
         } else if is_rowid_reference(schema, rhs) {
-            lhs
+            Some(lhs.clone())
         } else {
-            return None;
-        };
-        is_supported_seek_operand(operand).then_some((i, operand))
+            None
+        }
+    };
+    let direct = terms.iter().enumerate().find_map(|(i, term)| {
+        let operand = rowid_equals(term)?;
+        is_supported_seek_operand(&operand).then_some((Some(i), operand))
+    });
+    let (found, operand) = direct.or_else(|| {
+        let operand = terms.iter().find_map(|term| {
+            let other = rowid_equals(term)?;
+            let column = where_col(&other)?;
+            terms
+                .iter()
+                .find_map(|t| equality_operand(t, |name| name.eq_ignore_ascii_case(column)))
+        })?;
+        Some((None, operand.clone()))
     })?;
     // An anonymous `?` is numbered when compiled, so one filtering after
     // the seek's own operand would be renumbered.
     let renumbered = terms
         .iter()
         .enumerate()
-        .any(|(i, term)| i != found && term.to_string().contains('?'));
-    (!renumbered).then(|| (found, operand.clone()))
+        .any(|(i, term)| Some(i) != found && term.to_string().contains('?'));
+    (!renumbered).then_some((found, operand))
 }
 
 /// The operand `where_expr` equates `column` to, when the whole clause is

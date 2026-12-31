@@ -57,7 +57,10 @@ use crate::value::{Collation, TextEncoding, Value};
 /// adversarial/corrupt instruction driving an oversized allocation.
 pub(crate) const MAX_REGISTERS: usize = 1 << 20;
 
-/// A backstop against a runaway/looping program with no `Halt`.
+/// A backstop against a runaway/looping program with no `Halt`: the most
+/// instructions it may run without a row loop advancing. A program with a
+/// coroutine (`WITH RECURSIVE`, whose rows need never run out) may run this
+/// many in all.
 pub const MAX_STEPS: u64 = 1 << 24;
 
 /// The ways the fetch-decode-execute loop can fail to run a [`Program`]
@@ -1640,6 +1643,12 @@ pub fn execute(vm: &mut Vm, program: &Program) -> Result<Vec<Vec<Value>>, ExecEr
         .max()
         .unwrap_or(0);
     vm.reserve_registers(max_operand);
+    // Without a coroutine every row loop reads a finite set, so each row it
+    // advances to is progress and the count starts over (#968).
+    let finite = !program
+        .instructions
+        .iter()
+        .any(|i| i.opcode == Opcode::InitCoroutine);
     let mut pc = 0usize;
     let mut steps = 0u64;
     loop {
@@ -1652,7 +1661,22 @@ pub fn execute(vm: &mut Vm, program: &Program) -> Result<Vec<Vec<Value>>, ExecEr
         }
         match step(vm, pc, instr)? {
             Step::Next => pc = pc.saturating_add(1),
-            Step::Jump(target) => pc = target,
+            Step::Jump(target) => {
+                if finite
+                    && matches!(
+                        instr.opcode,
+                        Opcode::Next
+                            | Opcode::IdxNext
+                            | Opcode::IdxPrev
+                            | Opcode::AutoIndexNext
+                            | Opcode::SorterNext
+                            | Opcode::HashAggNext
+                    )
+                {
+                    steps = 0;
+                }
+                pc = target;
+            }
             Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),
             Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),
         }
@@ -1664,6 +1688,45 @@ mod tests {
     use super::super::cursor::InMemoryCursor;
     use super::super::program::{Instruction, Opcode, Program, P4};
     use super::*;
+
+    #[test]
+    fn a_loop_that_advances_no_row_hits_the_step_limit() {
+        let mut vm = Vm::new();
+        let spin = Program::new(vec![Instruction::new(Opcode::Goto, 0, 0, 0)]);
+        assert!(matches!(
+            execute(&mut vm, &spin),
+            Err(ExecError::StepLimitExceeded)
+        ));
+    }
+
+    /// A scan of `rows` rows at about 20 instructions each, after `prologue`.
+    fn long_scan(prologue: Option<Instruction>, rows: i64) -> Result<usize, ExecError> {
+        let mut vm = Vm::new();
+        let rows = (0..rows).map(|i| vec![Value::Integer(i)]).collect();
+        vm.open_cursor(0, Box::new(InMemoryCursor::new(rows)))?;
+        let mut program: Vec<Instruction> = prologue.into_iter().collect();
+        let top = i32::try_from(program.len()).unwrap() + 1;
+        program.push(Instruction::new(Opcode::Rewind, 0, top + 21, 0));
+        program.extend((0..20).map(|_| Instruction::new(Opcode::Integer, 1, 1, 0)));
+        program.push(Instruction::new(Opcode::Next, 0, top, 0));
+        program.push(Instruction::new(Opcode::Halt, 0, 0, 0));
+        execute(&mut vm, &Program::new(program)).map(|rows| rows.len())
+    }
+
+    /// #968: the limit is per row advanced, not per statement.
+    #[test]
+    fn a_scan_longer_than_the_step_limit_finishes() {
+        assert!(long_scan(None, 900_000).is_ok());
+    }
+
+    #[test]
+    fn a_program_with_a_coroutine_keeps_the_limit_for_the_whole_run() {
+        let init = Instruction::new(Opcode::InitCoroutine, 2, 1, 1);
+        assert!(matches!(
+            long_scan(Some(init), 900_000),
+            Err(ExecError::StepLimitExceeded)
+        ));
+    }
 
     fn run(instructions: Vec<Instruction>) -> Vec<Vec<Value>> {
         let mut vm = Vm::new();
