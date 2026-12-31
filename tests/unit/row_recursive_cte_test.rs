@@ -264,12 +264,9 @@ fn recursive_ctes_match_sqlite3() {
 }
 
 /// These need the CTE's last row, which an endless one never produces.
-/// Window functions read their input first here; sqlite3 streams
-/// `row_number() OVER ()`.
 const ENDLESS: &[&str] = &[
     "SELECT n FROM r ORDER BY n DESC LIMIT 3",
     "SELECT max(n) FROM r",
-    "SELECT row_number() OVER (), n FROM r LIMIT 3",
 ];
 
 #[test]
@@ -358,4 +355,104 @@ fn insert_from_a_recursive_cte_matches_sqlite3() {
         rows(&mut e, "SELECT n FROM t"),
         sqlite3(&theirs.0, "SELECT n FROM t")
     );
+}
+
+/// Windows sqlite3 answers row by row, so an outer `LIMIT` ends them.
+const STREAMED: [&str; 14] = [
+    "row_number() OVER ()",
+    "row_number() OVER (ROWS UNBOUNDED PRECEDING)",
+    "lag(n) OVER ()",
+    "lag(n, 2, -1) OVER ()",
+    "sum(n) OVER (ROWS UNBOUNDED PRECEDING)",
+    "sum(n) OVER (ROWS 1 PRECEDING)",
+    "sum(n) OVER (ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)",
+    "max(n) OVER (ROWS BETWEEN CURRENT ROW AND 2 FOLLOWING)",
+    "count(*) OVER (ROWS BETWEEN 2 FOLLOWING AND 3 FOLLOWING)",
+    "sum(n) OVER (ROWS BETWEEN 3 PRECEDING AND 2 PRECEDING)",
+    "sum(n) FILTER (WHERE n % 2) OVER (ROWS UNBOUNDED PRECEDING)",
+    "sum(n) OVER (ROWS UNBOUNDED PRECEDING EXCLUDE CURRENT ROW)",
+    "group_concat(n) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND 1 FOLLOWING EXCLUDE TIES)",
+    "row_number() OVER (), sum(n) OVER (ROWS 1 PRECEDING)",
+];
+
+/// Windows that need every row first.
+const WHOLE: [&str; 12] = [
+    "rank() OVER ()",
+    "ntile(2) OVER ()",
+    "lead(n) OVER ()",
+    "lag(n, -1) OVER ()",
+    "first_value(n) OVER ()",
+    "sum(n) OVER ()",
+    "sum(n) OVER (RANGE UNBOUNDED PRECEDING)",
+    "sum(n) OVER (GROUPS UNBOUNDED PRECEDING)",
+    "sum(n) OVER (ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)",
+    "row_number() OVER (ORDER BY n)",
+    "row_number() OVER (PARTITION BY n % 2)",
+    "row_number() OVER (), sum(n) OVER ()",
+];
+
+fn counting(last: Option<u32>) -> String {
+    let bound = last.map_or(String::new(), |n| format!(" WHERE n < {n}"));
+    format!("WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r{bound}) ")
+}
+
+#[test]
+fn windows_over_a_finite_recursive_cte_match_sqlite3() {
+    let db = Db::new(GRAPH);
+    let mut e = RowEngine::open(&db.0).unwrap();
+    for window in STREAMED.iter().chain(&WHOLE) {
+        // Fewer rows than some frames look ahead, and more.
+        for last in [1, 2, 9] {
+            let sql = format!("{}SELECT n, {window} FROM r", counting(Some(last)));
+            assert_eq!(rows(&mut e, &sql), sqlite3(&db.0, &sql), "{sql}");
+        }
+    }
+}
+
+#[test]
+fn an_outer_limit_stops_a_streamed_window_as_in_sqlite3() {
+    let db = Db::new(GRAPH);
+    let mut e = RowEngine::open(&db.0).unwrap();
+    let endless = counting(None);
+    let mut queries: Vec<String> = STREAMED
+        .iter()
+        .map(|w| format!("SELECT n, {w} FROM r LIMIT 5"))
+        .collect();
+    queries.extend(
+        [
+            "SELECT n, row_number() OVER () FROM r WHERE n % 2 = 0 LIMIT 3",
+            "SELECT row_number() OVER () FROM r LIMIT 2 OFFSET 3",
+            "SELECT DISTINCT row_number() OVER () FROM r LIMIT 3",
+            "SELECT * FROM (SELECT row_number() OVER () FROM r) LIMIT 3",
+            "SELECT * FROM (SELECT n, sum(n) OVER (ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) FROM r) LIMIT 1",
+            "SELECT src, sum(n) OVER (ROWS UNBOUNDED PRECEDING) FROM r, edge
+             WHERE src = n LIMIT 4",
+        ]
+        .map(String::from),
+    );
+    for query in queries {
+        let sql = format!("{endless}{query}");
+        assert_eq!(rows(&mut e, &sql), sqlite3(&db.0, &sql), "{sql}");
+    }
+}
+
+#[test]
+fn a_window_needing_every_row_of_an_endless_cte_fails() {
+    let db = Db::new(GRAPH);
+    let mut e = RowEngine::open(&db.0).unwrap();
+    // Each runs to the step limit, so a sample; `lookahead`'s own test has
+    // the rest.
+    for window in [
+        "lag(n, -1) OVER ()",
+        "sum(n) OVER ()",
+        "row_number() OVER (ORDER BY n)",
+        "row_number() OVER (), sum(n) OVER ()",
+    ] {
+        let sql = format!("{}SELECT n, {window} FROM r LIMIT 3", counting(None));
+        let err = e.run_query(&sql).map(|r| r.rows.len()).expect_err(&sql);
+        assert!(
+            err.to_string().contains("maximum step count"),
+            "{sql}: {err}"
+        );
+    }
 }

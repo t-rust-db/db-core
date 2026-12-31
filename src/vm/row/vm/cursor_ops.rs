@@ -69,8 +69,20 @@ pub(super) fn step_cursor_ops(vm: &mut Vm, instr: &Instruction) -> Result<Step, 
                     reason: "P4 is not a window plan".to_string(),
                 });
             };
-            let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;
-            window::store(rows, vm.cursor_mut(instr.p2)?.as_mut())?;
+            // Over input a coroutine is still producing, a plan that can
+            // stream is run by the reads of `p2` instead.
+            match vm.pending_feed(instr.p1) {
+                Some(reg) if plan.lookahead.is_some() => {
+                    vm.streams
+                        .insert(instr.p2, window::Stream::new(plan, instr.p1));
+                    vm.set_feed(instr.p2, Some(reg))?;
+                }
+                _ => {
+                    vm.streams.remove(&instr.p2);
+                    let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;
+                    window::insert(rows, 0, vm.cursor_mut(instr.p2)?.as_mut())?;
+                }
+            }
             Ok(Step::Next)
         }
         Opcode::Count => {

@@ -463,7 +463,7 @@ pub(crate) fn materialize_from_subquery(
     });
 
     let windowed = crate::codegen::row::select::window::select_has_window(subquery);
-    let coroutine = (!windowed && super::recursive::reads_recursive(subquery))
+    let coroutine = super::recursive::reads_recursive(subquery)
         .then(|| super::recursive::begin_coroutine(em, reg, dest_cursor));
     // What the coroutine materializes is not there until it has run.
     let mark = reg.cte_mark();
