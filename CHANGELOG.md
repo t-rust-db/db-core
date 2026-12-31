@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.250.1] - 2026-12-31
+
+### Fixed
+- An outer `LIMIT` now stops a recursive CTE when the outer query filters or joins it, as in sqlite3.
+- Fixed a wrong result when a subquery inside an aggregate's argument had its own aggregate.
+
 ## [0.250.0] - 2026-12-30
 
 ### Added
