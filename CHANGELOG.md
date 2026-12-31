@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.251.0] - 2026-12-31
+
+### Added
+- An outer `LIMIT` now stops an endless recursive CTE under `row_number`, `lag` and bounded `ROWS`-frame window aggregates, as in sqlite3.
+
 ## [0.250.1] - 2026-12-31
 
 ### Fixed
