@@ -224,12 +224,12 @@ fn recursive_ctes_are_refused_as_sqlite3_refuses_them() {
             .map(|r| r.rows.len())
             .map_err(|e| e.to_string());
         let ours = ours.expect_err(sql);
-        // `Parse error: <message>`, then a caret line.
+        // `Parse error: <message>` or, in older shells, `Error: in prepare, <message>`.
         let message = want
             .lines()
             .next()
             .and_then(|line| line.split_once(": "))
-            .map(|(_, message)| message)
+            .map(|(_, message)| message.strip_prefix("in prepare, ").unwrap_or(message))
             .unwrap_or_else(|| panic!("sqlite3 accepted {sql}"));
         assert!(
             ours.contains(message),
