@@ -11285,6 +11285,7 @@ pub fn db_core::vm::row::window::WindowCall::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::StructuralPartialEq for db_core::vm::row::window::WindowCall
 pub struct db_core::vm::row::window::WindowPlan
 pub db_core::vm::row::window::WindowPlan::calls: alloc::vec::Vec<db_core::vm::row::window::WindowCall>
+pub db_core::vm::row::window::WindowPlan::lookahead: core::option::Option<usize>
 pub db_core::vm::row::window::WindowPlan::width: usize
 impl core::clone::Clone for db_core::vm::row::window::WindowPlan
 pub fn db_core::vm::row::window::WindowPlan::clone(&self) -> Self

@@ -122,6 +122,9 @@ struct Planner {
     inner: Vec<Expr>,
     calls: Vec<WindowCall>,
     collations: Vec<Collation>,
+    /// Per call, how many rows past the current one it needs, if a row
+    /// count settles it.
+    lookaheads: Vec<Option<usize>>,
 }
 
 fn inner_name(index: usize) -> String {
@@ -211,6 +214,7 @@ impl Planner {
             FunctionArgs::Star => &[],
         };
         check_arity(&name, args.len())?;
+        let offset_arg = args.get(1);
         let args: Vec<usize> = args.iter().map(|a| self.column(a, scope)).collect();
         let collation = args
             .first()
@@ -234,9 +238,16 @@ impl Planner {
                     ..self.sort_key(&term.expr, scope)
                 }
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let frame = frame_of(over)?;
+        let unordered = over.partition_by.is_empty() && over.order_by.is_empty();
+        self.lookaheads.push(
+            unordered
+                .then(|| lookahead(&name, offset_arg, frame))
+                .flatten(),
+        );
         self.calls.push(WindowCall {
-            frame: frame_of(over)?,
+            frame,
             name,
             args,
             collation,
@@ -289,6 +300,28 @@ fn check_arity(name: &str, given: usize) -> Result<(), CodegenError> {
         Err(CodegenError::Rejected(format!(
             "wrong number of arguments to function {name}()"
         )))
+    }
+}
+
+/// How many rows past the current one a call over an unpartitioned,
+/// unordered window needs, or `None` when it needs all of them. Matches
+/// what sqlite3 answers over an endless input: `row_number`, `lag`, and
+/// aggregates over a `ROWS` frame with a bounded end.
+fn lookahead(name: &str, offset_arg: Option<&Expr>, frame: Frame) -> Option<usize> {
+    match name {
+        "row_number" => Some(0),
+        // A negative offset looks ahead, so it must be known not to be.
+        "lag" => offset_arg
+            .map_or(Some(1.0), constant)
+            .filter(|&n| n >= 0.0)
+            .map(|_| 0),
+        _ if WINDOW_ONLY.contains(&name) || frame.unit != FrameUnit::Rows => None,
+        _ => match frame.end {
+            Bound::Unbounded => None,
+            Bound::CurrentRow | Bound::Preceding(_) => Some(0),
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            Bound::Following(n) => Some(n as usize),
+        },
     }
 }
 
@@ -457,6 +490,7 @@ where
         inner: Vec::new(),
         calls: Vec::new(),
         collations: Vec::new(),
+        lookaheads: Vec::new(),
     };
     let mut columns = expand_stars(select, schemas)?;
     // What an ORDER BY term may name: a result column's alias or number.
@@ -542,6 +576,10 @@ where
     schema.name = "__windowed".to_string();
     let plan = WindowPlan {
         width: planner.inner.len(),
+        lookahead: planner
+            .lookaheads
+            .iter()
+            .try_fold(0, |most, one| one.map(|n| n.max(most))),
         calls: planner.calls,
     };
     em.emit(Instruction::with_p4(
@@ -615,4 +653,37 @@ pub(crate) fn compile_windowed_select(
     em.place(end_label);
     em.emit(Instruction::new(Opcode::Halt, 0, 0, 0));
     Ok(em.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::FrameExclude;
+
+    #[test]
+    fn only_row_counted_windows_stream() {
+        let frame = |unit, end| Frame {
+            unit,
+            start: Bound::Unbounded,
+            end,
+            exclude: None::<FrameExclude>,
+        };
+        let rows = |end| frame(FrameUnit::Rows, end);
+        let whole = Frame::default();
+        assert_eq!(lookahead("row_number", None, whole), Some(0));
+        assert_eq!(lookahead("lag", None, whole), Some(0));
+        for name in ["rank", "dense_rank", "percent_rank", "cume_dist", "ntile"] {
+            assert_eq!(lookahead(name, None, rows(Bound::CurrentRow)), None);
+        }
+        for name in ["lead", "first_value", "last_value", "nth_value"] {
+            assert_eq!(lookahead(name, None, rows(Bound::CurrentRow)), None);
+        }
+        assert_eq!(lookahead("sum", None, whole), None);
+        for unit in [FrameUnit::Range, FrameUnit::Groups] {
+            assert_eq!(lookahead("sum", None, frame(unit, Bound::CurrentRow)), None);
+        }
+        assert_eq!(lookahead("sum", None, rows(Bound::Unbounded)), None);
+        assert_eq!(lookahead("sum", None, rows(Bound::Preceding(2.0))), Some(0));
+        assert_eq!(lookahead("sum", None, rows(Bound::Following(2.0))), Some(2));
+    }
 }

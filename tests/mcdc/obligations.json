@@ -14252,7 +14252,7 @@
   {
     "id": "codegen_row_select_window_column_e07f36f3",
     "file": "src/codegen/row/select/window.rs",
-    "line": 149,
+    "line": 152,
     "decision": "let Some(at) = self.inner.iter().position(|e| e.kind == expr.kind)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14262,7 +14262,7 @@
   {
     "id": "codegen_row_select_window_call_3fec926b",
     "file": "src/codegen/row/select/window.rs",
-    "line": 194,
+    "line": 197,
     "decision": "!window_only && !is_aggregate_call(&name, args)",
     "conditions": 2,
     "vectors_required": 3,
@@ -14272,7 +14272,7 @@
   {
     "id": "codegen_row_select_window_call_3a6ee6e5",
     "file": "src/codegen/row/select/window.rs",
-    "line": 199,
+    "line": 202,
     "decision": "*distinct",
     "conditions": 1,
     "vectors_required": 2,
@@ -14282,7 +14282,7 @@
   {
     "id": "codegen_row_select_window_call_b903db6a",
     "file": "src/codegen/row/select/window.rs",
-    "line": 204,
+    "line": 207,
     "decision": "window_only && tail.filter.is_some()",
     "conditions": 2,
     "vectors_required": 3,
@@ -14292,7 +14292,7 @@
   {
     "id": "codegen_row_select_window_call_d12d81ec",
     "file": "src/codegen/row/select/window.rs",
-    "line": 209,
+    "line": 212,
     "decision": "match args {\n            FunctionArgs::List(list) => list,\n            FunctionArgs::Star => &[],\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14302,7 +14302,7 @@
   {
     "id": "codegen_row_select_window_outer_11f66ecf",
     "file": "src/codegen/row/select/window.rs",
-    "line": 253,
+    "line": 264,
     "decision": "match &e.kind {\n            ExprKind::FunctionCall {\n                tail: Some(tail), ..\n            } if tail.over.is_some() => {\n                let at = self.call(e, scope)?;\n                *e = column_named(window_name(at), e);\n                Ok(true)\n            }\n            ExprKind::FunctionCall { name, args, .. } if is_aggregate_call(name, args) => {\n                let at = self.column(e, scope);\n                *e = column_named(inner_name(at), e);\n                Ok(true)\n            }\n            ExprKind::Column { .. } => {\n                let at = self.column(e, scope);\n                *e = column_named(inner_name(at), e);\n                Ok(true)\n            }\n            _ => Ok(false),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14312,7 +14312,7 @@
   {
     "id": "codegen_row_select_window_outer_b6c46bad",
     "file": "src/codegen/row/select/window.rs",
-    "line": 256,
+    "line": 267,
     "decision": "tail.over.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -14322,7 +14322,7 @@
   {
     "id": "codegen_row_select_window_outer_31493ac7",
     "file": "src/codegen/row/select/window.rs",
-    "line": 261,
+    "line": 272,
     "decision": "is_aggregate_call(name, args)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14332,7 +14332,7 @@
   {
     "id": "codegen_row_select_window_check_arity_b00606aa",
     "file": "src/codegen/row/select/window.rs",
-    "line": 277,
+    "line": 288,
     "decision": "match name {\n        \"row_number\" | \"rank\" | \"dense_rank\" | \"percent_rank\" | \"cume_dist\" => 0..=0,\n        \"ntile\" | \"first_value\" | \"last_value\" => 1..=1,\n        \"nth_value\" => 2..=2,\n        \"lag\" | \"lead\" => 1..=3,\n        \"count\" => 0..=1,\n        \"group_concat\" | \"string_agg\" => 1..=2,\n        _ => 1..=1,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14342,7 +14342,7 @@
   {
     "id": "codegen_row_select_window_check_arity_bb7446f4",
     "file": "src/codegen/row/select/window.rs",
-    "line": 286,
+    "line": 297,
     "decision": "allowed.contains(&given)",
     "conditions": 1,
     "vectors_required": 2,
@@ -14350,9 +14350,39 @@
     "wildcard_risk": false
   },
   {
+    "id": "codegen_row_select_window_lookahead_432d5459",
+    "file": "src/codegen/row/select/window.rs",
+    "line": 311,
+    "decision": "match name {\n        \"row_number\" => Some(0),\n        // A negative offset looks ahead, so it must be known not to be.\n        \"lag\" => offset_arg\n            .map_or(Some(1.0), constant)\n            .filter(|&n| n >= 0.0)\n            .map(|_| 0),\n        _ if WINDOW_ONLY.contains(&name) || frame.unit != FrameUnit::Rows => None,\n        _ => match frame.end {\n            Bound::Unbounded => None,\n            Bound::CurrentRow | Bound::Preceding(_) => Some(0),\n            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]\n            Bound::Following(n) => Some(n as usize),\n        },\n    }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "codegen_row_select_window_lookahead_0a1785d5",
+    "file": "src/codegen/row/select/window.rs",
+    "line": 318,
+    "decision": "WINDOW_ONLY.contains(&name) || frame.unit != FrameUnit::Rows",
+    "conditions": 2,
+    "vectors_required": 3,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "codegen_row_select_window_lookahead_e7c84cf6",
+    "file": "src/codegen/row/select/window.rs",
+    "line": 319,
+    "decision": "match frame.end {\n            Bound::Unbounded => None,\n            Bound::CurrentRow | Bound::Preceding(_) => Some(0),\n            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]\n            Bound::Following(n) => Some(n as usize),\n        }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": false
+  },
+  {
     "id": "codegen_row_select_window_constant_223c28c2",
     "file": "src/codegen/row/select/window.rs",
-    "line": 298,
+    "line": 331,
     "decision": "match &expr.kind {\n        #[allow(clippy::cast_precision_loss)]\n        ExprKind::Literal(Literal::Integer(i)) => Some(*i as f64),\n        ExprKind::Literal(Literal::Float(r, _)) => Some(*r),\n        ExprKind::Literal(Literal::Str(s)) => s.trim().parse().ok(),\n        ExprKind::Paren(inner)\n        | ExprKind::Unary {\n            op: UnaryOp::Plus,\n            expr: inner,\n        } => constant(inner),\n        ExprKind::Unary {\n            op: UnaryOp::Minus,\n            expr: inner,\n        } => constant(inner).map(|v| -v),\n        ExprKind::Binary { op, lhs, rhs } => {\n            let (l, r) = (constant(lhs)?, constant(rhs)?);\n            match op {\n                BinaryOp::Add => Some(l + r),\n                BinaryOp::Sub => Some(l - r),\n                BinaryOp::Mul => Some(l * r),\n                _ => None,\n            }\n        }\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14362,7 +14392,7 @@
   {
     "id": "codegen_row_select_window_constant_57b7af87",
     "file": "src/codegen/row/select/window.rs",
-    "line": 314,
+    "line": 347,
     "decision": "match op {\n                BinaryOp::Add => Some(l + r),\n                BinaryOp::Sub => Some(l - r),\n                BinaryOp::Mul => Some(l * r),\n                _ => None,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14372,7 +14402,7 @@
   {
     "id": "codegen_row_select_window_offset_821a14dc",
     "file": "src/codegen/row/select/window.rs",
-    "line": 331,
+    "line": 364,
     "decision": "whole",
     "conditions": 1,
     "vectors_required": 2,
@@ -14382,7 +14412,7 @@
   {
     "id": "codegen_row_select_window_frame_of_eeb3b7d2",
     "file": "src/codegen/row/select/window.rs",
-    "line": 341,
+    "line": 374,
     "decision": "match bound {\n            FrameBound::UnboundedPreceding | FrameBound::UnboundedFollowing => Bound::Unbounded,\n            FrameBound::CurrentRow => Bound::CurrentRow,\n            FrameBound::Preceding(e) => Bound::Preceding(offset(e, frame.unit, end)?),\n            FrameBound::Following(e) => Bound::Following(offset(e, frame.unit, end)?),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14392,7 +14422,7 @@
   {
     "id": "codegen_row_select_window_frame_of_ef3fb20a",
     "file": "src/codegen/row/select/window.rs",
-    "line": 351,
+    "line": 384,
     "decision": "frame.unit == FrameUnit::Range\n        && (has_offset(start) || has_offset(end))\n        && over.order_by.len() != 1",
     "conditions": 4,
     "vectors_required": 5,
@@ -14402,7 +14432,7 @@
   {
     "id": "codegen_row_select_window_expand_stars_1d15440c",
     "file": "src/codegen/row/select/window.rs",
-    "line": 380,
+    "line": 413,
     "decision": "match result {\n            ResultColumn::Expr { .. } => {\n                columns.push(result.clone());\n                continue;\n            }\n            ResultColumn::Star => None,\n            ResultColumn::TableStar { table } => Some(table.as_str()),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14412,7 +14442,7 @@
   {
     "id": "codegen_row_select_window_expand_stars_a4482258",
     "file": "src/codegen/row/select/window.rs",
-    "line": 388,
+    "line": 421,
     "decision": "wanted.is_none()\n            && from\n                .joins\n                .iter()\n                .any(|j| j.natural || matches!(j.constraint, Some(JoinConstraint::Using(_))))",
     "conditions": 2,
     "vectors_required": 3,
@@ -14422,7 +14452,7 @@
   {
     "id": "codegen_row_select_window_expand_stars_89b67653",
     "file": "src/codegen/row/select/window.rs",
-    "line": 400,
+    "line": 433,
     "decision": "wanted.is_some_and(|w| !binding.is_some_and(|b| b.eq_ignore_ascii_case(w)))",
     "conditions": 1,
     "vectors_required": 2,
@@ -14432,7 +14462,7 @@
   {
     "id": "codegen_row_select_window_compile_windowed_scan_4de89189",
     "file": "src/codegen/row/select/window.rs",
-    "line": 465,
+    "line": 499,
     "decision": "match c {\n            ResultColumn::Expr { alias, .. } => alias.clone(),\n            _ => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14442,7 +14472,7 @@
   {
     "id": "codegen_row_select_window_compile_windowed_scan_62e9cd11",
     "file": "src/codegen/row/select/window.rs",
-    "line": 471,
+    "line": 505,
     "decision": "let ResultColumn::Expr { expr, .. } = column",
     "conditions": 1,
     "vectors_required": 2,
@@ -14452,7 +14482,7 @@
   {
     "id": "codegen_row_select_window_compile_windowed_scan_1684fca0",
     "file": "src/codegen/row/select/window.rs",
-    "line": 477,
+    "line": 511,
     "decision": "match &term.expr.kind {\n            ExprKind::Literal(Literal::Integer(_)) => true,\n            ExprKind::Column {\n                table: None, name, ..\n            } => aliases\n                .iter()\n                .flatten()\n                .any(|a| a.eq_ignore_ascii_case(name)),\n            _ => false,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -14462,7 +14492,7 @@
   {
     "id": "codegen_row_select_window_compile_windowed_scan_82701104",
     "file": "src/codegen/row/select/window.rs",
-    "line": 487,
+    "line": 521,
     "decision": "!names_result",
     "conditions": 1,
     "vectors_required": 2,
@@ -14472,7 +14502,7 @@
   {
     "id": "codegen_row_select_window_compile_windowed_scan_b9fb27cd",
     "file": "src/codegen/row/select/window.rs",
-    "line": 491,
+    "line": 525,
     "decision": "planner.inner.is_empty()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75382,7 +75412,7 @@
   {
     "id": "vm_row_vm_connection_state_7ddf9d32",
     "file": "src/vm/row/vm.rs",
-    "line": 565,
+    "line": 569,
     "decision": "counts_changes",
     "conditions": 1,
     "vectors_required": 2,
@@ -75392,7 +75422,7 @@
   {
     "id": "vm_row_vm_record_replaced_faaf46ac",
     "file": "src/vm/row/vm.rs",
-    "line": 587,
+    "line": 591,
     "decision": "count == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -75402,7 +75432,7 @@
   {
     "id": "vm_row_vm_record_moved_430a14d4",
     "file": "src/vm/row/vm.rs",
-    "line": 625,
+    "line": 629,
     "decision": "instr.p3 == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -75412,7 +75442,7 @@
   {
     "id": "vm_row_vm_count_change_9f88b343",
     "file": "src/vm/row/vm.rs",
-    "line": 649,
+    "line": 653,
     "decision": "p5 & super::program::OPFLAG_NCHANGE != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -75422,7 +75452,7 @@
   {
     "id": "vm_row_vm_record_written_9f88b343",
     "file": "src/vm/row/vm.rs",
-    "line": 656,
+    "line": 660,
     "decision": "p5 & super::program::OPFLAG_NCHANGE != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -75432,7 +75462,7 @@
   {
     "id": "vm_row_vm_record_written_12f2f13b",
     "file": "src/vm/row/vm.rs",
-    "line": 657,
+    "line": 661,
     "decision": "let Some(written) = &mut self.written",
     "conditions": 1,
     "vectors_required": 2,
@@ -75442,7 +75472,7 @@
   {
     "id": "vm_row_vm_set_null_row_4b6b8fc7",
     "file": "src/vm/row/vm.rs",
-    "line": 679,
+    "line": 683,
     "decision": "idx >= self.null_rows.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75452,7 +75482,7 @@
   {
     "id": "vm_row_vm_set_null_row_90284c31",
     "file": "src/vm/row/vm.rs",
-    "line": 682,
+    "line": 686,
     "decision": "let Some(cell) = self.null_rows.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75462,7 +75492,7 @@
   {
     "id": "vm_row_vm_clear_null_row_90284c31",
     "file": "src/vm/row/vm.rs",
-    "line": 693,
+    "line": 697,
     "decision": "let Some(cell) = self.null_rows.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75472,7 +75502,7 @@
   {
     "id": "vm_row_vm_next_sequence_f0807909",
     "file": "src/vm/row/vm.rs",
-    "line": 713,
+    "line": 717,
     "decision": "idx >= self.sequences.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75482,7 +75512,7 @@
   {
     "id": "vm_row_vm_set_cursor_root_5774e099",
     "file": "src/vm/row/vm.rs",
-    "line": 739,
+    "line": 743,
     "decision": "idx >= self.cursor_roots.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75492,7 +75522,7 @@
   {
     "id": "vm_row_vm_set_cursor_root_5d72ca14",
     "file": "src/vm/row/vm.rs",
-    "line": 742,
+    "line": 746,
     "decision": "let Some(cell) = self.cursor_roots.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75502,7 +75532,7 @@
   {
     "id": "vm_row_vm_index_7f3b3636",
     "file": "src/vm/row/vm.rs",
-    "line": 774,
+    "line": 778,
     "decision": "reg < 0 || reg as usize > MAX_REGISTERS",
     "conditions": 2,
     "vectors_required": 3,
@@ -75512,7 +75542,7 @@
   {
     "id": "vm_row_vm_bounded_count_ac8b20ca",
     "file": "src/vm/row/vm.rs",
-    "line": 781,
+    "line": 785,
     "decision": "match usize::try_from(count) {\n            Ok(n) if n <= MAX_REGISTERS => Ok(n),\n            _ => Err(ExecError::RegisterRangeTooLarge { opcode, count }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75522,7 +75552,7 @@
   {
     "id": "vm_row_vm_bounded_count_13c66d0a",
     "file": "src/vm/row/vm.rs",
-    "line": 782,
+    "line": 786,
     "decision": "n <= MAX_REGISTERS",
     "conditions": 1,
     "vectors_required": 2,
@@ -75532,7 +75562,7 @@
   {
     "id": "vm_row_vm_register_e38b72f9",
     "file": "src/vm/row/vm.rs",
-    "line": 792,
+    "line": 796,
     "decision": "let Some(v) = usize::try_from(reg)\n            .ok()\n            .and_then(|i| self.registers.get(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -75542,7 +75572,7 @@
   {
     "id": "vm_row_vm_set_register_7c201ec9",
     "file": "src/vm/row/vm.rs",
-    "line": 826,
+    "line": 830,
     "decision": "let Some(slot) = usize::try_from(reg)\n            .ok()\n            .and_then(|i| self.registers.get_mut(i))",
     "conditions": 1,
     "vectors_required": 2,
@@ -75552,7 +75582,7 @@
   {
     "id": "vm_row_vm_set_register_cold_083d4851",
     "file": "src/vm/row/vm.rs",
-    "line": 839,
+    "line": 843,
     "decision": "idx >= self.registers.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75562,7 +75592,7 @@
   {
     "id": "vm_row_vm_set_register_cold_f1a403e1",
     "file": "src/vm/row/vm.rs",
-    "line": 842,
+    "line": 846,
     "decision": "let Some(slot) = self.registers.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75572,7 +75602,7 @@
   {
     "id": "vm_row_vm_take_register_e4b67a1e",
     "file": "src/vm/row/vm.rs",
-    "line": 852,
+    "line": 856,
     "decision": "match self.registers.get_mut(idx) {\n            Some(slot) => std::mem::replace(slot, Value::Null),\n            None => Value::Null,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75582,7 +75612,7 @@
   {
     "id": "vm_row_vm_set_pseudo_reg_4638687e",
     "file": "src/vm/row/vm.rs",
-    "line": 866,
+    "line": 870,
     "decision": "idx >= self.pseudo_regs.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75592,7 +75622,7 @@
   {
     "id": "vm_row_vm_set_pseudo_reg_6e8c6a40",
     "file": "src/vm/row/vm.rs",
-    "line": 869,
+    "line": 873,
     "decision": "let Some(cell) = self.pseudo_regs.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75602,7 +75632,7 @@
   {
     "id": "vm_row_vm_set_pseudo_reg_b28c7ddf",
     "file": "src/vm/row/vm.rs",
-    "line": 872,
+    "line": 876,
     "decision": "let Some(cache) = self.pseudo_headers.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75612,7 +75642,7 @@
   {
     "id": "vm_row_vm_pseudo_column_dbda7ff1",
     "file": "src/vm/row/vm.rs",
-    "line": 899,
+    "line": 903,
     "decision": "match self.register(reg)? {\n            Value::Blob(bytes) => Rc::clone(bytes),\n            Value::Null => return Ok(Value::Null),\n            other => {\n                return Err(ExecError::MalformedInstruction {\n                    opcode,\n                    reason: format!(\"pseudo-cursor register holds {other:?}, not a record blob\"),\n                })\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75622,7 +75652,7 @@
   {
     "id": "vm_row_vm_pseudo_column_4e63ee9c",
     "file": "src/vm/row/vm.rs",
-    "line": 910,
+    "line": 914,
     "decision": "idx >= self.pseudo_headers.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75632,7 +75662,7 @@
   {
     "id": "vm_row_vm_pseudo_column_ef462e9a",
     "file": "src/vm/row/vm.rs",
-    "line": 923,
+    "line": 927,
     "decision": "!hit",
     "conditions": 1,
     "vectors_required": 2,
@@ -75642,7 +75672,7 @@
   {
     "id": "vm_row_vm_open_cursor_1d26a3c0",
     "file": "src/vm/row/vm.rs",
-    "line": 942,
+    "line": 946,
     "decision": "idx >= self.cursors.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75652,7 +75682,7 @@
   {
     "id": "vm_row_vm_open_cursor_afea3b97",
     "file": "src/vm/row/vm.rs",
-    "line": 945,
+    "line": 949,
     "decision": "let Some(cell) = self.cursors.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75662,7 +75692,7 @@
   {
     "id": "vm_row_vm_set_feed_1ac160ed",
     "file": "src/vm/row/vm.rs",
-    "line": 953,
+    "line": 957,
     "decision": "idx >= self.feeds.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75672,7 +75702,7 @@
   {
     "id": "vm_row_vm_set_feed_f58014de",
     "file": "src/vm/row/vm.rs",
-    "line": 954,
+    "line": 958,
     "decision": "coroutine.is_none()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75682,7 +75712,7 @@
   {
     "id": "vm_row_vm_set_feed_63284400",
     "file": "src/vm/row/vm.rs",
-    "line": 959,
+    "line": 963,
     "decision": "let Some(cell) = self.feeds.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75692,7 +75722,7 @@
   {
     "id": "vm_row_vm_set_agg_context_77141b09",
     "file": "src/vm/row/vm.rs",
-    "line": 1030,
+    "line": 1047,
     "decision": "idx >= self.agg_contexts.len()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75702,7 +75732,7 @@
   {
     "id": "vm_row_vm_set_agg_context_acce5e57",
     "file": "src/vm/row/vm.rs",
-    "line": 1034,
+    "line": 1051,
     "decision": "let Some(cell) = self.agg_contexts.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75712,7 +75742,7 @@
   {
     "id": "vm_row_vm_clear_agg_context_acce5e57",
     "file": "src/vm/row/vm.rs",
-    "line": 1056,
+    "line": 1073,
     "decision": "let Some(cell) = self.agg_contexts.get_mut(idx)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75722,7 +75752,7 @@
   {
     "id": "vm_row_vm_reserve_registers_b7e776e8",
     "file": "src/vm/row/vm.rs",
-    "line": 1088,
+    "line": 1105,
     "decision": "len <= MAX_REGISTERS && len > self.registers.len()",
     "conditions": 2,
     "vectors_required": 3,
@@ -75732,7 +75762,7 @@
   {
     "id": "vm_row_vm_compare_jump_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1106,
+    "line": 1123,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -75742,7 +75772,7 @@
   {
     "id": "vm_row_vm_compare_jump_23d213e7",
     "file": "src/vm/row/vm.rs",
-    "line": 1109,
+    "line": 1126,
     "decision": "match &instr.p4 {\n        P4::CollSeq {\n            collation,\n            affinity,\n        } => (*collation, Affinity::from_p4_byte(*affinity)),\n        _ => (Collation::Binary, Affinity::Blob),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75752,7 +75782,7 @@
   {
     "id": "vm_row_vm_compare_jump_cd694948",
     "file": "src/vm/row/vm.rs",
-    "line": 1119,
+    "line": 1136,
     "decision": "matches!(affinity, Affinity::Blob)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75762,7 +75792,7 @@
   {
     "id": "vm_row_vm_compare_jump_cd7ca58b",
     "file": "src/vm/row/vm.rs",
-    "line": 1126,
+    "line": 1143,
     "decision": "holds(ord)",
     "conditions": 1,
     "vectors_required": 2,
@@ -75772,7 +75802,7 @@
   {
     "id": "vm_row_vm_with_affinity_7d59aaf4",
     "file": "src/vm/row/vm.rs",
-    "line": 1138,
+    "line": 1155,
     "decision": "match affinity {\n        Affinity::Blob => false,\n        Affinity::Text => matches!(value, Value::Integer(_) | Value::Real(_)),\n        Affinity::Numeric | Affinity::Integer => matches!(value, Value::Text(_)),\n        Affinity::Real => matches!(value, Value::Text(_) | Value::Integer(_)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75782,7 +75812,7 @@
   {
     "id": "vm_row_vm_with_affinity_6276e00e",
     "file": "src/vm/row/vm.rs",
-    "line": 1144,
+    "line": 1161,
     "decision": "may_change",
     "conditions": 1,
     "vectors_required": 2,
@@ -75792,7 +75822,7 @@
   {
     "id": "vm_row_vm_binary_op_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1185,
+    "line": 1202,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -75802,7 +75832,7 @@
   {
     "id": "vm_row_vm_binary_op_reversed_0e991c46",
     "file": "src/vm/row/vm.rs",
-    "line": 1205,
+    "line": 1222,
     "decision": "matches!(a, Value::Null) || matches!(b, Value::Null)",
     "conditions": 2,
     "vectors_required": 3,
@@ -75812,7 +75842,7 @@
   {
     "id": "vm_row_vm_arith_not_c701bad6",
     "file": "src/vm/row/vm.rs",
-    "line": 1216,
+    "line": 1233,
     "decision": "match vm.register(instr.p1)? {\n        Value::Null => Value::Null,\n        other => Value::Integer(i64::from(is_falsy(other))),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75822,7 +75852,7 @@
   {
     "id": "vm_row_vm_bit_not_df16c880",
     "file": "src/vm/row/vm.rs",
-    "line": 1225,
+    "line": 1242,
     "decision": "match vm.register(instr.p1)? {\n        Value::Null => Value::Null,\n        other => coerce::bit_not(other),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75832,7 +75862,7 @@
   {
     "id": "vm_row_vm_count_rows_9b493d1b",
     "file": "src/vm/row/vm.rs",
-    "line": 1236,
+    "line": 1253,
     "decision": "let Some(n) = cursor.count()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -75842,7 +75872,7 @@
   {
     "id": "vm_row_vm_count_rows_9d5359fa",
     "file": "src/vm/row/vm.rs",
-    "line": 1241,
+    "line": 1258,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -75852,7 +75882,7 @@
   {
     "id": "vm_row_vm_register_as_i64_9cb12e00",
     "file": "src/vm/row/vm.rs",
-    "line": 1249,
+    "line": 1266,
     "decision": "match vm.register(reg)? {\n        Value::Integer(i) => Ok(*i),\n        other => Err(ExecError::TypeMismatch {\n            opcode: \"control counter\",\n            found: value_kind(other),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75862,7 +75892,7 @@
   {
     "id": "vm_row_vm_seek_key_collations_d7611819",
     "file": "src/vm/row/vm.rs",
-    "line": 1274,
+    "line": 1291,
     "decision": "match p4 {\n        P4::SeekKey(collations) => Ok(Cow::Borrowed(collations.as_slice())),\n        P4::Int(n) => {\n            let count = Vm::bounded_count(\n                opcode,\n                i32::try_from(*n).map_err(|_| ExecError::MalformedInstruction {\n                    opcode,\n                    reason: format!(\"key count {n} does not fit in p4\"),\n                })?,\n            )?;\n            Ok(match BINARY_COLLATIONS.get(..count) {\n                Some(binary) => Cow::Borrowed(binary),\n                None => Cow::Owned(vec![Collation::Binary; count]),\n            })\n        }\n        other => Err(ExecError::MalformedInstruction {\n            opcode,\n            reason: format!(\"expected a SeekKey or Int P4 (key columns), got {other:?}\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75872,7 +75902,7 @@
   {
     "id": "vm_row_vm_seek_key_collations_d467c7dd",
     "file": "src/vm/row/vm.rs",
-    "line": 1284,
+    "line": 1301,
     "decision": "match BINARY_COLLATIONS.get(..count) {\n                Some(binary) => Cow::Borrowed(binary),\n                None => Cow::Owned(vec![Collation::Binary; count]),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75882,7 +75912,7 @@
   {
     "id": "vm_row_vm_into_vec_aa9325f1",
     "file": "src/vm/row/vm.rs",
-    "line": 1327,
+    "line": 1344,
     "decision": "match self {\n            KeyBuf::One(one) => one.into(),\n            KeyBuf::Many(many) => many,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75892,7 +75922,7 @@
   {
     "id": "vm_row_vm_deref_6148a107",
     "file": "src/vm/row/vm.rs",
-    "line": 1338,
+    "line": 1355,
     "decision": "match self {\n            KeyBuf::One(one) => one,\n            KeyBuf::Many(many) => many,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75902,7 +75932,7 @@
   {
     "id": "vm_row_vm_key_from_registers_2cd89f8b",
     "file": "src/vm/row/vm.rs",
-    "line": 1354,
+    "line": 1371,
     "decision": "let [_] = collations.as_ref()",
     "conditions": 1,
     "vectors_required": 2,
@@ -75912,7 +75942,7 @@
   {
     "id": "vm_row_vm_try_to_integer_b0f472d1",
     "file": "src/vm/row/vm.rs",
-    "line": 1376,
+    "line": 1393,
     "decision": "match v {\n        Value::Integer(i) => Some(*i),\n        #[allow(clippy::cast_possible_truncation)]\n        Value::Real(r) if r.fract() == 0.0 && r.is_finite() && in_i64_range(*r) => Some(*r as i64),\n        Value::Text(s) => match crate::coerce::numeric_text(s) {\n            Some(Value::Integer(i)) => Some(i),\n            Some(real) => try_to_integer(&real),\n            None => None,\n        },\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75922,7 +75952,7 @@
   {
     "id": "vm_row_vm_try_to_integer_260fb969",
     "file": "src/vm/row/vm.rs",
-    "line": 1379,
+    "line": 1396,
     "decision": "r.fract() == 0.0 && r.is_finite() && in_i64_range(*r)",
     "conditions": 3,
     "vectors_required": 4,
@@ -75932,7 +75962,7 @@
   {
     "id": "vm_row_vm_try_to_integer_5ee6b01e",
     "file": "src/vm/row/vm.rs",
-    "line": 1380,
+    "line": 1397,
     "decision": "match crate::coerce::numeric_text(s) {\n            Some(Value::Integer(i)) => Some(i),\n            Some(real) => try_to_integer(&real),\n            None => None,\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75942,7 +75972,7 @@
   {
     "id": "vm_row_vm_parse_function_descriptor_67681780",
     "file": "src/vm/row/vm.rs",
-    "line": 1393,
+    "line": 1410,
     "decision": "!descriptor.ends_with(')')",
     "conditions": 1,
     "vectors_required": 2,
@@ -75952,7 +75982,7 @@
   {
     "id": "vm_row_vm_step_82a7e260",
     "file": "src/vm/row/vm.rs",
-    "line": 1424,
+    "line": 1441,
     "decision": "match instr.opcode {\n        Opcode::Init\n        | Opcode::Goto\n        | Opcode::Once\n        | Opcode::BeginSubrtn\n        | Opcode::Gosub\n        | Opcode::Return\n        | Opcode::InitCoroutine\n        | Opcode::Yield\n        | Opcode::EndCoroutine\n        | Opcode::Halt\n        | Opcode::Jump\n        | Opcode::IsNull\n        | Opcode::NotNull\n        | Opcode::IfNot\n        | Opcode::MustBeInt\n        | Opcode::OffsetLimit\n        | Opcode::IfPos\n        | Opcode::IfNotZero\n        | Opcode::DecrJumpZero => step_control(vm, pc, instr),\n        Opcode::Compare\n        | Opcode::Eq\n        | Opcode::Ge\n        | Opcode::Gt\n        | Opcode::Le\n        | Opcode::Lt\n        | Opcode::RealAffinity\n        | Opcode::Affinity\n        | Opcode::Cast\n        | Opcode::Add\n        | Opcode::Subtract\n        | Opcode::Multiply\n        | Opcode::Divide\n        | Opcode::Remainder\n        | Opcode::Not\n        | Opcode::BitAnd\n        | Opcode::BitOr\n        | Opcode::ShiftLeft\n        | Opcode::ShiftRight\n        | Opcode::BitNot\n        | Opcode::Concat\n        | Opcode::Function => step_expr(vm, instr),\n        Opcode::Integer\n        | Opcode::Int64\n        | Opcode::Real\n        | Opcode::Blob\n        | Opcode::Null\n        | Opcode::String8\n        | Opcode::Variable\n        | Opcode::Copy\n        | Opcode::MakeRecord\n        | Opcode::ResultRow => step_value(vm, instr),\n        Opcode::Next => step_next(vm, pc, instr),\n        Opcode::Rewind | Opcode::Last | Opcode::SeekRowid | Opcode::Window => {\n            step_fed(vm, pc, instr)\n        }\n        Opcode::Column => step_column(vm, instr),\n        Opcode::Rowid\n        | Opcode::NullRow\n        | Opcode::Sequence\n        | Opcode::Count\n        | Opcode::AutoIndexInsert\n        | Opcode::AutoIndexSeek\n        | Opcode::AutoIndexRowid\n        | Opcode::AutoIndexNext\n        | Opcode::OpenRead\n        | Opcode::OpenWrite\n        | Opcode::OpenDup\n        | Opcode::OpenPseudo\n        | Opcode::OpenEphemeral\n        | Opcode::IdxRewind\n        | Opcode::IdxLast\n        | Opcode::IdxNext\n        | Opcode::IdxPrev\n        | Opcode::IdxRowid\n        | Opcode::SeekIndexEq\n        | Opcode::SeekIndexGE\n        | Opcode::IdxCompareGT\n        | Opcode::IdxCompareGE\n        | Opcode::IdxLE\n        | Opcode::Found\n        | Opcode::Filter\n        | Opcode::FilterAdd\n        | Opcode::NoConflict => step_cursor_ops(vm, instr),\n        Opcode::SorterOpen\n        | Opcode::SorterInsert\n        | Opcode::SorterSort\n        | Opcode::Sort\n        | Opcode::HashAggRewind\n        | Opcode::SorterNext\n        | Opcode::HashAggNext\n        | Opcode::SorterData\n        | Opcode::HashAggOpen\n        | Opcode::HashAggFind\n        | Opcode::HashAggStep\n        | Opcode::HashAggData\n        | Opcode::AggStep\n        | Opcode::AggFinal\n        | Opcode::AggReset => step_sort_agg(vm, instr),\n        Opcode::Insert\n        | Opcode::Update\n        | Opcode::Delete\n        | Opcode::NewRowid\n        | Opcode::IdxInsert\n        | Opcode::IdxDelete => step_write(vm, instr),\n        Opcode::Transaction\n        | Opcode::AutoCommit\n        | Opcode::SetJournalMode\n        | Opcode::Synchronous\n        | Opcode::Checkpoint\n        | Opcode::WalAutocheckpoint\n        | Opcode::IntegrityCheck\n        | Opcode::CreateTable\n        | Opcode::CreateView\n        | Opcode::DropView\n        | Opcode::CreateIndex\n        | Opcode::DropTable\n        | Opcode::DropIndex\n        | Opcode::Analyze => step_schema(vm, instr),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75962,7 +75992,7 @@
   {
     "id": "vm_row_vm_step_next_4a458efb",
     "file": "src/vm/row/vm.rs",
-    "line": 1551,
+    "line": 1568,
     "decision": "vm.cursor_mut(instr.p1)?.next()?",
     "conditions": 1,
     "vectors_required": 2,
@@ -75970,9 +76000,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "vm_row_vm_step_next_e479c0d4",
+    "file": "src/vm/row/vm.rs",
+    "line": 1571,
+    "decision": "vm.pump(instr.p1)? && vm.cursor_mut(instr.p1)?.next()?",
+    "conditions": 2,
+    "vectors_required": 3,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "vm_row_vm_step_next_d89107e1",
     "file": "src/vm/row/vm.rs",
-    "line": 1554,
+    "line": 1574,
     "decision": "match vm.pending_feed(instr.p1) {\n        Some(reg) => vm.yield_for_rows(reg, pc),\n        None => Ok(Step::Next),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -75980,9 +76020,19 @@
     "wildcard_risk": false
   },
   {
+    "id": "vm_row_vm_step_fed_5b8db78b",
+    "file": "src/vm/row/vm.rs",
+    "line": 1584,
+    "decision": "matches!(&instr.p4, P4::Window(plan) if plan.lookahead.is_some())",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "vm_row_vm_step_fed_be82fc13",
     "file": "src/vm/row/vm.rs",
-    "line": 1566,
+    "line": 1591,
     "decision": "instr.opcode != Opcode::Rewind",
     "conditions": 1,
     "vectors_required": 2,
@@ -75992,7 +76042,7 @@
   {
     "id": "vm_row_vm_step_fed_08c0c8fd",
     "file": "src/vm/row/vm.rs",
-    "line": 1569,
+    "line": 1594,
     "decision": "match step_cursor_ops(vm, instr)? {\n        Step::Jump(_) => vm.yield_for_rows(reg, pc),\n        step => Ok(step),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76002,7 +76052,7 @@
   {
     "id": "vm_row_vm_step_column_cfdb8da9",
     "file": "src/vm/row/vm.rs",
-    "line": 1585,
+    "line": 1610,
     "decision": "vm.is_null_row(instr.p1)?",
     "conditions": 1,
     "vectors_required": 2,
@@ -76012,7 +76062,7 @@
   {
     "id": "vm_row_vm_step_column_9f4dc610",
     "file": "src/vm/row/vm.rs",
-    "line": 1587,
+    "line": 1612,
     "decision": "let Some(reg) = vm.pseudo_reg(instr.p1)",
     "conditions": 1,
     "vectors_required": 2,
@@ -76022,7 +76072,7 @@
   {
     "id": "vm_row_vm_execute_92c2e200",
     "file": "src/vm/row/vm.rs",
-    "line": 1625,
+    "line": 1650,
     "decision": "steps > MAX_STEPS",
     "conditions": 1,
     "vectors_required": 2,
@@ -76032,7 +76082,7 @@
   {
     "id": "vm_row_vm_execute_de5b92a8",
     "file": "src/vm/row/vm.rs",
-    "line": 1628,
+    "line": 1653,
     "decision": "match step(vm, pc, instr)? {\n            Step::Next => pc = pc.saturating_add(1),\n            Step::Jump(target) => pc = target,\n            Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),\n            Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76042,7 +76092,7 @@
   {
     "id": "vm_row_vm_compare_then_jump_c00e5783",
     "file": "src/vm/row/vm.rs",
-    "line": 1674,
+    "line": 1699,
     "decision": "match vm.register(5).unwrap() {\n            Value::Integer(i) => *i,\n            other => panic!(\"unexpected {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76250,10 +76300,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_cursor_ops_step_cursor_ops_d09ced46",
+    "id": "vm_row_vm_cursor_ops_step_cursor_ops_dae3b6a9",
     "file": "src/vm/row/vm/cursor_ops.rs",
     "line": 12,
-    "decision": "match instr.opcode {\n        Opcode::Rewind => {\n            vm.clear_null_row(instr.p1)?;\n            let has_row = vm.cursor_mut(instr.p1)?.rewind()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::Last => {\n            vm.clear_null_row(instr.p1)?;\n            let has_row = vm.cursor_mut(instr.p1)?.last()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::Rowid => {\n            // sqlite-rs: a NullRow'd cursor reads NULL for its rowid too.\n            let value = if vm.is_null_row(instr.p1)? {\n                Value::Null\n            } else {\n                Value::Integer(vm.cursor(instr.p1)?.rowid().ok_or_else(|| {\n                    ExecError::NoCurrentRow {\n                        opcode: \"Rowid\",\n                        slot: instr.p1,\n                    }\n                })?)\n            };\n            vm.set_register(instr.p2, value)?;\n            Ok(Step::Next)\n        }\n        Opcode::SeekRowid => {\n            vm.clear_null_row(instr.p1)?;\n            let rowid = register_as_i64(vm, instr.p3)?;\n            let found = vm.cursor_mut(instr.p1)?.seek(rowid)?;\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::NullRow => {\n            vm.set_null_row(instr.p1)?;\n            Ok(Step::Next)\n        }\n        Opcode::Sequence => {\n            let value = vm.next_sequence(instr.p1)?;\n            vm.set_register(instr.p2, Value::Integer(value))?;\n            Ok(Step::Next)\n        }\n        Opcode::Window => {\n            let P4::Window(plan) = &instr.p4 else {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Window\",\n                    reason: \"P4 is not a window plan\".to_string(),\n                });\n            };\n            let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;\n            window::store(rows, vm.cursor_mut(instr.p2)?.as_mut())?;\n            Ok(Step::Next)\n        }\n        Opcode::Count => {\n            // sqlite-rs: p1 is the *root page* of the table to count (the\n            // `SELECT count(*)` fast path opens its own cursor); with no\n            // cursor factory (in-memory programs) p1 names an open slot.\n            let count = if let Some(factory) = vm.cursor_factory.as_deref_mut() {\n                // P3 is the table's database (#924, ADR 0043).\n                let db =\n                    u32::try_from(instr.p3).map_err(|_| ExecError::AttachedDatabasesUnsupported)?;\n                if !factory.use_database(db) {\n                    return Err(ExecError::AttachedDatabasesUnsupported);\n                }\n                #[allow(clippy::cast_sign_loss)]\n                let root = instr.p1 as u32;\n                let mut cursor = factory\n                    .open_read(root)\n                    .map_err(ExecError::CursorFactoryFailed)?;\n                count_rows(cursor.as_mut())?\n            } else {\n                count_rows(vm.cursor_mut(instr.p1)?.as_mut())?\n            };\n            vm.set_register(instr.p2, Value::Integer(count))?;\n            Ok(Step::Next)\n        }\n        Opcode::AutoIndexInsert => {\n            // sqlite-rs: p2 = first key register (count/collations from P4),\n            // p3 = rowid register.\n            let (key, collations) = key_from_registers(vm, \"AutoIndexInsert\", instr.p2, &instr.p4)?;\n            let rowid = register_as_i64(vm, instr.p3)?;\n            if vm.cursor(instr.p1).is_err() {\n                vm.open_cursor(\n                    instr.p1,\n                    Box::new(super::super::cursor::AutoIndexCursor::new()),\n                )?;\n            }\n            let ok = vm\n                .cursor_mut(instr.p1)?\n                .auto_index_insert(key.into_vec(), &collations, rowid);\n            if !ok {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"AutoIndexInsert\",\n                    reason: \"cursor slot is not an automatic-index cursor\".to_string(),\n                });\n            }\n            Ok(Step::Next)\n        }\n        Opcode::AutoIndexSeek => {\n            let (key, collations) = key_from_registers(vm, \"AutoIndexSeek\", instr.p3, &instr.p4)?;\n            let found = vm.cursor_mut(instr.p1)?.auto_index_seek(&key, &collations);\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::AutoIndexRowid => {\n            let rowid = vm\n                .cursor(instr.p1)?\n                .rowid()\n                .ok_or_else(|| ExecError::NoCurrentRow {\n                    opcode: \"AutoIndexRowid\",\n                    slot: instr.p1,\n                })?;\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::AutoIndexNext => {\n            let has_next = vm.cursor_mut(instr.p1)?.auto_index_next();\n            Ok(if has_next {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::OpenRead | Opcode::OpenWrite => {\n            // P3 is the database (#924, ADR 0043): 0 is `main`.\n            let db =\n                u32::try_from(instr.p3).map_err(|_| ExecError::AttachedDatabasesUnsupported)?;\n            let root = if instr.p5 & OPFLAG_P2ISREG != 0 {\n                // The root page lives in register P2 (a `CreateIndex` that\n                // leaves population to the program, #945).\n                u32::try_from(register_as_i64(vm, instr.p2)?).map_err(|_| {\n                    ExecError::MalformedInstruction {\n                        opcode: \"OpenWrite\",\n                        reason: \"the root-page register holds no valid page number\".to_string(),\n                    }\n                })?\n            } else {\n                #[allow(clippy::cast_sign_loss)]\n                let page = instr.p2 as u32;\n                page\n            };\n            let Some(factory) = vm.cursor_factory.as_deref_mut() else {\n                if db != 0 {\n                    return Err(ExecError::AttachedDatabasesUnsupported);\n                }\n                // No factory installed -- fall back to the pre-wired\n                // path: assert the caller already wired this slot via\n                // `open_cursor` before running the program.\n                vm.cursor(instr.p1)?;\n                return Ok(Step::Next);\n            };\n            if !factory.use_database(db) {\n                return Err(ExecError::AttachedDatabasesUnsupported);\n            }\n            // sqlite-rs flags an index cursor with `p5 != 0` (no key\n            // descriptor); a `P4::SortKey` carries one when the planner has it.\n            let cursor = match (&instr.p4, instr.p5, instr.opcode) {\n                (P4::SortKey(key), _, _) => factory.open_index(root, key),\n                (_, p5, _) if p5 != 0 => factory.open_index(root, &[]),\n                (_, _, Opcode::OpenWrite) => factory.open_write(root),\n                _ => factory.open_read(root),\n            }\n            .map_err(ExecError::CursorFactoryFailed)?;\n            vm.open_cursor(instr.p1, cursor)?;\n            vm.set_cursor_root(instr.p1, db, root)?;\n            Ok(Step::Next)\n        }\n        Opcode::OpenDup => {\n            // sqlite-rs: a second cursor sharing an ephemeral table's rows.\n            if let Some(dup) = vm.cursor(instr.p2)?.dup() {\n                vm.open_cursor(instr.p1, dup)?;\n                vm.set_feed(instr.p1, vm.feed(instr.p2))?;\n                return Ok(Step::Next);\n            }\n            let (db, root) = vm.cursor_root(instr.p2)?;\n            let factory =\n                vm.cursor_factory\n                    .as_deref_mut()\n                    .ok_or(ExecError::CursorFactoryFailed(CursorFactoryError(\n                        \"OpenDup requires a cursor factory\".to_string(),\n                    )))?;\n            if !factory.use_database(db) {\n                return Err(ExecError::AttachedDatabasesUnsupported);\n            }\n            let cursor = factory\n                .open_read(root)\n                .map_err(ExecError::CursorFactoryFailed)?;\n            vm.open_cursor(instr.p1, cursor)?;\n            vm.set_cursor_root(instr.p1, db, root)?;\n            Ok(Step::Next)\n        }\n        Opcode::OpenPseudo => {\n            // sqlite-rs: the cursor reads register p2 *lazily* — codegen\n            // opens it before the register holds a row (`SorterData` /\n            // `MakeRecord` fill it later, and rewrite it between rows).\n            // Placeholder only: the row is read live from register `p2`\n            // (`pseudo_column`), never from this cursor's own values.\n            vm.open_cursor(instr.p1, Box::new(PseudoCursor::default()))?;\n            vm.set_pseudo_reg(instr.p1, Some(instr.p2))?;\n            Ok(Step::Next)\n        }\n        Opcode::OpenEphemeral => {\n            // sqlite-rs `cursor::open_ephemeral`: p5 = 0 -> ephemeral index\n            // (DISTINCT / IN-subquery), 1 -> ephemeral table (materialized\n            // rows by rowid), 2 -> automatic join index.\n            let cursor: Box<dyn Cursor> = match instr.p5 {\n                0 => Box::new(super::super::cursor::EphemeralIndexCursor::new()),\n                2 => Box::new(super::super::cursor::AutoIndexCursor::new()),\n                _ => Box::new(EphemeralTableCursor::new()),\n            };\n            vm.open_cursor(instr.p1, cursor)?;\n            Ok(Step::Next)\n        }\n        Opcode::IdxRewind => {\n            let has_row = vm.cursor_mut(instr.p1)?.rewind()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxLast => {\n            let has_row = vm.cursor_mut(instr.p1)?.last()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxNext => {\n            let has_row = vm.cursor_mut(instr.p1)?.next()?;\n            Ok(if has_row {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::IdxPrev => {\n            let has_row = vm.cursor_mut(instr.p1)?.prev()?;\n            Ok(if has_row {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::IdxRowid => {\n            let rowid =\n                vm.cursor(instr.p1)?\n                    .idx_rowid()\n                    .ok_or(ExecError::MalformedInstruction {\n                        opcode: \"IdxRowid\",\n                        reason: \"cursor slot is not an index cursor, or has no current entry\"\n                            .to_string(),\n                    })?;\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::SeekIndexEq => {\n            let (key, collations) = key_from_registers(vm, \"SeekIndexEq\", instr.p3, &instr.p4)?;\n            let found = vm.cursor_mut(instr.p1)?.seek_index_eq(&key, &collations)?;\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::SeekIndexGE => {\n            let (key, collations) = key_from_registers(vm, \"SeekIndexGE\", instr.p3, &instr.p4)?;\n            let found = vm.cursor_mut(instr.p1)?.seek_index_ge(&key, &collations)?;\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxCompareGT => {\n            let (key, collations) = key_from_registers(vm, \"IdxCompareGT\", instr.p3, &instr.p4)?;\n            let cmp = vm.cursor(instr.p1)?.idx_compare(&key, &collations).ok_or(\n                ExecError::MalformedInstruction {\n                    opcode: \"IdxCompareGT\",\n                    reason: \"cursor slot is not an index cursor, or has no current entry\"\n                        .to_string(),\n                },\n            )?;\n            Ok(if cmp == Ordering::Greater {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::IdxCompareGE => {\n            let (key, collations) = key_from_registers(vm, \"IdxCompareGE\", instr.p3, &instr.p4)?;\n            let cmp = vm.cursor(instr.p1)?.idx_compare(&key, &collations).ok_or(\n                ExecError::MalformedInstruction {\n                    opcode: \"IdxCompareGE\",\n                    reason: \"cursor slot is not an index cursor, or has no current entry\"\n                        .to_string(),\n                },\n            )?;\n            Ok(if cmp == Ordering::Less {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxLE => {\n            let (key, collations) = key_from_registers(vm, \"IdxLE\", instr.p3, &instr.p4)?;\n            let cmp = vm.cursor(instr.p1)?.idx_compare(&key, &collations).ok_or(\n                ExecError::MalformedInstruction {\n                    opcode: \"IdxLE\",\n                    reason: \"cursor slot is not an index cursor, or has no current entry\"\n                        .to_string(),\n                },\n            )?;\n            Ok(if cmp != Ordering::Greater {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::Found => {\n            let (key, collations) = key_from_registers(vm, \"Found\", instr.p3, &instr.p4)?;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // Ephemeral index (DISTINCT / IN-subquery): membership of the\n            // normalized key; real index: a seek.\n            let found = match cursor.found(&key, &collations) {\n                Some(present) => present,\n                None => cursor.seek_index_eq(&key, &collations)?,\n            };\n            Ok(if found {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::Filter => {\n            let (key, collations) = key_from_registers(vm, \"Filter\", instr.p3, &instr.p4)?;\n            let maybe_present = vm.cursor(instr.p1)?.filter_maybe_present(&key, &collations);\n            Ok(if maybe_present {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::FilterAdd => {\n            let (key, collations) = key_from_registers(vm, \"FilterAdd\", instr.p3, &instr.p4)?;\n            vm.cursor_mut(instr.p1)?.filter_add(&key, &collations);\n            Ok(Step::Next)\n        }\n        Opcode::NoConflict => {\n            let (key, collations) = key_from_registers(vm, \"NoConflict\", instr.p3, &instr.p4)?;\n            let count = i32::try_from(key.len()).unwrap_or(i32::MAX);\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // Ephemeral index: membership of the normalized key; real\n            // index: a seek. sqlite-rs (`cursor::no_conflict`): on a\n            // conflict the conflicting entry's rowid lands in the register\n            // right after the probe (`p3 + count`) so OR REPLACE / OR\n            // IGNORE can SeekRowid straight to the displaced row.\n            let found = match cursor.found(&key, &collations) {\n                Some(present) => present,\n                None => cursor.seek_index_eq(&key, &collations)?,\n            };\n            if found {\n                let rowid = cursor.idx_rowid();\n                if let Some(rowid) = rowid {\n                    let dest =\n                        instr\n                            .p3\n                            .checked_add(count)\n                            .ok_or(ExecError::RegisterRangeTooLarge {\n                                opcode: \"NoConflict\",\n                                count,\n                            })?;\n                    vm.set_register(dest, Value::Integer(rowid))?;\n                }\n                Ok(Step::Next)\n            } else {\n                Ok(Step::Jump(to_pc(instr.p2)))\n            }\n        }\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_cursor_ops\"),\n        }),\n    }",
+    "decision": "match instr.opcode {\n        Opcode::Rewind => {\n            vm.clear_null_row(instr.p1)?;\n            let has_row = vm.cursor_mut(instr.p1)?.rewind()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::Last => {\n            vm.clear_null_row(instr.p1)?;\n            let has_row = vm.cursor_mut(instr.p1)?.last()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::Rowid => {\n            // sqlite-rs: a NullRow'd cursor reads NULL for its rowid too.\n            let value = if vm.is_null_row(instr.p1)? {\n                Value::Null\n            } else {\n                Value::Integer(vm.cursor(instr.p1)?.rowid().ok_or_else(|| {\n                    ExecError::NoCurrentRow {\n                        opcode: \"Rowid\",\n                        slot: instr.p1,\n                    }\n                })?)\n            };\n            vm.set_register(instr.p2, value)?;\n            Ok(Step::Next)\n        }\n        Opcode::SeekRowid => {\n            vm.clear_null_row(instr.p1)?;\n            let rowid = register_as_i64(vm, instr.p3)?;\n            let found = vm.cursor_mut(instr.p1)?.seek(rowid)?;\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::NullRow => {\n            vm.set_null_row(instr.p1)?;\n            Ok(Step::Next)\n        }\n        Opcode::Sequence => {\n            let value = vm.next_sequence(instr.p1)?;\n            vm.set_register(instr.p2, Value::Integer(value))?;\n            Ok(Step::Next)\n        }\n        Opcode::Window => {\n            let P4::Window(plan) = &instr.p4 else {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"Window\",\n                    reason: \"P4 is not a window plan\".to_string(),\n                });\n            };\n            // Over input a coroutine is still producing, a plan that can\n            // stream is run by the reads of `p2` instead.\n            match vm.pending_feed(instr.p1) {\n                Some(reg) if plan.lookahead.is_some() => {\n                    vm.streams\n                        .insert(instr.p2, window::Stream::new(plan, instr.p1));\n                    vm.set_feed(instr.p2, Some(reg))?;\n                }\n                _ => {\n                    vm.streams.remove(&instr.p2);\n                    let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;\n                    window::insert(rows, 0, vm.cursor_mut(instr.p2)?.as_mut())?;\n                }\n            }\n            Ok(Step::Next)\n        }\n        Opcode::Count => {\n            // sqlite-rs: p1 is the *root page* of the table to count (the\n            // `SELECT count(*)` fast path opens its own cursor); with no\n            // cursor factory (in-memory programs) p1 names an open slot.\n            let count = if let Some(factory) = vm.cursor_factory.as_deref_mut() {\n                // P3 is the table's database (#924, ADR 0043).\n                let db =\n                    u32::try_from(instr.p3).map_err(|_| ExecError::AttachedDatabasesUnsupported)?;\n                if !factory.use_database(db) {\n                    return Err(ExecError::AttachedDatabasesUnsupported);\n                }\n                #[allow(clippy::cast_sign_loss)]\n                let root = instr.p1 as u32;\n                let mut cursor = factory\n                    .open_read(root)\n                    .map_err(ExecError::CursorFactoryFailed)?;\n                count_rows(cursor.as_mut())?\n            } else {\n                count_rows(vm.cursor_mut(instr.p1)?.as_mut())?\n            };\n            vm.set_register(instr.p2, Value::Integer(count))?;\n            Ok(Step::Next)\n        }\n        Opcode::AutoIndexInsert => {\n            // sqlite-rs: p2 = first key register (count/collations from P4),\n            // p3 = rowid register.\n            let (key, collations) = key_from_registers(vm, \"AutoIndexInsert\", instr.p2, &instr.p4)?;\n            let rowid = register_as_i64(vm, instr.p3)?;\n            if vm.cursor(instr.p1).is_err() {\n                vm.open_cursor(\n                    instr.p1,\n                    Box::new(super::super::cursor::AutoIndexCursor::new()),\n                )?;\n            }\n            let ok = vm\n                .cursor_mut(instr.p1)?\n                .auto_index_insert(key.into_vec(), &collations, rowid);\n            if !ok {\n                return Err(ExecError::MalformedInstruction {\n                    opcode: \"AutoIndexInsert\",\n                    reason: \"cursor slot is not an automatic-index cursor\".to_string(),\n                });\n            }\n            Ok(Step::Next)\n        }\n        Opcode::AutoIndexSeek => {\n            let (key, collations) = key_from_registers(vm, \"AutoIndexSeek\", instr.p3, &instr.p4)?;\n            let found = vm.cursor_mut(instr.p1)?.auto_index_seek(&key, &collations);\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::AutoIndexRowid => {\n            let rowid = vm\n                .cursor(instr.p1)?\n                .rowid()\n                .ok_or_else(|| ExecError::NoCurrentRow {\n                    opcode: \"AutoIndexRowid\",\n                    slot: instr.p1,\n                })?;\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::AutoIndexNext => {\n            let has_next = vm.cursor_mut(instr.p1)?.auto_index_next();\n            Ok(if has_next {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::OpenRead | Opcode::OpenWrite => {\n            // P3 is the database (#924, ADR 0043): 0 is `main`.\n            let db =\n                u32::try_from(instr.p3).map_err(|_| ExecError::AttachedDatabasesUnsupported)?;\n            let root = if instr.p5 & OPFLAG_P2ISREG != 0 {\n                // The root page lives in register P2 (a `CreateIndex` that\n                // leaves population to the program, #945).\n                u32::try_from(register_as_i64(vm, instr.p2)?).map_err(|_| {\n                    ExecError::MalformedInstruction {\n                        opcode: \"OpenWrite\",\n                        reason: \"the root-page register holds no valid page number\".to_string(),\n                    }\n                })?\n            } else {\n                #[allow(clippy::cast_sign_loss)]\n                let page = instr.p2 as u32;\n                page\n            };\n            let Some(factory) = vm.cursor_factory.as_deref_mut() else {\n                if db != 0 {\n                    return Err(ExecError::AttachedDatabasesUnsupported);\n                }\n                // No factory installed -- fall back to the pre-wired\n                // path: assert the caller already wired this slot via\n                // `open_cursor` before running the program.\n                vm.cursor(instr.p1)?;\n                return Ok(Step::Next);\n            };\n            if !factory.use_database(db) {\n                return Err(ExecError::AttachedDatabasesUnsupported);\n            }\n            // sqlite-rs flags an index cursor with `p5 != 0` (no key\n            // descriptor); a `P4::SortKey` carries one when the planner has it.\n            let cursor = match (&instr.p4, instr.p5, instr.opcode) {\n                (P4::SortKey(key), _, _) => factory.open_index(root, key),\n                (_, p5, _) if p5 != 0 => factory.open_index(root, &[]),\n                (_, _, Opcode::OpenWrite) => factory.open_write(root),\n                _ => factory.open_read(root),\n            }\n            .map_err(ExecError::CursorFactoryFailed)?;\n            vm.open_cursor(instr.p1, cursor)?;\n            vm.set_cursor_root(instr.p1, db, root)?;\n            Ok(Step::Next)\n        }\n        Opcode::OpenDup => {\n            // sqlite-rs: a second cursor sharing an ephemeral table's rows.\n            if let Some(dup) = vm.cursor(instr.p2)?.dup() {\n                vm.open_cursor(instr.p1, dup)?;\n                vm.set_feed(instr.p1, vm.feed(instr.p2))?;\n                return Ok(Step::Next);\n            }\n            let (db, root) = vm.cursor_root(instr.p2)?;\n            let factory =\n                vm.cursor_factory\n                    .as_deref_mut()\n                    .ok_or(ExecError::CursorFactoryFailed(CursorFactoryError(\n                        \"OpenDup requires a cursor factory\".to_string(),\n                    )))?;\n            if !factory.use_database(db) {\n                return Err(ExecError::AttachedDatabasesUnsupported);\n            }\n            let cursor = factory\n                .open_read(root)\n                .map_err(ExecError::CursorFactoryFailed)?;\n            vm.open_cursor(instr.p1, cursor)?;\n            vm.set_cursor_root(instr.p1, db, root)?;\n            Ok(Step::Next)\n        }\n        Opcode::OpenPseudo => {\n            // sqlite-rs: the cursor reads register p2 *lazily* — codegen\n            // opens it before the register holds a row (`SorterData` /\n            // `MakeRecord` fill it later, and rewrite it between rows).\n            // Placeholder only: the row is read live from register `p2`\n            // (`pseudo_column`), never from this cursor's own values.\n            vm.open_cursor(instr.p1, Box::new(PseudoCursor::default()))?;\n            vm.set_pseudo_reg(instr.p1, Some(instr.p2))?;\n            Ok(Step::Next)\n        }\n        Opcode::OpenEphemeral => {\n            // sqlite-rs `cursor::open_ephemeral`: p5 = 0 -> ephemeral index\n            // (DISTINCT / IN-subquery), 1 -> ephemeral table (materialized\n            // rows by rowid), 2 -> automatic join index.\n            let cursor: Box<dyn Cursor> = match instr.p5 {\n                0 => Box::new(super::super::cursor::EphemeralIndexCursor::new()),\n                2 => Box::new(super::super::cursor::AutoIndexCursor::new()),\n                _ => Box::new(EphemeralTableCursor::new()),\n            };\n            vm.open_cursor(instr.p1, cursor)?;\n            Ok(Step::Next)\n        }\n        Opcode::IdxRewind => {\n            let has_row = vm.cursor_mut(instr.p1)?.rewind()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxLast => {\n            let has_row = vm.cursor_mut(instr.p1)?.last()?;\n            Ok(if has_row {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxNext => {\n            let has_row = vm.cursor_mut(instr.p1)?.next()?;\n            Ok(if has_row {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::IdxPrev => {\n            let has_row = vm.cursor_mut(instr.p1)?.prev()?;\n            Ok(if has_row {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::IdxRowid => {\n            let rowid =\n                vm.cursor(instr.p1)?\n                    .idx_rowid()\n                    .ok_or(ExecError::MalformedInstruction {\n                        opcode: \"IdxRowid\",\n                        reason: \"cursor slot is not an index cursor, or has no current entry\"\n                            .to_string(),\n                    })?;\n            vm.set_register(instr.p2, Value::Integer(rowid))?;\n            Ok(Step::Next)\n        }\n        Opcode::SeekIndexEq => {\n            let (key, collations) = key_from_registers(vm, \"SeekIndexEq\", instr.p3, &instr.p4)?;\n            let found = vm.cursor_mut(instr.p1)?.seek_index_eq(&key, &collations)?;\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::SeekIndexGE => {\n            let (key, collations) = key_from_registers(vm, \"SeekIndexGE\", instr.p3, &instr.p4)?;\n            let found = vm.cursor_mut(instr.p1)?.seek_index_ge(&key, &collations)?;\n            Ok(if found {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxCompareGT => {\n            let (key, collations) = key_from_registers(vm, \"IdxCompareGT\", instr.p3, &instr.p4)?;\n            let cmp = vm.cursor(instr.p1)?.idx_compare(&key, &collations).ok_or(\n                ExecError::MalformedInstruction {\n                    opcode: \"IdxCompareGT\",\n                    reason: \"cursor slot is not an index cursor, or has no current entry\"\n                        .to_string(),\n                },\n            )?;\n            Ok(if cmp == Ordering::Greater {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::IdxCompareGE => {\n            let (key, collations) = key_from_registers(vm, \"IdxCompareGE\", instr.p3, &instr.p4)?;\n            let cmp = vm.cursor(instr.p1)?.idx_compare(&key, &collations).ok_or(\n                ExecError::MalformedInstruction {\n                    opcode: \"IdxCompareGE\",\n                    reason: \"cursor slot is not an index cursor, or has no current entry\"\n                        .to_string(),\n                },\n            )?;\n            Ok(if cmp == Ordering::Less {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::IdxLE => {\n            let (key, collations) = key_from_registers(vm, \"IdxLE\", instr.p3, &instr.p4)?;\n            let cmp = vm.cursor(instr.p1)?.idx_compare(&key, &collations).ok_or(\n                ExecError::MalformedInstruction {\n                    opcode: \"IdxLE\",\n                    reason: \"cursor slot is not an index cursor, or has no current entry\"\n                        .to_string(),\n                },\n            )?;\n            Ok(if cmp != Ordering::Greater {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::Found => {\n            let (key, collations) = key_from_registers(vm, \"Found\", instr.p3, &instr.p4)?;\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // Ephemeral index (DISTINCT / IN-subquery): membership of the\n            // normalized key; real index: a seek.\n            let found = match cursor.found(&key, &collations) {\n                Some(present) => present,\n                None => cursor.seek_index_eq(&key, &collations)?,\n            };\n            Ok(if found {\n                Step::Jump(to_pc(instr.p2))\n            } else {\n                Step::Next\n            })\n        }\n        Opcode::Filter => {\n            let (key, collations) = key_from_registers(vm, \"Filter\", instr.p3, &instr.p4)?;\n            let maybe_present = vm.cursor(instr.p1)?.filter_maybe_present(&key, &collations);\n            Ok(if maybe_present {\n                Step::Next\n            } else {\n                Step::Jump(to_pc(instr.p2))\n            })\n        }\n        Opcode::FilterAdd => {\n            let (key, collations) = key_from_registers(vm, \"FilterAdd\", instr.p3, &instr.p4)?;\n            vm.cursor_mut(instr.p1)?.filter_add(&key, &collations);\n            Ok(Step::Next)\n        }\n        Opcode::NoConflict => {\n            let (key, collations) = key_from_registers(vm, \"NoConflict\", instr.p3, &instr.p4)?;\n            let count = i32::try_from(key.len()).unwrap_or(i32::MAX);\n            let cursor = vm.cursor_mut(instr.p1)?;\n            // Ephemeral index: membership of the normalized key; real\n            // index: a seek. sqlite-rs (`cursor::no_conflict`): on a\n            // conflict the conflicting entry's rowid lands in the register\n            // right after the probe (`p3 + count`) so OR REPLACE / OR\n            // IGNORE can SeekRowid straight to the displaced row.\n            let found = match cursor.found(&key, &collations) {\n                Some(present) => present,\n                None => cursor.seek_index_eq(&key, &collations)?,\n            };\n            if found {\n                let rowid = cursor.idx_rowid();\n                if let Some(rowid) = rowid {\n                    let dest =\n                        instr\n                            .p3\n                            .checked_add(count)\n                            .ok_or(ExecError::RegisterRangeTooLarge {\n                                opcode: \"NoConflict\",\n                                count,\n                            })?;\n                    vm.set_register(dest, Value::Integer(rowid))?;\n                }\n                Ok(Step::Next)\n            } else {\n                Ok(Step::Jump(to_pc(instr.p2)))\n            }\n        }\n        other => Err(ExecError::MalformedInstruction {\n            opcode: \"step\",\n            reason: format!(\"{other:?} dispatched to step_cursor_ops\"),\n        }),\n    }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -76300,9 +76350,29 @@
     "wildcard_risk": false
   },
   {
+    "id": "vm_row_vm_cursor_ops_step_cursor_ops_6375546b",
+    "file": "src/vm/row/vm/cursor_ops.rs",
+    "line": 74,
+    "decision": "match vm.pending_feed(instr.p1) {\n                Some(reg) if plan.lookahead.is_some() => {\n                    vm.streams\n                        .insert(instr.p2, window::Stream::new(plan, instr.p1));\n                    vm.set_feed(instr.p2, Some(reg))?;\n                }\n                _ => {\n                    vm.streams.remove(&instr.p2);\n                    let rows = window::materialize(plan, vm.cursor_mut(instr.p1)?.as_mut())?;\n                    window::insert(rows, 0, vm.cursor_mut(instr.p2)?.as_mut())?;\n                }\n            }",
+    "conditions": 0,
+    "vectors_required": 0,
+    "compiler_void": true,
+    "wildcard_risk": true
+  },
+  {
+    "id": "vm_row_vm_cursor_ops_step_cursor_ops_b74bfb91",
+    "file": "src/vm/row/vm/cursor_ops.rs",
+    "line": 75,
+    "decision": "plan.lookahead.is_some()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_0e4a48cf",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 80,
+    "line": 92,
     "decision": "let Some(factory) = vm.cursor_factory.as_deref_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -76312,7 +76382,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_6af7cb36",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 84,
+    "line": 96,
     "decision": "!factory.use_database(db)",
     "conditions": 1,
     "vectors_required": 2,
@@ -76322,7 +76392,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_e8706fde",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 104,
+    "line": 116,
     "decision": "vm.cursor(instr.p1).is_err()",
     "conditions": 1,
     "vectors_required": 2,
@@ -76332,7 +76402,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_73583101",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 113,
+    "line": 125,
     "decision": "!ok",
     "conditions": 1,
     "vectors_required": 2,
@@ -76342,7 +76412,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_f55fc650_2",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 124,
+    "line": 136,
     "decision": "found",
     "conditions": 1,
     "vectors_required": 2,
@@ -76352,7 +76422,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_10244713",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 143,
+    "line": 155,
     "decision": "has_next",
     "conditions": 1,
     "vectors_required": 2,
@@ -76362,7 +76432,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_618c66b1",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 153,
+    "line": 165,
     "decision": "instr.p5 & OPFLAG_P2ISREG != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -76372,7 +76442,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_435f24ff",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 168,
+    "line": 180,
     "decision": "db != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -76382,7 +76452,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_6af7cb36_2",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 177,
+    "line": 189,
     "decision": "!factory.use_database(db)",
     "conditions": 1,
     "vectors_required": 2,
@@ -76392,7 +76462,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_52ad3992",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 182,
+    "line": 194,
     "decision": "match (&instr.p4, instr.p5, instr.opcode) {\n                (P4::SortKey(key), _, _) => factory.open_index(root, key),\n                (_, p5, _) if p5 != 0 => factory.open_index(root, &[]),\n                (_, _, Opcode::OpenWrite) => factory.open_write(root),\n                _ => factory.open_read(root),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76402,7 +76472,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_d351a5ce",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 184,
+    "line": 196,
     "decision": "p5 != 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -76412,7 +76482,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_972a45c7",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 195,
+    "line": 207,
     "decision": "let Some(dup) = vm.cursor(instr.p2)?.dup()",
     "conditions": 1,
     "vectors_required": 2,
@@ -76422,7 +76492,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_6af7cb36_3",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 207,
+    "line": 219,
     "decision": "!factory.use_database(db)",
     "conditions": 1,
     "vectors_required": 2,
@@ -76432,7 +76502,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_9109f441",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 231,
+    "line": 243,
     "decision": "match instr.p5 {\n                0 => Box::new(super::super::cursor::EphemeralIndexCursor::new()),\n                2 => Box::new(super::super::cursor::AutoIndexCursor::new()),\n                _ => Box::new(EphemeralTableCursor::new()),\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76442,7 +76512,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_9d5359fa_3",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 241,
+    "line": 253,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -76452,7 +76522,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_9d5359fa_4",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 249,
+    "line": 261,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -76462,7 +76532,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_9d5359fa_5",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 257,
+    "line": 269,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -76472,7 +76542,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_9d5359fa_6",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 265,
+    "line": 277,
     "decision": "has_row",
     "conditions": 1,
     "vectors_required": 2,
@@ -76482,7 +76552,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_f55fc650_3",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 286,
+    "line": 298,
     "decision": "found",
     "conditions": 1,
     "vectors_required": 2,
@@ -76492,7 +76562,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_f55fc650_4",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 295,
+    "line": 307,
     "decision": "found",
     "conditions": 1,
     "vectors_required": 2,
@@ -76502,7 +76572,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_854eb627",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 310,
+    "line": 322,
     "decision": "cmp == Ordering::Greater",
     "conditions": 1,
     "vectors_required": 2,
@@ -76512,7 +76582,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_50c651fd",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 325,
+    "line": 337,
     "decision": "cmp == Ordering::Less",
     "conditions": 1,
     "vectors_required": 2,
@@ -76522,7 +76592,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_25c524a2",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 340,
+    "line": 352,
     "decision": "cmp != Ordering::Greater",
     "conditions": 1,
     "vectors_required": 2,
@@ -76532,7 +76602,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_7cd20937",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 351,
+    "line": 363,
     "decision": "match cursor.found(&key, &collations) {\n                Some(present) => present,\n                None => cursor.seek_index_eq(&key, &collations)?,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76542,7 +76612,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_f55fc650_5",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 355,
+    "line": 367,
     "decision": "found",
     "conditions": 1,
     "vectors_required": 2,
@@ -76552,7 +76622,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_e0dcc347",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 364,
+    "line": 376,
     "decision": "maybe_present",
     "conditions": 1,
     "vectors_required": 2,
@@ -76562,7 +76632,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_7cd20937_2",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 384,
+    "line": 396,
     "decision": "match cursor.found(&key, &collations) {\n                Some(present) => present,\n                None => cursor.seek_index_eq(&key, &collations)?,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -76572,7 +76642,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_f55fc650_6",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 388,
+    "line": 400,
     "decision": "found",
     "conditions": 1,
     "vectors_required": 2,
@@ -76582,7 +76652,7 @@
   {
     "id": "vm_row_vm_cursor_ops_step_cursor_ops_f2c67318",
     "file": "src/vm/row/vm/cursor_ops.rs",
-    "line": 390,
+    "line": 402,
     "decision": "let Some(rowid) = rowid",
     "conditions": 1,
     "vectors_required": 2,
@@ -77412,7 +77482,7 @@
   {
     "id": "vm_row_window_run_9555918d",
     "file": "src/vm/row/window.rs",
-    "line": 108,
+    "line": 122,
     "decision": "number == 0",
     "conditions": 1,
     "vectors_required": 2,
@@ -77422,7 +77492,7 @@
   {
     "id": "vm_row_window_partitions_1b7a4654",
     "file": "src/vm/row/window.rs",
-    "line": 144,
+    "line": 158,
     "decision": "match (keyed.get(a), keyed.get(b)) {\n        (Some(a), Some(b)) => (\n            compare_keys(&a.0, &b.0, &partition_keys),\n            compare_keys(&a.1, &b.1, &order_keys),\n        ),\n        _ => (Ordering::Equal, Ordering::Equal),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77432,7 +77502,7 @@
   {
     "id": "vm_row_window_partitions_c4e3188d",
     "file": "src/vm/row/window.rs",
-    "line": 162,
+    "line": 176,
     "decision": "partition != Ordering::Equal",
     "conditions": 1,
     "vectors_required": 2,
@@ -77442,7 +77512,7 @@
   {
     "id": "vm_row_window_partitions_2392cd12",
     "file": "src/vm/row/window.rs",
-    "line": 169,
+    "line": 183,
     "decision": "let Some(current) = partitions.last_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -77452,7 +77522,7 @@
   {
     "id": "vm_row_window_partitions_9f068dfc",
     "file": "src/vm/row/window.rs",
-    "line": 171,
+    "line": 185,
     "decision": "current.groups.is_empty() || order != Ordering::Equal",
     "conditions": 2,
     "vectors_required": 3,
@@ -77462,7 +77532,7 @@
   {
     "id": "vm_row_window_partitions_46c4ccbc",
     "file": "src/vm/row/window.rs",
-    "line": 174,
+    "line": 188,
     "decision": "let Some(last) = current.groups.last_mut()",
     "conditions": 1,
     "vectors_required": 2,
@@ -77472,7 +77542,7 @@
   {
     "id": "vm_row_window_as_number_fcdbe61e",
     "file": "src/vm/row/window.rs",
-    "line": 191,
+    "line": 205,
     "decision": "match value {\n        #[allow(clippy::cast_precision_loss)]\n        Value::Integer(i) => Some(*i as f64),\n        Value::Real(r) => Some(*r),\n        _ => None,\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77482,7 +77552,7 @@
   {
     "id": "vm_row_window_numeric_7eb7c8a7",
     "file": "src/vm/row/window.rs",
-    "line": 201,
+    "line": 215,
     "decision": "match value {\n        Value::Null => None,\n        other => as_number(&cast_to_numeric(other)),\n    }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77492,7 +77562,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0",
     "file": "src/vm/row/window.rs",
-    "line": 215,
+    "line": 229,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77502,7 +77572,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0_2",
     "file": "src/vm/row/window.rs",
-    "line": 216,
+    "line": 230,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77512,7 +77582,7 @@
   {
     "id": "vm_row_window_frame_of_1862f044",
     "file": "src/vm/row/window.rs",
-    "line": 217,
+    "line": 231,
     "decision": "match (bound, frame.unit) {\n            (Bound::Unbounded, _) => edge,\n            (Bound::CurrentRow, FrameUnit::Rows) => {\n                if is_start {\n                    at\n                } else {\n                    at.saturating_add(1)\n                }\n            }\n            (Bound::CurrentRow, _) => own,\n            (Bound::Preceding(n), FrameUnit::Rows) => {\n                let first = if is_start { at } else { at.saturating_add(1) };\n                first.saturating_sub(count(n))\n            }\n            (Bound::Following(n), FrameUnit::Rows) => {\n                let first = if is_start { at } else { at.saturating_add(1) };\n                first.saturating_add(count(n)).min(len)\n            }\n            (Bound::Preceding(n), FrameUnit::Groups) => match group.checked_sub(count(n)) {\n                Some(g) => p\n                    .groups\n                    .get(g)\n                    .map_or(edge, |&(from, to)| if is_start { from } else { to }),\n                None => 0,\n            },\n            (Bound::Following(n), FrameUnit::Groups) => p\n                .groups\n                .get(group.saturating_add(count(n)))\n                .map_or(len, |&(from, to)| if is_start { from } else { to }),\n            (Bound::Preceding(n), FrameUnit::Range) => {\n                range_end(call, p, rows, at, -n, is_start).unwrap_or(own)\n            }\n            (Bound::Following(n), FrameUnit::Range) => {\n                range_end(call, p, rows, at, n, is_start).unwrap_or(own)\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77522,7 +77592,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0_3",
     "file": "src/vm/row/window.rs",
-    "line": 220,
+    "line": 234,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77532,7 +77602,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0_4",
     "file": "src/vm/row/window.rs",
-    "line": 228,
+    "line": 242,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77542,7 +77612,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0_5",
     "file": "src/vm/row/window.rs",
-    "line": 232,
+    "line": 246,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77552,7 +77622,7 @@
   {
     "id": "vm_row_window_frame_of_877edee8",
     "file": "src/vm/row/window.rs",
-    "line": 235,
+    "line": 249,
     "decision": "match group.checked_sub(count(n)) {\n                Some(g) => p\n                    .groups\n                    .get(g)\n                    .map_or(edge, |&(from, to)| if is_start { from } else { to }),\n                None => 0,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77562,7 +77632,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0_6",
     "file": "src/vm/row/window.rs",
-    "line": 239,
+    "line": 253,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77572,7 +77642,7 @@
   {
     "id": "vm_row_window_frame_of_48aec3e0_7",
     "file": "src/vm/row/window.rs",
-    "line": 245,
+    "line": 259,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77582,7 +77652,7 @@
   {
     "id": "vm_row_window_range_end_bbe7391d",
     "file": "src/vm/row/window.rs",
-    "line": 278,
+    "line": 292,
     "decision": "key.descending",
     "conditions": 1,
     "vectors_required": 2,
@@ -77592,7 +77662,7 @@
   {
     "id": "vm_row_window_range_end_48aec3e0",
     "file": "src/vm/row/window.rs",
-    "line": 281,
+    "line": 295,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77602,7 +77672,7 @@
   {
     "id": "vm_row_window_range_end_48aec3e0_2",
     "file": "src/vm/row/window.rs",
-    "line": 289,
+    "line": 303,
     "decision": "is_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77612,7 +77682,7 @@
   {
     "id": "vm_row_window_frame_rows_3dbe258a",
     "file": "src/vm/row/window.rs",
-    "line": 298,
+    "line": 312,
     "decision": "match call.frame.exclude.unwrap_or(FrameExclude::NoOthers) {\n                FrameExclude::NoOthers => true,\n                FrameExclude::CurrentRow => i != at,\n                FrameExclude::Group => p.group.get(i).copied() != group,\n                FrameExclude::Ties => i == at || p.group.get(i).copied() != group,\n            }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77620,9 +77690,59 @@
     "wildcard_risk": false
   },
   {
+    "id": "vm_row_window_read_e0477bd1",
+    "file": "src/vm/row/window.rs",
+    "line": 373,
+    "decision": "self.started",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_window_read_76953d6f",
+    "file": "src/vm/row/window.rs",
+    "line": 378,
+    "decision": "!more",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_window_emit_93885ad8",
+    "file": "src/vm/row/window.rs",
+    "line": 398,
+    "decision": "complete",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_window_emit_062b46e8",
+    "file": "src/vm/row/window.rs",
+    "line": 403,
+    "decision": "ready <= self.done",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_window_emit_1a83dfb0",
+    "file": "src/vm/row/window.rs",
+    "line": 406,
+    "decision": "let Some(group) = self.all.groups.first_mut()",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "vm_row_window_evaluate_391f9776",
     "file": "src/vm/row/window.rs",
-    "line": 341,
+    "line": 459,
     "decision": "call.filter.is_some()",
     "conditions": 1,
     "vectors_required": 2,
@@ -77632,7 +77752,7 @@
   {
     "id": "vm_row_window_evaluate_30da15d4",
     "file": "src/vm/row/window.rs",
-    "line": 343,
+    "line": 461,
     "decision": "!keep",
     "conditions": 1,
     "vectors_required": 2,
@@ -77640,10 +77760,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_window_evaluate_f011bb0a",
+    "id": "vm_row_window_evaluate_ba20ec29",
     "file": "src/vm/row/window.rs",
-    "line": 357,
-    "decision": "match call.name.as_str() {\n            \"row_number\" => integer(at.saturating_add(1)),\n            \"rank\" => integer(peers_from.saturating_add(1)),\n            \"dense_rank\" => integer(group.saturating_add(1)),\n            \"percent_rank\" if len > 1 => ratio(peers_from, len.saturating_sub(1)),\n            \"percent_rank\" => Value::Real(0.0),\n            \"cume_dist\" => ratio(peers_to, len),\n            \"ntile\" => {\n                let buckets = numeric(&argument(0, 0))\n                    .map(f64::trunc)\n                    .filter(|&n| n >= 1.0)\n                    .map(count)\n                    .ok_or(AggregateError::Argument(\n                        \"argument of ntile must be a positive integer\",\n                    ))?;\n                let size = len.checked_div(buckets).unwrap_or(0);\n                let larger = len.checked_rem(buckets).unwrap_or(0);\n                // The first `larger` buckets hold one row more.\n                let in_larger = larger.saturating_mul(size.saturating_add(1));\n                let bucket = match at.checked_sub(in_larger) {\n                    None => at.checked_div(size.saturating_add(1)).unwrap_or(0),\n                    Some(rest) => larger.saturating_add(rest.checked_div(size).unwrap_or(0)),\n                };\n                integer(bucket.saturating_add(1))\n            }\n            \"lag\" | \"lead\" => {\n                let offset = match call.args.get(1) {\n                    Some(_) => numeric(&argument(at, 1)),\n                    None => Some(1.0),\n                };\n                let target = offset.and_then(|offset| {\n                    let toward_start = (call.name == \"lag\") == (offset >= 0.0);\n                    if toward_start {\n                        at.checked_sub(count(offset.abs()))\n                    } else {\n                        Some(at.saturating_add(count(offset.abs())))\n                    }\n                });\n                match target.filter(|&t| t < len) {\n                    Some(t) => argument(t, 0),\n                    None => argument(at, 2),\n                }\n            }\n            \"first_value\" => frame_rows(call, p, rows, at)\n                .first()\n                .map_or(Value::Null, |&i| argument(i, 0)),\n            \"last_value\" => frame_rows(call, p, rows, at)\n                .last()\n                .map_or(Value::Null, |&i| argument(i, 0)),\n            \"nth_value\" => {\n                let n = numeric(&argument(at, 1))\n                    .filter(|&n| n >= 1.0 && n.fract() == 0.0)\n                    .map(count)\n                    .ok_or(AggregateError::Argument(\n                        \"second argument to nth_value must be a positive integer\",\n                    ))?;\n                n.checked_sub(1)\n                    .and_then(|n| frame_rows(call, p, rows, at).get(n).copied())\n                    .map_or(Value::Null, |i| argument(i, 0))\n            }\n            _ => {\n                if growing {\n                    let (_, end) = frame_of(call, p, rows, at);\n                    while stepped < end {\n                        fold(&mut state, stepped)?;\n                        stepped = stepped.saturating_add(1);\n                    }\n                    finalize(&call.name, state.as_ref())?\n                } else {\n                    let mut own = None;\n                    let mut positions = frame_rows(call, p, rows, at);\n                    // Of two values that compare equal, a sliding `min` or\n                    // `max` returns the later row's, as sqlite does.\n                    if call.frame.exclude.is_none() && matches!(call.name.as_str(), \"min\" | \"max\") {\n                        positions.reverse();\n                    }\n                    for i in positions {\n                        fold(&mut own, i)?;\n                    }\n                    finalize(&call.name, own.as_ref())?\n                }\n            }\n        }",
+    "line": 475,
+    "decision": "match call.name.as_str() {\n            \"row_number\" => integer(at.saturating_add(1)),\n            \"rank\" => integer(peers_from.saturating_add(1)),\n            \"dense_rank\" => integer(group.saturating_add(1)),\n            \"percent_rank\" if len > 1 => ratio(peers_from, len.saturating_sub(1)),\n            \"percent_rank\" => Value::Real(0.0),\n            \"cume_dist\" => ratio(peers_to, len),\n            \"ntile\" => {\n                let buckets = numeric(&argument(0, 0))\n                    .map(f64::trunc)\n                    .filter(|&n| n >= 1.0)\n                    .map(count)\n                    .ok_or(AggregateError::Argument(\n                        \"argument of ntile must be a positive integer\",\n                    ))?;\n                let size = len.checked_div(buckets).unwrap_or(0);\n                let larger = len.checked_rem(buckets).unwrap_or(0);\n                // The first `larger` buckets hold one row more.\n                let in_larger = larger.saturating_mul(size.saturating_add(1));\n                let bucket = match at.checked_sub(in_larger) {\n                    None => at.checked_div(size.saturating_add(1)).unwrap_or(0),\n                    Some(rest) => larger.saturating_add(rest.checked_div(size).unwrap_or(0)),\n                };\n                integer(bucket.saturating_add(1))\n            }\n            \"lag\" | \"lead\" => {\n                let offset = match call.args.get(1) {\n                    Some(_) => numeric(&argument(at, 1)),\n                    None => Some(1.0),\n                };\n                let target = offset.and_then(|offset| {\n                    let toward_start = (call.name == \"lag\") == (offset >= 0.0);\n                    if toward_start {\n                        at.checked_sub(count(offset.abs()))\n                    } else {\n                        Some(at.saturating_add(count(offset.abs())))\n                    }\n                });\n                match target.filter(|&t| t < len) {\n                    Some(t) => argument(t, 0),\n                    None => argument(at, 2),\n                }\n            }\n            \"first_value\" => frame_rows(call, p, rows, at)\n                .first()\n                .map_or(Value::Null, |&i| argument(i, 0)),\n            \"last_value\" => frame_rows(call, p, rows, at)\n                .last()\n                .map_or(Value::Null, |&i| argument(i, 0)),\n            \"nth_value\" => {\n                let n = numeric(&argument(at, 1))\n                    .filter(|&n| n >= 1.0 && n.fract() == 0.0)\n                    .map(count)\n                    .ok_or(AggregateError::Argument(\n                        \"second argument to nth_value must be a positive integer\",\n                    ))?;\n                n.checked_sub(1)\n                    .and_then(|n| frame_rows(call, p, rows, at).get(n).copied())\n                    .map_or(Value::Null, |i| argument(i, 0))\n            }\n            _ => {\n                if growing {\n                    let (_, end) = frame_of(call, p, rows, at);\n                    while running.stepped < end {\n                        fold(&mut running.state, running.stepped)?;\n                        running.stepped = running.stepped.saturating_add(1);\n                    }\n                    finalize(&call.name, running.state.as_ref())?\n                } else {\n                    let mut own = None;\n                    let mut positions = frame_rows(call, p, rows, at);\n                    // Of two values that compare equal, a sliding `min` or\n                    // `max` returns the later row's, as sqlite does.\n                    if call.frame.exclude.is_none() && matches!(call.name.as_str(), \"min\" | \"max\") {\n                        positions.reverse();\n                    }\n                    for i in positions {\n                        fold(&mut own, i)?;\n                    }\n                    finalize(&call.name, own.as_ref())?\n                }\n            }\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -77652,7 +77772,7 @@
   {
     "id": "vm_row_window_evaluate_540f31b9",
     "file": "src/vm/row/window.rs",
-    "line": 361,
+    "line": 479,
     "decision": "len > 1",
     "conditions": 1,
     "vectors_required": 2,
@@ -77662,7 +77782,7 @@
   {
     "id": "vm_row_window_evaluate_a3787ca2",
     "file": "src/vm/row/window.rs",
-    "line": 376,
+    "line": 494,
     "decision": "match at.checked_sub(in_larger) {\n                    None => at.checked_div(size.saturating_add(1)).unwrap_or(0),\n                    Some(rest) => larger.saturating_add(rest.checked_div(size).unwrap_or(0)),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77672,7 +77792,7 @@
   {
     "id": "vm_row_window_evaluate_af76f2f1",
     "file": "src/vm/row/window.rs",
-    "line": 383,
+    "line": 501,
     "decision": "match call.args.get(1) {\n                    Some(_) => numeric(&argument(at, 1)),\n                    None => Some(1.0),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77682,7 +77802,7 @@
   {
     "id": "vm_row_window_evaluate_74d23feb",
     "file": "src/vm/row/window.rs",
-    "line": 389,
+    "line": 507,
     "decision": "toward_start",
     "conditions": 1,
     "vectors_required": 2,
@@ -77692,7 +77812,7 @@
   {
     "id": "vm_row_window_evaluate_d4895ca3",
     "file": "src/vm/row/window.rs",
-    "line": 395,
+    "line": 513,
     "decision": "match target.filter(|&t| t < len) {\n                    Some(t) => argument(t, 0),\n                    None => argument(at, 2),\n                }",
     "conditions": 0,
     "vectors_required": 0,
@@ -77702,7 +77822,7 @@
   {
     "id": "vm_row_window_evaluate_aefbe2ef",
     "file": "src/vm/row/window.rs",
-    "line": 418,
+    "line": 536,
     "decision": "growing",
     "conditions": 1,
     "vectors_required": 2,
@@ -77710,10 +77830,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_window_evaluate_0c41b80f",
+    "id": "vm_row_window_evaluate_dd368071",
     "file": "src/vm/row/window.rs",
-    "line": 420,
-    "decision": "stepped < end",
+    "line": 538,
+    "decision": "running.stepped < end",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -77722,7 +77842,7 @@
   {
     "id": "vm_row_window_evaluate_0964cc11",
     "file": "src/vm/row/window.rs",
-    "line": 430,
+    "line": 548,
     "decision": "call.frame.exclude.is_none() && matches!(call.name.as_str(), \"min\" | \"max\")",
     "conditions": 2,
     "vectors_required": 3,
@@ -77730,10 +77850,10 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_window_evaluate_fc6e3aac",
+    "id": "vm_row_window_evaluate_1775c62d",
     "file": "src/vm/row/window.rs",
-    "line": 440,
-    "decision": "let Some(slot) = out.get_mut(row)",
+    "line": 558,
+    "decision": "let Some(slot) = out.get_mut(row.saturating_sub(range.start))",
     "conditions": 1,
     "vectors_required": 2,
     "compiler_void": false,
@@ -77742,7 +77862,7 @@
   {
     "id": "vm_row_window_materialize_c91b2722",
     "file": "src/vm/row/window.rs",
-    "line": 455,
+    "line": 573,
     "decision": "more",
     "conditions": 1,
     "vectors_required": 2,
@@ -77750,9 +77870,9 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_window_store_6f6d8b8d",
+    "id": "vm_row_window_insert_6f6d8b8d",
     "file": "src/vm/row/window.rs",
-    "line": 473,
+    "line": 597,
     "decision": "!dest.insert(rowid, row)?",
     "conditions": 1,
     "vectors_required": 2,

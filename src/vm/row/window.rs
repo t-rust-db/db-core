@@ -1,8 +1,10 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
 //! The window pass behind [`super::Opcode::Window`]: given every row of a
-//! query, one more column per window function.
+//! query, one more column per window function. Over a coroutine, a plan
+//! with a `lookahead` hands rows on as they arrive (#1122).
 use std::cmp::Ordering;
+use std::ops::Range;
 
 use super::aggregate::{finalize, step, AggState, AggregateError};
 use super::cast::cast_to_numeric;
@@ -19,6 +21,10 @@ pub struct WindowPlan {
     pub width: usize,
     /// The functions, each adding one column, in this order.
     pub calls: Vec<WindowCall>,
+    /// When every function can be answered from the rows up to this many
+    /// after the current one, that number: rows then come out as they
+    /// come in (#1122). `None` needs the whole input first.
+    pub lookahead: Option<usize>,
 }
 
 /// One function over one window. Columns are named by their index in the
@@ -103,7 +109,15 @@ pub(super) fn run(
         let partitions = partitions(call, &rows);
         let mut column = vec![Value::Null; rows.len()];
         for partition in &partitions {
-            evaluate(call, partition, &rows, &mut column)?;
+            let all = 0..partition.rows.len();
+            evaluate(
+                call,
+                partition,
+                &rows,
+                all,
+                &mut Running::default(),
+                &mut column,
+            )?;
         }
         if number == 0 {
             output_order = partitions.iter().flat_map(|p| p.rows.clone()).collect();
@@ -314,11 +328,118 @@ fn integer(n: usize) -> Value {
     Value::Integer(i64::try_from(n).unwrap_or(i64::MAX))
 }
 
-/// Writes `call`'s value for every row of `p` into `out`.
+/// An aggregate over a frame that only grows carries its state on.
+#[derive(Default)]
+struct Running {
+    state: Option<AggState>,
+    stepped: usize,
+}
+
+/// A window pass over input that is still arriving: one partition, in the
+/// order the rows come.
+pub(super) struct Stream {
+    plan: WindowPlan,
+    /// The cursor the input arrives in.
+    pub(super) source: i32,
+    /// Whether `source` has been positioned on its first row.
+    started: bool,
+    rows: Vec<Vec<Value>>,
+    all: Partition,
+    running: Vec<Running>,
+    /// How many rows have been handed on.
+    done: usize,
+}
+
+impl Stream {
+    pub(super) fn new(plan: &WindowPlan, source: i32) -> Self {
+        Stream {
+            plan: plan.clone(),
+            source,
+            started: false,
+            rows: Vec::new(),
+            all: Partition {
+                rows: Vec::new(),
+                group: Vec::new(),
+                groups: vec![(0, 0)],
+            },
+            running: plan.calls.iter().map(|_| Running::default()).collect(),
+            done: 0,
+        }
+    }
+
+    /// Takes in the rows `source` has got since the last call.
+    pub(super) fn read<C: Cursor + ?Sized>(&mut self, source: &mut C) -> Result<(), ExecError> {
+        loop {
+            let more = if self.started {
+                source.next()?
+            } else {
+                source.rewind()?
+            };
+            if !more {
+                return Ok(());
+            }
+            self.started = true;
+            let row = read_row(self.plan.width, source)?;
+            self.all.rows.push(self.rows.len());
+            self.all.group.push(0);
+            self.rows.push(row);
+        }
+    }
+
+    /// Inserts into `dest` every row whose window values are now settled:
+    /// all of them once the input is `complete`.
+    pub(super) fn emit<C: Cursor + ?Sized>(
+        &mut self,
+        complete: bool,
+        dest: &mut C,
+    ) -> Result<(), ExecError> {
+        let len = self.rows.len();
+        let lookahead = self.plan.lookahead.unwrap_or(len);
+        let ready = if complete {
+            len
+        } else {
+            len.saturating_sub(lookahead)
+        };
+        if ready <= self.done {
+            return Ok(());
+        }
+        if let Some(group) = self.all.groups.first_mut() {
+            group.1 = len;
+        }
+        let range = self.done..ready;
+        let mut out: Vec<Vec<Value>> = self
+            .rows
+            .get(range.clone())
+            .map(<[_]>::to_vec)
+            .unwrap_or_default();
+        for (call, running) in self.plan.calls.iter().zip(&mut self.running) {
+            let mut column = vec![Value::Null; range.len()];
+            evaluate(
+                call,
+                &self.all,
+                &self.rows,
+                range.clone(),
+                running,
+                &mut column,
+            )?;
+            for (row, value) in out.iter_mut().zip(column) {
+                row.push(value);
+            }
+        }
+        insert(out, self.done, dest)?;
+        self.done = ready;
+        Ok(())
+    }
+}
+
+/// Writes `call`'s value for the rows of `p` in `range` into `out`, whose
+/// first slot is the row `range.start`.
 fn evaluate(
     call: &WindowCall,
     p: &Partition,
     rows: &[Vec<Value>],
+    range: Range<usize>,
+    running: &mut Running,
     out: &mut [Value],
 ) -> Result<(), AggregateError> {
     let len = p.rows.len();
@@ -332,11 +453,8 @@ fn evaluate(
             .unwrap_or(Value::Null)
     };
     let argument = |position: usize, n: usize| cell(position, call.args.get(n));
-    // An aggregate over a frame that only grows carries its state on.
     let excluding = !matches!(call.frame.exclude, None | Some(FrameExclude::NoOthers));
     let growing = call.frame.start == Bound::Unbounded && !excluding;
-    let mut state: Option<AggState> = None;
-    let mut stepped = 0_usize;
     let fold = |state: &mut Option<AggState>, position: usize| -> Result<(), AggregateError> {
         if call.filter.is_some() {
             let keep = numeric(&cell(position, call.filter.as_ref())).is_some_and(|v| v != 0.0);
@@ -351,7 +469,7 @@ fn evaluate(
         Ok(())
     };
 
-    for (at, &row) in p.rows.iter().enumerate() {
+    for (at, &row) in p.rows.iter().enumerate().take(range.end).skip(range.start) {
         let group = p.group.get(at).copied().unwrap_or(0);
         let (peers_from, peers_to) = p.groups.get(group).copied().unwrap_or((0, len));
         let value = match call.name.as_str() {
@@ -417,11 +535,11 @@ fn evaluate(
             _ => {
                 if growing {
                     let (_, end) = frame_of(call, p, rows, at);
-                    while stepped < end {
-                        fold(&mut state, stepped)?;
-                        stepped = stepped.saturating_add(1);
+                    while running.stepped < end {
+                        fold(&mut running.state, running.stepped)?;
+                        running.stepped = running.stepped.saturating_add(1);
                     }
-                    finalize(&call.name, state.as_ref())?
+                    finalize(&call.name, running.state.as_ref())?
                 } else {
                     let mut own = None;
                     let mut positions = frame_rows(call, p, rows, at);
@@ -437,7 +555,7 @@ fn evaluate(
                 }
             }
         };
-        if let Some(slot) = out.get_mut(row) {
+        if let Some(slot) = out.get_mut(row.saturating_sub(range.start)) {
             *slot = value;
         }
     }
@@ -453,22 +571,28 @@ pub(super) fn materialize<C: Cursor + ?Sized>(
     let mut rows = Vec::new();
     let mut more = source.rewind()?;
     while more {
-        let mut row = Vec::with_capacity(plan.width);
-        for column in 0..plan.width {
-            row.push(source.column(column)?.unwrap_or(Value::Null));
-        }
-        rows.push(row);
+        rows.push(read_row(plan.width, source)?);
         more = source.next()?;
     }
     Ok(run(plan, rows)?)
 }
 
-/// Inserts `rows` into `dest`, numbered from 1 in their order.
-pub(super) fn store<C: Cursor + ?Sized>(
+fn read_row<C: Cursor + ?Sized>(width: usize, source: &mut C) -> Result<Vec<Value>, ExecError> {
+    let mut row = Vec::with_capacity(width);
+    for column in 0..width {
+        row.push(source.column(column)?.unwrap_or(Value::Null));
+    }
+    Ok(row)
+}
+
+/// Inserts `rows` into `dest`, numbered in their order from `first + 1`.
+pub(super) fn insert<C: Cursor + ?Sized>(
     rows: Vec<Vec<Value>>,
+    first: usize,
     dest: &mut C,
 ) -> Result<(), ExecError> {
     for (at, row) in rows.into_iter().enumerate() {
+        let at = first.saturating_add(at);
         let rowid = i64::try_from(at).unwrap_or(i64::MAX).saturating_add(1);
         if !dest.insert(rowid, row)? {
             return Err(ExecError::MalformedInstruction {

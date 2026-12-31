@@ -402,6 +402,9 @@ pub struct Vm {
     coroutines: std::collections::HashMap<i32, Coroutine>,
     /// Parallel to `cursors`: the coroutine filling the slot's table.
     feeds: Vec<Option<i32>>,
+    /// The window passes running over a coroutine's rows, by the cursor
+    /// they write.
+    streams: std::collections::HashMap<i32, super::window::Stream>,
     /// The ordering the last `Compare` found, read by `Jump`.
     last_compare: Ordering,
     params: Vec<Value>,
@@ -483,6 +486,7 @@ impl Default for Vm {
             once_fired: HashSet::new(),
             coroutines: std::collections::HashMap::new(),
             feeds: Vec::new(),
+            streams: std::collections::HashMap::new(),
             last_compare: Ordering::Equal,
             params: Vec::new(),
             autocommit: true,
@@ -972,6 +976,19 @@ impl Vm {
     fn pending_feed(&self, slot: i32) -> Option<i32> {
         self.feed(slot)
             .filter(|reg| self.coroutines.get(reg).is_some_and(|c| !c.done))
+    }
+
+    /// Brings the window stream writing `slot`, if there is one, up to
+    /// date with its input.
+    fn pump(&mut self, slot: i32) -> Result<bool, ExecError> {
+        let Some(mut stream) = self.streams.remove(&slot) else {
+            return Ok(false);
+        };
+        stream.read(self.cursor_mut(stream.source)?.as_mut())?;
+        let complete = self.pending_feed(stream.source).is_none();
+        stream.emit(complete, self.cursor_mut(slot)?.as_mut())?;
+        self.streams.insert(slot, stream);
+        Ok(true)
     }
 
     /// Jumps to where register `reg` points, leaving `resume` in it, and
@@ -1551,6 +1568,9 @@ fn step_next(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecEr
     if vm.cursor_mut(instr.p1)?.next()? {
         return Ok(Step::Jump(to_pc(instr.p2)));
     }
+    if vm.pump(instr.p1)? && vm.cursor_mut(instr.p1)?.next()? {
+        return Ok(Step::Jump(to_pc(instr.p2)));
+    }
     match vm.pending_feed(instr.p1) {
         Some(reg) => vm.yield_for_rows(reg, pc),
         None => Ok(Step::Next),
@@ -1560,6 +1580,11 @@ fn step_next(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecEr
 /// The cursor opcodes that read a table a coroutine may still be filling:
 /// `Rewind` asks for a first row, the others for every row.
 fn step_fed(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> {
+    // A streaming window pass starts before its input is complete.
+    if matches!(&instr.p4, P4::Window(plan) if plan.lookahead.is_some()) {
+        return step_cursor_ops(vm, instr);
+    }
+    vm.pump(instr.p1)?;
     let Some(reg) = vm.pending_feed(instr.p1) else {
         return step_cursor_ops(vm, instr);
     };
