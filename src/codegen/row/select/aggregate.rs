@@ -476,12 +476,11 @@ where
 
     let agg_slots: Vec<AggSlot> = aggs
         .into_iter()
-        .enumerate()
-        .map(|(slot, (call, name, arg, _distinct))| AggSlot {
+        .map(|(call, name, arg, _distinct)| AggSlot {
             call,
             name,
             arg,
-            slot: i32::try_from(slot).unwrap_or(0),
+            slot: reg.alloc_agg_slot(),
             eph_cursor: None,
         })
         .collect();
@@ -1436,13 +1435,11 @@ where
         em.emit(Instruction::new(Opcode::Null, 0, r, 0));
     }
     // Aggregate-context slots (`Vm::agg_contexts`) are a disjoint table
-    // from the register file, addressed by their own small integer
-    // space — a bare 0-based counter here, not `reg.alloc()`.
+    // from the register file, addressed by their own integer space.
     let agg_slots: Vec<AggSlot> = aggs
         .into_iter()
-        .enumerate()
-        .map(|(slot, (call, name, arg, distinct))| {
-            let slot = i32::try_from(slot).unwrap_or(0);
+        .map(|(call, name, arg, distinct)| {
+            let slot = reg.alloc_agg_slot();
             let eph_cursor = distinct.then(|| reg.alloc_cursor());
             AggSlot {
                 call,
@@ -1798,9 +1795,8 @@ where
     }
     let agg_slots: Vec<AggSlot> = aggs
         .into_iter()
-        .enumerate()
-        .map(|(slot, (call, name, arg, distinct))| {
-            let slot = i32::try_from(slot).unwrap_or(0);
+        .map(|(call, name, arg, distinct)| {
+            let slot = reg.alloc_agg_slot();
             let eph_cursor = distinct.then(|| reg.alloc_cursor());
             AggSlot {
                 call,

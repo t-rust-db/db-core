@@ -14,6 +14,7 @@ pub(super) fn is_read_only(opcode: Opcode) -> bool {
     match opcode {
         // control
         O::Init | O::Goto | O::Once | O::BeginSubrtn | O::Gosub | O::Return | O::Halt
+        | O::InitCoroutine | O::Yield | O::EndCoroutine
         | O::IfNot | O::IfNotZero | O::IfPos | O::DecrJumpZero | O::Compare | O::Jump
         | O::IsNull | O::NotNull | O::MustBeInt | O::OffsetLimit
         // cursors: the `*Insert` and `FilterAdd` ones fill ephemeral cursors

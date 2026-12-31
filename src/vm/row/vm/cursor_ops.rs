@@ -194,6 +194,7 @@ pub(super) fn step_cursor_ops(vm: &mut Vm, instr: &Instruction) -> Result<Step, 
             // sqlite-rs: a second cursor sharing an ephemeral table's rows.
             if let Some(dup) = vm.cursor(instr.p2)?.dup() {
                 vm.open_cursor(instr.p1, dup)?;
+                vm.set_feed(instr.p1, vm.feed(instr.p2))?;
                 return Ok(Step::Next);
             }
             let (db, root) = vm.cursor_root(instr.p2)?;

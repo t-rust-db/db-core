@@ -167,6 +167,83 @@ const SAME: &[&str] = &[
        SELECT n + 1 FROM r WHERE n < (SELECT max(dst) FROM edge)) SELECT count(*) FROM r",
     "WITH RECURSIVE r(n) AS (WITH s AS (SELECT dst, src FROM edge) SELECT 1 UNION
        SELECT dst FROM s, r WHERE src = n) SELECT n FROM r",
+    // The recursion runs only as far as the outer query reads it.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r WHERE n > 2 LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r, edge WHERE src = n LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM edge, r WHERE src = n LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n, dst FROM r JOIN edge ON src = n LIMIT 4",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n, dst FROM r LEFT JOIN edge ON src = n LIMIT 8",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r, edge LIMIT 9",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n, name FROM r, names WHERE id = n LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n, name FROM names, r WHERE id = n LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT count(*) FROM (SELECT n FROM r LIMIT 4)",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT (SELECT n FROM r WHERE n > 3 LIMIT 1)",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT EXISTS (SELECT 1 FROM r WHERE n > 5)",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT src, (SELECT n FROM r WHERE n > src LIMIT 1) FROM edge",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT src FROM edge WHERE EXISTS (SELECT 1 FROM r WHERE n > src)",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT DISTINCT n % 3 FROM r LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r UNION ALL SELECT 0 LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT 0 UNION ALL SELECT n FROM r LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT m FROM (SELECT n * 2 AS m FROM r) WHERE m > 4 LIMIT 2",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r LIMIT 0",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r LIMIT 2 + 1 OFFSET 1 + 1",
+    // LIMIT is met by exactly as many rows as there ever will be.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM r WHERE n <= 3 LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT n FROM edge, r WHERE src = n AND n <= 2 LIMIT 3",
+    // Subqueries over the CTE are read as far as they are needed too.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r),
+                    s(m) AS (SELECT n * 10 FROM r)
+       SELECT m FROM s WHERE m > 10 LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT k FROM (SELECT m + 1 AS k FROM (SELECT n * 2 AS m FROM r)) LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r)
+       SELECT dst FROM (SELECT n AS m FROM r), edge WHERE src = m LIMIT 3",
+    // A subquery inside an aggregate's argument keeps its own count.
+    "SELECT sum((SELECT count(*) FROM edge x WHERE x.src <= e.dst)) FROM edge e",
+    "SELECT src, max((SELECT sum(dst) FROM edge x WHERE x.src < e.src)) FROM edge e GROUP BY src",
+    // A CTE read twice, or all at once, still sees every row.
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT x.n, y.n FROM r x, r y",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT x.n, y.n FROM r x, r y WHERE x.n = y.n LIMIT 3",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT x.n, y.n FROM r x LEFT JOIN r y ON y.n = x.n + 1",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT src, n FROM edge LEFT JOIN r ON n = src",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT n FROM r WHERE n IN (SELECT n FROM r) ORDER BY n DESC",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT src, (SELECT count(*) FROM r WHERE n < src) FROM edge",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT count(*), max(n) FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT sum(n) OVER (ORDER BY n) FROM r",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 4)
+       SELECT n FROM r WHERE n > 1 UNION ALL SELECT n FROM r",
+    "WITH RECURSIVE a(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM a WHERE n < 4),
+       b(m) AS (SELECT n FROM a WHERE n = 2 UNION ALL SELECT m * 2 FROM b)
+       SELECT m FROM b LIMIT 5",
 ];
 
 #[test]
@@ -184,6 +261,30 @@ fn recursive_ctes_match_sqlite3() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// These need the CTE's last row, which an endless one never produces.
+/// Window functions read their input first here; sqlite3 streams
+/// `row_number() OVER ()`.
+const ENDLESS: &[&str] = &[
+    "SELECT n FROM r ORDER BY n DESC LIMIT 3",
+    "SELECT max(n) FROM r",
+    "SELECT row_number() OVER (), n FROM r LIMIT 3",
+];
+
+#[test]
+fn an_endless_recursion_that_must_be_read_to_its_end_fails() {
+    let db = Db::new(GRAPH);
+    let mut e = RowEngine::open(&db.0).unwrap();
+    for select in ENDLESS {
+        let sql =
+            format!("WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) {select}");
+        let err = e.run_query(&sql).map(|r| r.rows.len()).unwrap_err();
+        assert!(
+            err.to_string().contains("maximum step count"),
+            "{sql}: {err}"
+        );
+    }
 }
 
 /// sqlite3 refuses these, and so does db-core, with the same message.

@@ -17,6 +17,7 @@
 //! makes for `join_access::choose_join_access`.
 
 use super::limit_scan::{is_rowid_reference, top_level_equality_operands};
+use super::range_scan::conjuncts;
 use super::*;
 use crate::codegen::row::planner::{estimate_scan_cost, Stats};
 
@@ -40,6 +41,40 @@ pub(super) fn plan_join_order(costs: &[u64]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..costs.len()).collect();
     order.sort_by_key(|&i| costs.get(i).copied().unwrap_or(u64::MAX));
     order
+}
+
+/// Moves a recursive CTE that an equality joins to another table to the
+/// front of `order`, so it is the outer loop, as sqlite3 runs it. Inside
+/// another loop it would be read to its end first, which an endless one
+/// never reaches. Without such an equality sqlite3 keeps the order.
+pub(super) fn put_recursive_first(
+    order: &mut [usize],
+    table_refs: &[&TableRef],
+    bindings: &[TableBinding],
+    predicates: &[&Expr],
+) {
+    let recursive = |i: usize| {
+        matches!(
+            table_refs.get(i).map(|t| &t.kind),
+            Some(TableRefKind::Subquery(s)) if s.recursion.is_some()
+        )
+    };
+    let joined = |i: usize| {
+        predicates
+            .iter()
+            .flat_map(|p| conjuncts(p))
+            .filter_map(top_level_equality_operands)
+            .any(|(lhs, rhs)| {
+                let l = referenced_binding_indices(lhs, bindings);
+                let r = referenced_binding_indices(rhs, bindings);
+                let only = |side: &[usize], other: &[usize]| {
+                    side == [i] && !other.is_empty() && !other.contains(&i)
+                };
+                only(&l, &r) || only(&r, &l)
+            })
+    };
+    // Stable: the other tables keep the order they had.
+    order.sort_by_key(|&i| !(recursive(i) && joined(i)));
 }
 
 /// [`plan_join_order`]'s per-table cost input: each schema's own

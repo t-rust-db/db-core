@@ -76,6 +76,21 @@ pub(in crate::codegen::row) fn emit_limit_guard(
     }
 }
 
+/// Call once per row *after* emitting it: stops as soon as it was the
+/// last one `LIMIT` allows, as sqlite3's `DecrJumpZero` does.
+/// [`emit_limit_guard`] alone only stops when a further row arrives,
+/// which an endless recursive CTE may never produce.
+pub(in crate::codegen::row) fn emit_limit_exit(
+    em: &mut Emitter,
+    limit: &LimitState,
+    end_label: Label,
+) {
+    if let Some(limit_reg) = limit.limit_reg {
+        let stop_addr = em.emit(Instruction::new(Opcode::IfNot, limit_reg, 0, 0));
+        em.patch_p2(stop_addr, end_label);
+    }
+}
+
 /// The two sides of a top-level `=` expression, or `None` for any other
 /// shape. Used by [`try_compile_rowid_seek`] to recognize `WHERE rowid =
 /// <int literal>` / `WHERE rowid = ?` (#137).
@@ -1034,6 +1049,9 @@ where
         emit_limit_guard(em, limit, end_label);
     }
     emit_row_via_sink(em, reg, select, schema, cursors.table, false, catalog, sink)?;
+    if let Some(limit) = &limit {
+        emit_limit_exit(em, limit, end_label);
+    }
 
     em.place(row_skip);
     let next_addr = em.emit(Instruction::new(Opcode::Next, cursors.table, 0, 0));

@@ -10740,6 +10740,7 @@ pub db_core::vm::row::program::Opcode::Divide
 pub db_core::vm::row::program::Opcode::DropIndex
 pub db_core::vm::row::program::Opcode::DropTable
 pub db_core::vm::row::program::Opcode::DropView
+pub db_core::vm::row::program::Opcode::EndCoroutine
 pub db_core::vm::row::program::Opcode::Eq
 pub db_core::vm::row::program::Opcode::Filter
 pub db_core::vm::row::program::Opcode::FilterAdd
@@ -10770,6 +10771,7 @@ pub db_core::vm::row::program::Opcode::IfNot
 pub db_core::vm::row::program::Opcode::IfNotZero
 pub db_core::vm::row::program::Opcode::IfPos
 pub db_core::vm::row::program::Opcode::Init
+pub db_core::vm::row::program::Opcode::InitCoroutine
 pub db_core::vm::row::program::Opcode::Insert
 pub db_core::vm::row::program::Opcode::Int64
 pub db_core::vm::row::program::Opcode::Integer
@@ -10824,8 +10826,9 @@ pub db_core::vm::row::program::Opcode::Update
 pub db_core::vm::row::program::Opcode::Variable
 pub db_core::vm::row::program::Opcode::WalAutocheckpoint
 pub db_core::vm::row::program::Opcode::Window
+pub db_core::vm::row::program::Opcode::Yield
 impl db_core::vm::row::program::Opcode
-pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 72]
+pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 75]
 impl db_core::vm::row::program::Opcode
 pub fn db_core::vm::row::program::Opcode::register_operands(self) -> db_core::vm::row::program::RegisterOperands
 impl core::clone::Clone for db_core::vm::row::program::Opcode
@@ -11460,6 +11463,7 @@ pub db_core::vm::row::Opcode::Divide
 pub db_core::vm::row::Opcode::DropIndex
 pub db_core::vm::row::Opcode::DropTable
 pub db_core::vm::row::Opcode::DropView
+pub db_core::vm::row::Opcode::EndCoroutine
 pub db_core::vm::row::Opcode::Eq
 pub db_core::vm::row::Opcode::Filter
 pub db_core::vm::row::Opcode::FilterAdd
@@ -11490,6 +11494,7 @@ pub db_core::vm::row::Opcode::IfNot
 pub db_core::vm::row::Opcode::IfNotZero
 pub db_core::vm::row::Opcode::IfPos
 pub db_core::vm::row::Opcode::Init
+pub db_core::vm::row::Opcode::InitCoroutine
 pub db_core::vm::row::Opcode::Insert
 pub db_core::vm::row::Opcode::Int64
 pub db_core::vm::row::Opcode::Integer
@@ -11544,8 +11549,9 @@ pub db_core::vm::row::Opcode::Update
 pub db_core::vm::row::Opcode::Variable
 pub db_core::vm::row::Opcode::WalAutocheckpoint
 pub db_core::vm::row::Opcode::Window
+pub db_core::vm::row::Opcode::Yield
 impl db_core::vm::row::program::Opcode
-pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 72]
+pub const db_core::vm::row::program::Opcode::ALL: [db_core::vm::row::program::Opcode; 75]
 impl db_core::vm::row::program::Opcode
 pub fn db_core::vm::row::program::Opcode::register_operands(self) -> db_core::vm::row::program::RegisterOperands
 impl core::clone::Clone for db_core::vm::row::program::Opcode

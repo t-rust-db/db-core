@@ -273,7 +273,14 @@ where
     let reorder_plan = super::join_order::is_reorderable_inner_chain(from).then(|| {
         let seekable = super::join_order::seekable_tables(schemas, &constraints);
         let costs = super::join_order::scan_costs(schemas, stats_by_table, &seekable);
-        super::join_order::plan_join_order(&costs)
+        let mut order = super::join_order::plan_join_order(&costs);
+        let predicates: Vec<&Expr> = constraints
+            .iter()
+            .flatten()
+            .chain(select.where_clause.as_ref())
+            .collect();
+        super::join_order::put_recursive_first(&mut order, &table_refs, &bindings, &predicates);
+        order
     });
 
     // Determine execution order: `working_order[exec_pos]` is the

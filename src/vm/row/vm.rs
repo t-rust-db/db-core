@@ -297,6 +297,14 @@ impl From<functions::FunctionError> for ExecError {
 
 impl std::error::Error for ExecError {}
 
+/// A coroutine, as `InitCoroutine` leaves it and `Yield` updates it.
+#[derive(Debug, Default)]
+struct Coroutine {
+    /// Where the caller continues once the body has ended.
+    exit: usize,
+    done: bool,
+}
+
 /// The outcome of executing one instruction: fall through to PC+1, jump
 /// to an explicit target, or halt the program.
 #[derive(Debug, Clone, PartialEq)]
@@ -389,6 +397,11 @@ pub struct Vm {
     agg_contexts: Vec<Option<AggState>>,
     rows: Vec<Vec<Value>>,
     once_fired: HashSet<usize>,
+    /// Each coroutine's state, keyed by the register holding its program
+    /// counter.
+    coroutines: std::collections::HashMap<i32, Coroutine>,
+    /// Parallel to `cursors`: the coroutine filling the slot's table.
+    feeds: Vec<Option<i32>>,
     /// The ordering the last `Compare` found, read by `Jump`.
     last_compare: Ordering,
     params: Vec<Value>,
@@ -468,6 +481,8 @@ impl Default for Vm {
             agg_contexts: Vec::new(),
             rows: Vec::new(),
             once_fired: HashSet::new(),
+            coroutines: std::collections::HashMap::new(),
+            feeds: Vec::new(),
             last_compare: Ordering::Equal,
             params: Vec::new(),
             autocommit: true,
@@ -922,6 +937,7 @@ impl Vm {
     /// `slot` is negative.
     pub fn open_cursor(&mut self, slot: i32, cursor: Box<dyn Cursor>) -> Result<(), ExecError> {
         self.set_pseudo_reg(slot, None)?;
+        self.set_feed(slot, None)?;
         let idx = Self::index("cursor slot write", slot)?;
         if idx >= self.cursors.len() {
             self.cursors.resize_with(idx.saturating_add(1), || None);
@@ -930,6 +946,54 @@ impl Vm {
             *cell = Some(cursor);
         }
         Ok(())
+    }
+
+    fn set_feed(&mut self, slot: i32, coroutine: Option<i32>) -> Result<(), ExecError> {
+        let idx = Self::index("cursor slot write", slot)?;
+        if idx >= self.feeds.len() {
+            if coroutine.is_none() {
+                return Ok(());
+            }
+            self.feeds.resize(idx.saturating_add(1), None);
+        }
+        if let Some(cell) = self.feeds.get_mut(idx) {
+            *cell = coroutine;
+        }
+        Ok(())
+    }
+
+    fn feed(&self, slot: i32) -> Option<i32> {
+        usize::try_from(slot)
+            .ok()
+            .and_then(|i| self.feeds.get(i).copied().flatten())
+    }
+
+    /// The coroutine that may still add rows to `slot`'s table.
+    fn pending_feed(&self, slot: i32) -> Option<i32> {
+        self.feed(slot)
+            .filter(|reg| self.coroutines.get(reg).is_some_and(|c| !c.done))
+    }
+
+    /// Jumps to where register `reg` points, leaving `resume` in it, and
+    /// notes `exit` as the address to go to if the coroutine ends.
+    fn swap_pc(&mut self, reg: i32, resume: i64, exit: usize) -> Result<Step, ExecError> {
+        let target = register_as_i64(self, reg)?;
+        self.set_register(reg, Value::Integer(resume))?;
+        self.coroutines.entry(reg).or_default().exit = exit;
+        let next = usize::try_from(target.saturating_add(1)).map_err(|_| {
+            ExecError::MalformedInstruction {
+                opcode: "Yield",
+                reason: format!("coroutine address {target} is not a PC"),
+            }
+        })?;
+        Ok(Step::Jump(next))
+    }
+
+    /// A cursor at `pc` needs more rows: yields so that `pc` runs again
+    /// once there is one, or once the coroutine has ended.
+    fn yield_for_rows(&mut self, reg: i32, pc: usize) -> Result<Step, ExecError> {
+        let resume = i64::try_from(pc).unwrap_or(i64::MAX).saturating_sub(1);
+        self.swap_pc(reg, resume, pc)
     }
 
     fn cursor(&self, slot: i32) -> Result<&dyn Cursor, ExecError> {
@@ -1364,6 +1428,9 @@ fn step(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> 
         | Opcode::BeginSubrtn
         | Opcode::Gosub
         | Opcode::Return
+        | Opcode::InitCoroutine
+        | Opcode::Yield
+        | Opcode::EndCoroutine
         | Opcode::Halt
         | Opcode::Jump
         | Opcode::IsNull
@@ -1406,15 +1473,14 @@ fn step(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> 
         | Opcode::Copy
         | Opcode::MakeRecord
         | Opcode::ResultRow => step_value(vm, instr),
-        Opcode::Next => step_next(vm, instr),
+        Opcode::Next => step_next(vm, pc, instr),
+        Opcode::Rewind | Opcode::Last | Opcode::SeekRowid | Opcode::Window => {
+            step_fed(vm, pc, instr)
+        }
         Opcode::Column => step_column(vm, instr),
-        Opcode::Rewind
-        | Opcode::Last
-        | Opcode::Rowid
-        | Opcode::SeekRowid
+        Opcode::Rowid
         | Opcode::NullRow
         | Opcode::Sequence
-        | Opcode::Window
         | Opcode::Count
         | Opcode::AutoIndexInsert
         | Opcode::AutoIndexSeek
@@ -1480,14 +1546,30 @@ fn step(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> 
 /// [`Opcode::Next`]: dispatched by [`step`] directly, not through
 /// this family's `match` -- it runs once per row of every scan.
 #[inline(always)]
-fn step_next(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecError> {
+fn step_next(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> {
     vm.clear_null_row(instr.p1)?;
-    let has_row = vm.cursor_mut(instr.p1)?.next()?;
-    Ok(if has_row {
-        Step::Jump(to_pc(instr.p2))
-    } else {
-        Step::Next
-    })
+    if vm.cursor_mut(instr.p1)?.next()? {
+        return Ok(Step::Jump(to_pc(instr.p2)));
+    }
+    match vm.pending_feed(instr.p1) {
+        Some(reg) => vm.yield_for_rows(reg, pc),
+        None => Ok(Step::Next),
+    }
+}
+
+/// The cursor opcodes that read a table a coroutine may still be filling:
+/// `Rewind` asks for a first row, the others for every row.
+fn step_fed(vm: &mut Vm, pc: usize, instr: &Instruction) -> Result<Step, ExecError> {
+    let Some(reg) = vm.pending_feed(instr.p1) else {
+        return step_cursor_ops(vm, instr);
+    };
+    if instr.opcode != Opcode::Rewind {
+        return vm.yield_for_rows(reg, pc);
+    }
+    match step_cursor_ops(vm, instr)? {
+        Step::Jump(_) => vm.yield_for_rows(reg, pc),
+        step => Ok(step),
+    }
 }
 
 /// [`Opcode::Column`]: dispatched by [`step`] directly, like
@@ -1601,6 +1683,66 @@ mod tests {
         assert_eq!(compare_then_jump(Value::Integer(3), Value::Integer(2)), 1);
         assert_eq!(compare_then_jump(Value::Null, Value::Null), 0);
         assert_eq!(compare_then_jump(Value::Integer(2), Value::Integer(2)), 0);
+    }
+
+    /// sqlite3's coroutine protocol: `Yield` swaps the two program
+    /// counters, `EndCoroutine` leaves through the caller's `P2`, and a
+    /// further `Yield` ends it again.
+    #[test]
+    fn a_coroutine_yields_its_rows_then_ends_every_time() {
+        let op = Instruction::new;
+        let rows = run(vec![
+            op(Opcode::InitCoroutine, 1, 6, 1),
+            op(Opcode::Integer, 10, 2, 0), // pc 1: the coroutine
+            op(Opcode::Yield, 1, 0, 0),
+            op(Opcode::Integer, 20, 2, 0),
+            op(Opcode::Yield, 1, 0, 0),
+            op(Opcode::EndCoroutine, 1, 0, 0),
+            op(Opcode::Yield, 1, 9, 0), // pc 6: the caller
+            op(Opcode::ResultRow, 2, 1, 0),
+            op(Opcode::Goto, 0, 6, 0),
+            op(Opcode::Yield, 1, 11, 0), // pc 9: asks once more
+            op(Opcode::Halt, 0, 0, 0),
+            op(Opcode::Integer, 99, 2, 0), // pc 11
+            op(Opcode::ResultRow, 2, 1, 0),
+            op(Opcode::Halt, 0, 0, 0),
+        ]);
+        let want: Vec<Vec<Value>> = [10, 20, 99].map(|i| vec![Value::Integer(i)]).to_vec();
+        assert_eq!(rows, want);
+    }
+
+    #[test]
+    fn init_coroutine_without_a_jump_target_falls_through() {
+        let rows = run(vec![
+            Instruction::new(Opcode::InitCoroutine, 1, 0, 0),
+            Instruction::new(Opcode::ResultRow, 1, 1, 0),
+            Instruction::new(Opcode::Halt, 0, 0, 0),
+        ]);
+        assert_eq!(rows, vec![vec![Value::Integer(-1)]]);
+    }
+
+    #[test]
+    fn malformed_coroutine_instructions_are_errors() {
+        let fails = |instructions: Vec<Instruction>| {
+            execute(&mut Vm::new(), &Program::new(instructions))
+                .unwrap_err()
+                .to_string()
+        };
+        let op = Instruction::new;
+        assert!(fails(vec![op(Opcode::EndCoroutine, 1, 0, 0)]).contains("holds no coroutine"));
+        assert!(fails(vec![
+            op(Opcode::Integer, -5, 1, 0),
+            op(Opcode::Yield, 1, 0, 0)
+        ])
+        .contains("is not a PC"));
+        assert!(fails(vec![Instruction::with_p4(
+            Opcode::InitCoroutine,
+            1,
+            0,
+            0,
+            P4::Int(i64::MAX),
+        )])
+        .contains("is not a cursor slot"));
     }
 
     #[test]
@@ -3769,7 +3911,7 @@ mod tests {
 
     #[test]
     fn opcode_all_is_sqlite_rs_harvested_inventory() {
-        assert_eq!(Opcode::ALL.len(), 72);
+        assert_eq!(Opcode::ALL.len(), 75);
         assert!(Opcode::ALL.contains(&Opcode::SorterOpen));
         assert!(!Opcode::ALL.contains(&Opcode::AutoCommit));
     }

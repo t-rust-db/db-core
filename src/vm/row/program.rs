@@ -89,13 +89,16 @@ impl Opcode {
     /// verbatim (#134). Excludes sqlite-rs's own additions (`AutoCommit`,
     /// `SetJournalMode`, `Synchronous`, `WalAutocheckpoint`, `IntegrityCheck`, the index-scan
     /// and DDL families), which the harvested set does not name.
-    pub const ALL: [Opcode; 72] = [
+    pub const ALL: [Opcode; 75] = [
         Opcode::Init,
         Opcode::Goto,
         Opcode::Once,
         Opcode::BeginSubrtn,
         Opcode::Gosub,
         Opcode::Return,
+        Opcode::InitCoroutine,
+        Opcode::Yield,
+        Opcode::EndCoroutine,
         Opcode::Halt,
         Opcode::Transaction,
         Opcode::IfNot,
@@ -187,6 +190,17 @@ pub enum Opcode {
     /// Jumps to `r[p1] + 1`, matching SQLite's `OP_Return` convention;
     /// `p1` holds the return address a matching `Gosub` stored.
     Return,
+    /// Sets up a coroutine whose entry point is `p3`: register `p1` gets
+    /// `p3 - 1`, and control jumps to `p2` (past the body) unless it is 0.
+    /// `P4::Int(cursor)` (db-core's own) names the table the coroutine
+    /// fills: `Rewind` and `Next` on it yield when they run out of rows.
+    InitCoroutine,
+    /// Swaps the program counter with register `p1`. `p2` is where the
+    /// caller continues once the coroutine has ended.
+    Yield,
+    /// Ends the coroutine of register `p1`: control goes to the `p2` of
+    /// the caller's last `Yield`, and a further `Yield` ends it again.
+    EndCoroutine,
     /// Terminates execution. `p1` is the result code; `p4` may carry an
     /// error message.
     Halt,
@@ -880,6 +894,9 @@ impl Opcode {
             | Opcode::Jump => NONE,
             Opcode::Gosub
             | Opcode::Return
+            | Opcode::InitCoroutine
+            | Opcode::Yield
+            | Opcode::EndCoroutine
             | Opcode::IfNot
             | Opcode::IfNotZero
             | Opcode::IfPos
