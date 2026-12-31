@@ -1780,6 +1780,17 @@ impl core::fmt::Debug for db_core::parser::ast::PragmaSynchronous
 pub fn db_core::parser::ast::PragmaSynchronous::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for db_core::parser::ast::PragmaSynchronous
 impl core::marker::StructuralPartialEq for db_core::parser::ast::PragmaSynchronous
+pub enum db_core::parser::ast::Recursion
+pub db_core::parser::ast::Recursion::Body
+pub db_core::parser::ast::Recursion::Body::setup: usize
+pub db_core::parser::ast::Recursion::Queue
+impl core::clone::Clone for db_core::parser::ast::Recursion
+pub fn db_core::parser::ast::Recursion::clone(&self) -> Self
+impl core::cmp::PartialEq for db_core::parser::ast::Recursion
+pub fn db_core::parser::ast::Recursion::eq(&self, &Self) -> bool
+impl core::fmt::Debug for db_core::parser::ast::Recursion
+pub fn db_core::parser::ast::Recursion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for db_core::parser::ast::Recursion
 pub enum db_core::parser::ast::ResultColumn
 pub db_core::parser::ast::ResultColumn::Expr
 pub db_core::parser::ast::ResultColumn::Expr::alias: core::option::Option<alloc::string::String>
@@ -2280,6 +2291,7 @@ pub db_core::parser::ast::Select::group_by: alloc::vec::Vec<db_core::parser::ast
 pub db_core::parser::ast::Select::having: core::option::Option<db_core::parser::ast::Expr>
 pub db_core::parser::ast::Select::limit: core::option::Option<db_core::parser::ast::Limit>
 pub db_core::parser::ast::Select::order_by: alloc::vec::Vec<db_core::parser::ast::OrderingTerm>
+pub db_core::parser::ast::Select::recursion: core::option::Option<db_core::parser::ast::Recursion>
 pub db_core::parser::ast::Select::scope: core::option::Option<db_core::parser::ast::ScopeClause>
 pub db_core::parser::ast::Select::span: db_core::parser::Span
 pub db_core::parser::ast::Select::where_clause: core::option::Option<db_core::parser::ast::Expr>
@@ -2374,6 +2386,7 @@ pub fn db_core::parser::ast::WindowFrame::fmt(&self, &mut core::fmt::Formatter<'
 impl core::marker::StructuralPartialEq for db_core::parser::ast::WindowFrame
 pub struct db_core::parser::ast::WithClause
 pub db_core::parser::ast::WithClause::ctes: alloc::vec::Vec<db_core::parser::ast::CommonTableExpr>
+pub db_core::parser::ast::WithClause::recursive: bool
 pub db_core::parser::ast::WithClause::span: db_core::parser::Span
 impl core::clone::Clone for db_core::parser::ast::WithClause
 pub fn db_core::parser::ast::WithClause::clone(&self) -> Self

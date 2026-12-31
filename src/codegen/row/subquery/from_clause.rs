@@ -12,7 +12,7 @@ use crate::codegen::row::select::{
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{CondTargets, Emitter, RegAlloc, Target};
 use crate::parser::ast::{
-    CompoundOp, Expr, ExprKind, ResultColumn, Select, TableRef, TableRefKind, UnaryOp,
+    CompoundOp, Expr, ExprKind, Recursion, ResultColumn, Select, TableRef, TableRefKind, UnaryOp,
 };
 use crate::value::Collation;
 use crate::vm::row::{Instruction, Opcode, P4};
@@ -417,6 +417,17 @@ pub(crate) fn materialize_from_subquery(
         return Ok(schema);
     }
 
+    // #1077: a recursive CTE's body runs as a loop over a queue.
+    if let Some(Recursion::Body { setup }) = subquery.recursion {
+        return super::recursive::materialize_recursive(
+            em,
+            reg,
+            subquery,
+            setup,
+            catalog,
+            dest_cursor,
+        );
+    }
     // Bare FROM-less rows keep sqlite3's `SCAN CONSTANT ROW` shape (#611).
     if subquery.from.is_none() && is_constant_rows(subquery) {
         return materialize_constant_rows(em, reg, subquery, catalog, dest_cursor);

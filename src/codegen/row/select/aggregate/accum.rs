@@ -749,6 +749,7 @@ where
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span: select.span,
     };
     let cols = result_columns(&throwaway, &synthetic_schema);

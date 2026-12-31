@@ -503,11 +503,8 @@ compound-op     ::= "UNION" [ "ALL" ] ;                                   (* V4 
 with-clause     ::= "WITH" [ "RECURSIVE" ] common-table-expr { "," common-table-expr } ;
                                                                           (* V6 [parse.y:601 with ::= WITH wqlist,
                                                                               :602 with ::= WITH RECURSIVE wqlist] --
-                                                                              #375: only the non-recursive form is
-                                                                              implemented; `WITH RECURSIVE` is parsed
-                                                                              far enough to be reported
-                                                                              `unsupported(..)` rather than a bare
-                                                                              syntax error *)
+                                                                              #375; `WITH RECURSIVE` since #1077 --
+                                                                              row engine only *)
 
 common-table-expr ::= identifier [ "(" identifier { "," identifier } ")" ]
                        "AS" "(" select-stmt ")" ;
@@ -889,7 +886,7 @@ quoted-identifier ::= '"' { any character, `""` escapes a literal `"` } '"'
  * V5:  SAVEPOINT/RELEASE, ROLLBACK ... TO SAVEPOINT
  *      (BEGIN/COMMIT/ROLLBACK landed -- #356, see begin-stmt/commit-stmt/
  *      rollback-stmt above)
- * V6:  WITH RECURSIVE (non-recursive WITH/CTEs landed -- #375, see
+ * V6:  (WITH RECURSIVE landed -- #1077; non-recursive WITH/CTEs -- #375, see
  *      with-clause/common-table-expr above; codegen materialization of a
  *      CTE as a queryable table is a separate ticket, #376; plain
  *      `UNION` landed -- #377/#378, see compound-op above; CREATE VIEW /

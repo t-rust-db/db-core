@@ -214,6 +214,7 @@ fn range_vector_query(select: &Select) -> Result<Option<(Select, Epilogue)>> {
     let residual = Select {
         columns: vec![column_result("timestamp"), column_result(&value_column)],
         scope: select.scope.clone(),
+        recursion: select.recursion.clone(),
         where_clause: select.where_clause.clone(),
         ..select.clone()
     };

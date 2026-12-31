@@ -215,6 +215,10 @@ fn try_flatten_table_ref_at(select: &mut Select, slot: TableRefSlot, outer: bool
 /// needs it to be a `Name` specifically, since there is no scope left
 /// afterward to hold a nested subquery).
 fn subquery_flatten_safe(inner: &Select) -> bool {
+    // A recursive CTE (#1077) is run as written.
+    if inner.recursion.is_some() {
+        return false;
+    }
     if inner.distinct.is_some()
         || inner.having.is_some()
         || !inner.group_by.is_empty()

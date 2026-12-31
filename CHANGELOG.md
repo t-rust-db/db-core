@@ -4,6 +4,15 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.250.0] - 2026-12-30
+
+### Added
+- `WITH RECURSIVE` in the row engine, with `UNION` and `UNION ALL`; `ORDER BY`, `LIMIT` and `OFFSET` on the recursive select, as in sqlite3.
+
+### Fixed
+- `WITH` inside a derived table or subquery of a statement without its own `WITH` no longer fails with "no such table".
+- A column list can name a multi-row `VALUES` CTE.
+
 ## [0.249.2] - 2026-12-29
 
 ### Fixed

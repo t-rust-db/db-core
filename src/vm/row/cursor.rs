@@ -1147,6 +1147,18 @@ impl Cursor for SorterCursor {
         Some(0) // sorters have no rowid concept; sqlite-rs never calls Rowid on one either
     }
 
+    /// Removes the current row: the priority queue of a recursive CTE
+    /// with an ORDER BY takes its first row out this way (#1077).
+    fn delete(&mut self) -> CursorResult<bool> {
+        Ok(match self.pos.take() {
+            Some(pos) if pos < self.buffer.len() => {
+                self.buffer.remove(pos);
+                true
+            }
+            _ => false,
+        })
+    }
+
     fn sorter_insert(&mut self, blob: Rc<[u8]>) -> bool {
         // Rejecting an undecodable blob here -- the one sorter entry point
         // with an error channel (the VM turns `false` into an error) -- is

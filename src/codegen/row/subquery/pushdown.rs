@@ -134,6 +134,10 @@ fn try_push_into_table_ref(
 /// `LIMIT`, or a compound (`UNION`) body would all change which rows a
 /// pre-filter leaves behind versus filtering the materialized result.
 fn subquery_pushdown_safe(inner: &Select) -> bool {
+    // A recursive CTE (#1077) is run as written.
+    if inner.recursion.is_some() {
+        return false;
+    }
     if inner.distinct.is_some()
         || inner.having.is_some()
         || !inner.group_by.is_empty()

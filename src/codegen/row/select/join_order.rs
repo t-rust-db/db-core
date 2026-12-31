@@ -651,6 +651,7 @@ mod tests {
             order_by: vec![],
             limit: None,
             scope: None,
+            recursion: None,
             span: span(),
         };
         let subquery = Expr {

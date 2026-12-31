@@ -18,6 +18,9 @@ use std::fmt;
 impl fmt::Display for WithClause {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "WITH ")?;
+        if self.recursive {
+            write!(f, "RECURSIVE ")?;
+        }
         for (i, cte) in self.ctes.iter().enumerate() {
             if i > 0 {
                 write!(f, ", ")?;

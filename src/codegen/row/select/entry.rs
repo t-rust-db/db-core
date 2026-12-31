@@ -593,6 +593,7 @@ pub(crate) fn arm_as_select(arm: &CompoundSelect) -> Select {
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span: arm.span,
     }
 }
@@ -720,6 +721,7 @@ fn one_row_source(span: crate::parser::Span) -> crate::parser::ast::FromClause {
         order_by: Vec::new(),
         limit: None,
         scope: None,
+        recursion: None,
         span,
     };
     crate::parser::ast::FromClause {

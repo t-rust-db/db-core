@@ -109,8 +109,26 @@ pub struct Select {
     /// rejecting rather than by parsing less (ADR 0002). `row`/`batch`
     /// planners reject a `Select` carrying one.
     pub scope: Option<ScopeClause>,
+    /// Set by CTE expansion on a recursive CTE (#1077); the parser
+    /// never sets it.
+    pub recursion: Option<Recursion>,
     /// The source span covering the whole statement.
     pub span: Span,
+}
+
+/// The two places a recursive common table expression shows up once it
+/// has been expanded into `FROM` subqueries (#1077).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Recursion {
+    /// The CTE's body: a compound whose first `setup` cores (the first
+    /// `SELECT` counting as one) seed the queue, the rest recurse.
+    Body {
+        /// How many leading cores don't refer to the CTE itself.
+        setup: usize,
+    },
+    /// Stands for the CTE's own name inside a recursive core: the one
+    /// row taken from the queue.
+    Queue,
 }
 
 /// A `SINCE <bound>` and/or `UNTIL <bound>` clause on a stream query
@@ -154,9 +172,12 @@ pub enum ScopeUnit {
 
 /// Non-recursive `WITH` clause (#375): `WITH cte { , cte }`, prefixing a
 /// `select-stmt`. `WITH RECURSIVE` is not represented here — a bare
-/// `WITH` is parsed, `WITH RECURSIVE` remains `unsupported(..)`.
+/// `WITH` is parsed, `RECURSIVE` is optional, as in sqlite3.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WithClause {
+    /// Written `WITH RECURSIVE`. A CTE that refers to itself recurses
+    /// with or without it, as in sqlite3.
+    pub recursive: bool,
     /// The `cte { , cte }` definitions, in source order.
     pub ctes: Vec<CommonTableExpr>,
     /// The source span covering the whole clause.

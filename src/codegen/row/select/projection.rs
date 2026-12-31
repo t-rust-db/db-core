@@ -320,7 +320,7 @@ pub(super) fn emit_distinct_guard(
 /// which drives the same check across every arm's own result
 /// columns/schema, sharing one cursor opened once for the whole
 /// compound statement rather than once per arm.
-pub(super) fn emit_dedup_check(
+pub(in crate::codegen::row) fn emit_dedup_check(
     em: &mut Emitter,
     dedup_cursor: i32,
     first: i32,

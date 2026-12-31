@@ -264,7 +264,7 @@ mod mcdc_vectors {
         let views = vec![
             ViewSchema {
                 name: "bad".to_string(),
-                sql: "CREATE VIEW bad AS WITH RECURSIVE r(n) AS (SELECT 1) SELECT n FROM r"
+                sql: "CREATE VIEW bad AS WITH r(n) AS MATERIALIZED (SELECT 1) SELECT n FROM r"
                     .to_string(),
             },
             ViewSchema {
@@ -281,10 +281,7 @@ mod mcdc_vectors {
         assert!(check("SELECT a FROM t").is_ok());
         for sql in ["SELECT n FROM bad", "SELECT n FROM good"] {
             let err = check(sql).unwrap_err().to_string();
-            assert!(
-                err.contains("view bad cannot be used: WITH RECURSIVE"),
-                "{sql}: {err}"
-            );
+            assert!(err.contains("view bad cannot be used: "), "{sql}: {err}");
         }
     }
 
