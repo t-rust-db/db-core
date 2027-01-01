@@ -251,14 +251,25 @@ fn write_body_into(value: &Value, serial_type: u64, encoding: TextEncoding, out:
 /// back-to-back. Backs `Opcode::MakeRecord`.
 pub fn encode_record(values: &[Value], encoding: TextEncoding) -> Vec<u8> {
     let mut out = Vec::new();
-    let mut serial_types: Vec<(u64, usize)> = values
-        .iter()
-        .map(|v| serial_type_and_body_len(v, encoding))
-        .collect();
+    encode_record_into(values, encoding, &mut out, &mut Vec::new());
+    out
+}
+
+/// [`encode_record`] into buffers the caller reuses, so `MakeRecord`
+/// doesn't allocate them for every row (#1126).
+pub(crate) fn encode_record_into(
+    values: &[Value],
+    encoding: TextEncoding,
+    out: &mut Vec<u8>,
+    serial_types: &mut Vec<(u64, usize)>,
+) {
+    out.clear();
+    serial_types.clear();
+    serial_types.extend(values.iter().map(|v| serial_type_and_body_len(v, encoding)));
 
     let mut header_body_len = 0usize;
     let mut bodies_len = 0usize;
-    for (st, len) in &serial_types {
+    for (st, len) in serial_types.iter() {
         header_body_len = header_body_len.saturating_add(varint_len(*st));
         bodies_len = bodies_len.saturating_add(*len);
     }
@@ -273,14 +284,13 @@ pub fn encode_record(values: &[Value], encoding: TextEncoding) -> Vec<u8> {
 
     out.reserve(header_len.saturating_add(bodies_len));
     #[allow(clippy::cast_possible_truncation)]
-    write_varint_into(header_len as u64, &mut out);
-    for (st, _) in &serial_types {
-        write_varint_into(*st, &mut out);
+    write_varint_into(header_len as u64, out);
+    for (st, _) in serial_types.iter() {
+        write_varint_into(*st, out);
     }
-    for (value, (st, _)) in values.iter().zip(serial_types.drain(..)) {
-        write_body_into(value, st, encoding, &mut out);
+    for (value, (st, _)) in values.iter().zip(serial_types.iter()) {
+        write_body_into(value, *st, encoding, out);
     }
-    out
 }
 
 /// Decodes a SQLite varint: big-endian, 7 bits per byte with a high-bit
@@ -448,6 +458,18 @@ fn decode_utf16(bytes: &[u8], unit_from_bytes: fn([u8; 2]) -> u16) -> Result<Str
 /// type paired with the byte offset (into `payload`) of that column's
 /// body -- never decodes any column body.
 pub(crate) fn parse_header(payload: &[u8]) -> Result<Vec<(u64, usize)>, RecordError> {
+    let mut entries = Vec::new();
+    parse_header_into(payload, &mut entries)?;
+    Ok(entries)
+}
+
+/// [`parse_header`] into a buffer the caller reuses, so a per-row reader
+/// doesn't allocate and free one for every record (#1126).
+pub(crate) fn parse_header_into(
+    payload: &[u8],
+    entries: &mut Vec<(u64, usize)>,
+) -> Result<(), RecordError> {
+    entries.clear();
     let (header_len, n) = decode_varint_at(payload, 0)?;
     // Saturate on a 32-bit target: an absurd header length then fails the
     // `HeaderOverrun` bound check below instead of wrapping to a small one.
@@ -462,7 +484,7 @@ pub(crate) fn parse_header(payload: &[u8]) -> Result<Vec<(u64, usize)>, RecordEr
     // Each serial type is at least one byte, so the header's remaining
     // bytes bound the entry count; clamp to the real payload length so
     // an absurd declared header cannot drive an absurd allocation.
-    let mut entries = Vec::with_capacity(header_len.min(payload.len()).saturating_sub(n));
+    entries.reserve(header_len.min(payload.len()).saturating_sub(n));
     let mut pos = n;
     let mut body_pos = header_len;
     while pos < header_len {
@@ -477,7 +499,7 @@ pub(crate) fn parse_header(payload: &[u8]) -> Result<Vec<(u64, usize)>, RecordEr
         entries.push((serial_type, body_pos));
         body_pos = body_pos.saturating_add(serial_type_len(serial_type));
     }
-    Ok(entries)
+    Ok(())
 }
 
 /// Decodes a record (the payload of a table cell) into column values,

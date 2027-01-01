@@ -14,7 +14,8 @@ use std::rc::Rc;
 use super::aggregate::{AggState, AggregateError};
 use super::program::{GroupKeyColumn, SortKeyColumn};
 use super::record::{
-    decode_column, decode_column_with, decode_record, encode_record, parse_header, RecordError,
+    decode_column, decode_column_with, decode_record, encode_record, parse_header,
+    parse_header_into, RecordError,
 };
 use crate::value::{Collation, TextEncoding, Value};
 
@@ -1021,10 +1022,29 @@ impl Cursor for EphemeralIndexCursor {
 /// per-insert bound.
 pub struct SorterCursor {
     keys: Vec<SortKeyColumn>,
-    buffer: Vec<(Rc<[u8]>, Vec<Value>)>,
+    buffer: Vec<(Rc<[u8]>, RowKeys)>,
     sorted: bool,
     pos: Option<usize>,
     bound: Option<usize>,
+    /// Scratch for parsing each inserted record's header.
+    header: Vec<(u64, usize)>,
+}
+
+/// A buffered row's decoded sort-key values. The usual single key sits
+/// inline: a `Vec` per row was an allocation and a free for each row
+/// sorted (#1126).
+enum RowKeys {
+    One(Value),
+    Many(Box<[Value]>),
+}
+
+impl RowKeys {
+    fn values(&self) -> &[Value] {
+        match self {
+            RowKeys::One(value) => std::slice::from_ref(value),
+            RowKeys::Many(values) => values,
+        }
+    }
 }
 
 impl SorterCursor {
@@ -1037,6 +1057,7 @@ impl SorterCursor {
             sorted: false,
             pos: None,
             bound,
+            header: Vec::new(),
         }
     }
 
@@ -1044,13 +1065,20 @@ impl SorterCursor {
     /// decodable record. A key column past the record's width decodes as
     /// NULL (SQLite), so `None` is real corruption, not a short row
     /// (db-core#232).
-    fn decode_keys(&self, blob: &[u8]) -> Option<Vec<Value>> {
+    fn decode_keys(&mut self, blob: &[u8]) -> Option<RowKeys> {
         // Parse the record header once for all key columns (#258 pattern).
-        let header = parse_header(blob).ok()?;
+        parse_header_into(blob, &mut self.header).ok()?;
+        let header = &self.header;
+        let decode =
+            |k: &SortKeyColumn| decode_column_with(blob, header, k.index, TextEncoding::Utf8).ok();
+        if let [key] = self.keys.as_slice() {
+            return decode(key).map(RowKeys::One);
+        }
         self.keys
             .iter()
-            .map(|k| decode_column_with(blob, &header, k.index, TextEncoding::Utf8).ok())
-            .collect()
+            .map(decode)
+            .collect::<Option<Vec<_>>>()
+            .map(|values| RowKeys::Many(values.into_boxed_slice()))
     }
 }
 
@@ -1104,9 +1132,9 @@ impl Cursor for SorterCursor {
     fn rewind(&mut self) -> CursorResult<bool> {
         Ok({
             if !self.sorted {
-                let keys = self.keys.clone();
+                let keys = &self.keys;
                 self.buffer
-                    .sort_by(|(_, a), (_, b)| compare_keys(a, b, &keys));
+                    .sort_by(|(_, a), (_, b)| compare_keys(a.values(), b.values(), keys));
                 self.sorted = true;
             }
             self.pos = if self.buffer.is_empty() {
@@ -1172,7 +1200,7 @@ impl Cursor for SorterCursor {
             if self.buffer.len() > bound {
                 let keys = &self.keys;
                 self.buffer
-                    .sort_by(|(_, a), (_, b)| compare_keys(a, b, keys));
+                    .sort_by(|(_, a), (_, b)| compare_keys(a.values(), b.values(), keys));
                 self.buffer.truncate(bound);
                 self.sorted = true;
             }

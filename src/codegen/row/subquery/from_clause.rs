@@ -12,10 +12,11 @@ use crate::codegen::row::select::{
 use crate::codegen::row::TableSchema;
 use crate::codegen::row::{CondTargets, Emitter, RegAlloc, Target};
 use crate::parser::ast::{
-    CompoundOp, Expr, ExprKind, Recursion, ResultColumn, Select, TableRef, TableRefKind, UnaryOp,
+    BinaryOp, CompoundOp, Expr, ExprKind, Literal, Recursion, ResultColumn, Select, TableRef,
+    TableRefKind, UnaryOp,
 };
 use crate::value::Collation;
-use crate::vm::row::{Instruction, Opcode, P4};
+use crate::vm::row::{affinity_of, Affinity, Instruction, Opcode, P4};
 
 /// Resolves a subquery's own single-table `FROM` against `catalog`,
 /// rejecting anything this MVP pass doesn't materialize: no `FROM` at
@@ -133,44 +134,137 @@ pub(crate) fn subquery_output_columns(
 /// The declared type and collation each of `subquery`'s output columns
 /// takes from what it selects, in [`subquery_output_columns`]'s order: a
 /// column's own, a `CAST`'s type, a `COLLATE`'s name. In a compound, a
-/// column no earlier arm gave a collation takes a later arm's.
+/// column takes the type and the collation of the first arm that has one,
+/// and loses the type when another arm may hold what that type would
+/// convert (#1125, sqlite3's `sqlite3SubqueryColumnTypes`): a number
+/// under TEXT, or text under a numeric type. `table_refs` / `schemas` are
+/// the first arm's; `catalog` resolves the later arms' tables.
 pub(crate) fn subquery_column_meta(
     subquery: &Select,
     table_refs: &[&TableRef],
     schemas: &[TableSchema],
+    catalog: &[TableSchema],
 ) -> (Vec<String>, Vec<Collation>) {
-    let mut out = core_meta(&subquery.columns, table_refs, schemas);
-    for arm in &subquery.compound {
-        let arm_refs: Vec<&TableRef> = arm
-            .from
-            .iter()
-            .flat_map(|f| std::iter::once(&f.first).chain(f.joins.iter().map(|j| &j.table)))
-            .collect();
-        let arm_schemas: Vec<TableSchema> = arm_refs
-            .iter()
-            .filter_map(|r| {
-                schemas
-                    .iter()
-                    .zip(table_refs)
-                    .find(|(_, t)| t.name() == r.name())
-                    .map(|(s, _)| s.clone())
-            })
-            .collect();
-        let arm_meta = core_meta(&arm.columns, &arm_refs, &arm_schemas);
-        for (have, more) in out.iter_mut().zip(arm_meta) {
-            have.1 = have.1.or(more.1);
-        }
-    }
-    out.into_iter()
-        .map(|(ty, collation)| (ty, collation.unwrap_or(Collation::Binary)))
+    let first = core_meta(&subquery.columns, table_refs, schemas);
+    let arms: Vec<Vec<ColumnMeta>> = subquery
+        .compound
+        .iter()
+        .map(|arm| {
+            let arm_refs: Vec<&TableRef> = arm
+                .from
+                .iter()
+                .flat_map(|f| std::iter::once(&f.first).chain(f.joins.iter().map(|j| &j.table)))
+                .collect();
+            // A table that does not resolve keeps its place, so a
+            // qualified name still finds its own schema.
+            let arm_schemas: Vec<TableSchema> = arm_refs
+                .iter()
+                .map(|r| {
+                    resolve_from_table_schema(r, catalog).unwrap_or_else(|_| no_columns_schema())
+                })
+                .collect();
+            core_meta(&arm.columns, &arm_refs, &arm_schemas)
+        })
+        .collect();
+    (0..first.len())
+        .map(|i| {
+            let column: Vec<&ColumnMeta> = std::iter::once(&first)
+                .chain(&arms)
+                .filter_map(|arm| arm.get(i))
+                .collect();
+            let collation = column.iter().find_map(|c| c.collation);
+            (
+                compound_type(&column),
+                collation.unwrap_or(Collation::Binary),
+            )
+        })
         .unzip()
+}
+
+/// The collation of each output column of one arm, over its own tables.
+pub(super) fn core_collations(
+    columns: &[ResultColumn],
+    table_refs: &[&TableRef],
+    schemas: &[TableSchema],
+) -> Vec<Collation> {
+    core_meta(columns, table_refs, schemas)
+        .into_iter()
+        .map(|c| c.collation.unwrap_or(Collation::Binary))
+        .collect()
+}
+
+/// What one arm says about one output column.
+#[derive(Default)]
+struct ColumnMeta {
+    /// The type of a column or a `CAST`; `None` for any other expression.
+    declared: Option<String>,
+    collation: Option<Collation>,
+    /// The storage classes the value may have, as sqlite3's
+    /// `sqlite3ExprDataType`: [`NUMBER`], [`TEXT`], [`BLOB`].
+    holds: u8,
+}
+
+const NUMBER: u8 = 0x01;
+const TEXT: u8 = 0x02;
+const BLOB: u8 = 0x04;
+
+/// The declared type a column of every arm in `column` has; see
+/// [`subquery_column_meta`].
+fn compound_type(column: &[&ColumnMeta]) -> String {
+    let Some((typed, declared)) = column
+        .iter()
+        .enumerate()
+        .find_map(|(i, c)| Some((i, c.declared.as_ref()?)))
+    else {
+        return String::new();
+    };
+    let others = column
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != typed)
+        .fold(0, |acc, (_, c)| acc | c.holds);
+    let affinity = affinity_of(declared);
+    let mixed = (affinity == Affinity::Text && others & NUMBER != 0)
+        || (affinity.is_numeric() && others & TEXT != 0);
+    if mixed {
+        String::new()
+    } else {
+        declared.clone()
+    }
+}
+
+/// The storage classes a column or `CAST` of `declared` type may hold.
+fn holds_of(declared: &str) -> u8 {
+    match affinity_of(declared) {
+        Affinity::Text => TEXT | BLOB,
+        Affinity::Blob => NUMBER | TEXT | BLOB,
+        Affinity::Numeric | Affinity::Integer | Affinity::Real => NUMBER | BLOB,
+    }
+}
+
+fn no_columns_schema() -> TableSchema {
+    TableSchema {
+        name: String::new(),
+        database: 0,
+        root_page: 0,
+        columns: Vec::new(),
+        without_rowid: false,
+        strict: false,
+        column_types: Vec::new(),
+        column_collations: Vec::new(),
+        is_virtual: false,
+        sql: String::new(),
+        indexes: Vec::new(),
+        partial_indexes: Vec::new(),
+        rowid_alias: None,
+    }
 }
 
 fn core_meta(
     columns: &[ResultColumn],
     table_refs: &[&TableRef],
     schemas: &[TableSchema],
-) -> Vec<(String, Option<Collation>)> {
+) -> Vec<ColumnMeta> {
     let named = |t: &TableRef, name: &str| {
         t.alias
             .as_deref()
@@ -178,10 +272,12 @@ fn core_meta(
             .is_some_and(|n| n.eq_ignore_ascii_case(name))
     };
     let column = |schema: &TableSchema, i: usize| {
-        (
-            schema.column_types.get(i).cloned().unwrap_or_default(),
-            Some(schema.column_collations.get(i).copied().unwrap_or_default()),
-        )
+        let declared = schema.column_types.get(i).cloned().unwrap_or_default();
+        ColumnMeta {
+            holds: holds_of(&declared),
+            declared: Some(declared),
+            collation: Some(schema.column_collations.get(i).copied().unwrap_or_default()),
+        }
     };
     let all = |schema: &TableSchema| {
         (0..schema.columns.len())
@@ -213,9 +309,13 @@ fn expr_meta(
     table_refs: &[&TableRef],
     schemas: &[TableSchema],
     named: &impl Fn(&TableRef, &str) -> bool,
-    column: &impl Fn(&TableSchema, usize) -> (String, Option<Collation>),
-) -> (String, Option<Collation>) {
+    column: &impl Fn(&TableSchema, usize) -> ColumnMeta,
+) -> ColumnMeta {
     let of = |inner: &Expr| expr_meta(inner, table_refs, schemas, named, column);
+    let untyped = |holds| ColumnMeta {
+        holds,
+        ..ColumnMeta::default()
+    };
     match &expr.kind {
         ExprKind::Column { table, name, .. } => schemas
             .iter()
@@ -237,16 +337,41 @@ fn expr_meta(
         ExprKind::Collate {
             expr: inner,
             collation,
-        } => (of(inner).0, Collation::from_name(collation)),
+        } => ColumnMeta {
+            collation: Collation::from_name(collation),
+            ..of(inner)
+        },
         ExprKind::Cast {
             expr: inner,
             type_name,
-        } => (type_name.clone(), of(inner).1),
+        } => ColumnMeta {
+            holds: holds_of(type_name),
+            declared: Some(type_name.clone()),
+            collation: of(inner).collation,
+        },
         ExprKind::Unary {
             op: UnaryOp::Plus,
             expr: inner,
-        } => (String::new(), of(inner).1),
-        _ => (String::new(), None),
+        } => ColumnMeta {
+            declared: None,
+            ..of(inner)
+        },
+        ExprKind::Literal(Literal::Null) => untyped(0),
+        ExprKind::Literal(Literal::Str(_)) => untyped(TEXT),
+        ExprKind::Literal(Literal::Blob(_)) => untyped(BLOB),
+        ExprKind::Binary {
+            op: BinaryOp::Concat,
+            ..
+        } => untyped(TEXT | BLOB),
+        ExprKind::Param(_) | ExprKind::FunctionCall { .. } => untyped(NUMBER | TEXT | BLOB),
+        ExprKind::Case { whens, else_, .. } => untyped(
+            whens
+                .iter()
+                .map(|(_, then)| then)
+                .chain(else_.as_deref())
+                .fold(0, |acc, e| acc | of(e).holds),
+        ),
+        _ => untyped(NUMBER),
     }
 }
 
@@ -291,10 +416,11 @@ fn subquery_result_schema(
     subquery: &Select,
     table_refs: &[&TableRef],
     schemas: &[TableSchema],
+    catalog: &[TableSchema],
 ) -> TableSchema {
     let columns = subquery_output_columns(subquery, table_refs, schemas);
     let (mut column_types, mut column_collations) =
-        subquery_column_meta(subquery, table_refs, schemas);
+        subquery_column_meta(subquery, table_refs, schemas, catalog);
     column_types.resize(columns.len(), String::new());
     column_collations.resize(columns.len(), Collation::Binary);
     TableSchema {
@@ -344,7 +470,7 @@ pub fn resolve_from_table_schema(
         crate::parser::ast::TableRefKind::Subquery(subquery) => {
             let table_refs = subquery_own_table_refs(subquery)?;
             let schemas = resolve_subquery_schemas(&table_refs, catalog)?;
-            let mut schema = subquery_result_schema(subquery, &table_refs, &schemas);
+            let mut schema = subquery_result_schema(subquery, &table_refs, &schemas, catalog);
             // An unaliased subquery (#606) gets a name no identifier can
             // match, as sqlite3's `(subquery-N)`: its columns resolve only
             // unqualified.
@@ -450,7 +576,7 @@ pub(crate) fn materialize_from_subquery(
 
     let table_refs = subquery_own_table_refs(subquery)?;
     let schemas = resolve_subquery_schemas(&table_refs, catalog)?;
-    let synthetic_schema = subquery_result_schema(subquery, &table_refs, &schemas);
+    let synthetic_schema = subquery_result_schema(subquery, &table_refs, &schemas, catalog);
 
     em.emit(Instruction {
         opcode: Opcode::OpenEphemeral,
@@ -605,7 +731,7 @@ fn materialize_compound(
         .collect::<Result<Vec<_>, _>>()?;
     let table_refs = subquery_own_table_refs(&select)?;
     let schemas = resolve_subquery_schemas(&table_refs, catalog)?;
-    let synthetic_schema = subquery_result_schema(&select, &table_refs, &schemas);
+    let synthetic_schema = subquery_result_schema(&select, &table_refs, &schemas, catalog);
 
     em.emit(Instruction {
         opcode: Opcode::OpenEphemeral,
@@ -704,7 +830,7 @@ fn materialize_constant_rows(
     catalog: &[TableSchema],
     dest_cursor: i32,
 ) -> Result<TableSchema, CodegenError> {
-    let synthetic_schema = subquery_result_schema(subquery, &[], &[]);
+    let synthetic_schema = subquery_result_schema(subquery, &[], &[], catalog);
     em.emit(Instruction {
         opcode: Opcode::OpenEphemeral,
         p1: dest_cursor,

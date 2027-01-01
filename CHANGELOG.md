@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.251.2] - 2027-01-01
+
+### Fixed
+- A filter on a mixed-type `UNION ALL` (or other compound) subquery column now returns the same rows as sqlite3 (#1125).
+- Sorter-backed `GROUP BY` is faster: 145 ms to 93 ms on 242,416 rows, by no longer allocating several buffers per row (#1126).
+
 ## [0.251.1] - 2026-12-31
 
 ### Fixed

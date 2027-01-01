@@ -142,8 +142,8 @@ impl OuterValue {
 /// An expression's own affinity, per SQLite's `sqlite3ExprAffinity`
 /// (spec 008 Requirement 1's comparison-affinity half, #138): a bare
 /// column carries its declared-type affinity, a `CAST` carries its
-/// target type's affinity, and a parenthesized expression defers to
-/// its inner expression. Every other expression (literals, function
+/// target type's affinity, and a parenthesized or `COLLATE`d expression
+/// defers to its inner expression. Every other expression (literals, function
 /// calls, arithmetic) has no affinity of its own — matching SQLite,
 /// where only columns and casts do.
 pub(crate) fn expr_affinity(scope: &Scope, expr: &Expr) -> Option<Affinity> {
@@ -159,7 +159,9 @@ pub(crate) fn expr_affinity(scope: &Scope, expr: &Expr) -> Option<Affinity> {
             }
         }
         ExprKind::Cast { type_name, .. } => Some(affinity_of(type_name)),
-        ExprKind::Paren(inner) => expr_affinity(scope, inner),
+        ExprKind::Paren(inner) | ExprKind::Collate { expr: inner, .. } => {
+            expr_affinity(scope, inner)
+        }
         ExprKind::Param(kind) => OuterValue::of(kind).map(|v| v.affinity),
         _ => None,
     }

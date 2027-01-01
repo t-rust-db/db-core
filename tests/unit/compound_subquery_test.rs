@@ -227,3 +227,80 @@ fn an_aggregate_streams_a_union_all_in_from() {
         ],
     );
 }
+
+/// #1125: a compound `FROM`-subquery's column has no type where its arms
+/// disagree, and the outer `WHERE` also filters inside each arm, under
+/// that arm's own type.
+#[test]
+fn compound_columns_of_mixed_type_compare_as_sqlite() {
+    let (_db, mut engine) = database("mixed");
+    for sql in [
+        "DROP TABLE a",
+        "DROP TABLE b",
+        "CREATE TABLE a(x INTEGER, y TEXT)",
+        "CREATE TABLE b(x TEXT, y TEXT)",
+        "INSERT INTO a VALUES (1,'a'),(2,'B'),(3,NULL),(NULL,'b'),(2,'b')",
+        "INSERT INTO b VALUES ('1','A'),('2','b'),(NULL,NULL),('z','Z')",
+    ] {
+        engine.run_query(sql).unwrap();
+    }
+    check(
+        &mut engine,
+        &[
+            (
+                "SELECT quote(id), COUNT(*) FROM (SELECT x AS id, y FROM a UNION ALL SELECT x, y FROM b) WHERE id = '2' GROUP BY id ORDER BY 1",
+                &["'2'|1"],
+            ),
+            (
+                "SELECT quote(id), COUNT(*) FROM (SELECT x AS id, y FROM a UNION ALL SELECT x, y FROM b) WHERE id > 1 GROUP BY id ORDER BY 1",
+                &["'2'|1", "'z'|1", "2|2", "3|1"],
+            ),
+            (
+                "SELECT quote(id), COUNT(*) FROM (SELECT x AS id, y FROM a UNION ALL SELECT x, y FROM b) WHERE id = 2 GROUP BY id ORDER BY 1",
+                &["2|2"],
+            ),
+            (
+                "SELECT quote(x) FROM (SELECT * FROM a UNION ALL SELECT * FROM b) WHERE x > 1 ORDER BY 1",
+                &["'2'", "'z'", "2", "2", "3"],
+            ),
+            (
+                "SELECT count(*), count(s.id) FROM a LEFT JOIN (SELECT x AS id, y FROM a UNION ALL SELECT x, y FROM b) s ON a.x = s.id WHERE s.id > 1",
+                &["7|7"],
+            ),
+            (
+                "SELECT quote(id), COUNT(*) FROM (SELECT x AS id, y FROM b UNION ALL SELECT x, y FROM a) WHERE id = '2' GROUP BY id ORDER BY 1",
+                &["'2'|1"],
+            ),
+            (
+                "SELECT quote(id), COUNT(*) FROM (SELECT x AS id, y FROM b UNION ALL SELECT x, y FROM a) WHERE id > 1 GROUP BY id ORDER BY 1",
+                &["'2'|1", "'z'|1", "2|2", "3|1"],
+            ),
+            (
+                "SELECT quote(id), COUNT(*) FROM (SELECT x AS id, y FROM b UNION ALL SELECT x, y FROM a) WHERE id = 2 GROUP BY id ORDER BY 1",
+                &["2|2"],
+            ),
+            (
+                "SELECT quote(x) FROM (SELECT * FROM b UNION ALL SELECT * FROM a) WHERE x > 1 ORDER BY 1",
+                &["'2'", "'z'", "2", "2", "3"],
+            ),
+            (
+                "SELECT count(*), count(s.id) FROM a LEFT JOIN (SELECT x AS id, y FROM b UNION ALL SELECT x, y FROM a) s ON a.x = s.id WHERE s.id > 1",
+                &["7|7"],
+            ),
+        ],
+    );
+}
+
+/// A term never moves below the side an outer join pads with NULLs.
+#[test]
+fn where_stays_above_a_left_join() {
+    let (_db, mut engine) = database("left-join");
+    check(
+        &mut engine,
+        &[(
+            "SELECT count(*), count(s.k) FROM a LEFT JOIN (SELECT k FROM a WHERE k <> 2) s \
+             ON a.k = s.k WHERE s.k IS NULL",
+            &["1|0"],
+        )],
+    );
+}

@@ -108,7 +108,8 @@ pub(super) fn step_value(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                 P4::Affinity(bytes) => bytes,
                 _ => &[],
             };
-            let mut values = Vec::with_capacity(count);
+            let mut scratch = std::mem::take(&mut vm.record_scratch);
+            scratch.values.clear();
             for i in 0..count {
                 let reg = i32::try_from(i)
                     .ok()
@@ -125,10 +126,16 @@ pub(super) fn step_value(vm: &mut Vm, instr: &Instruction) -> Result<Step, ExecE
                     apply_affinity(&mut value, Affinity::from_p4_byte(*byte));
                     vm.set_register(reg, value.clone())?;
                 }
-                values.push(value);
+                scratch.values.push(value);
             }
-            let payload = encode_record(&values, TextEncoding::Utf8);
-            vm.set_register(instr.p3, Value::Blob(payload.into()))?;
+            encode_record_into(
+                &scratch.values,
+                TextEncoding::Utf8,
+                &mut scratch.payload,
+                &mut scratch.serial_types,
+            );
+            vm.set_register(instr.p3, Value::Blob(Rc::from(&scratch.payload[..])))?;
+            vm.record_scratch = scratch;
             Ok(Step::Next)
         }
         Opcode::ResultRow => {
