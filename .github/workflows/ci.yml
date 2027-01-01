@@ -196,7 +196,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: fuzz-vm
-      - uses: taiki-e/install-action@cargo-fuzz
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
       - run: make fuzz-vm
 
   wasm:
