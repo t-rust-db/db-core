@@ -141,6 +141,11 @@ pub enum ExecError {
     },
     /// The program executed [`MAX_STEPS`] instructions without halting.
     StepLimitExceeded,
+    /// The program returned more rows than [`Vm::set_row_limit`] allows.
+    RowLimitExceeded {
+        /// The limit that was set.
+        limit: usize,
+    },
     /// The program executed `Halt` with a non-success result `code`.
     Halted {
         /// The SQLite result code the program halted with.
@@ -239,6 +244,9 @@ impl std::fmt::Display for ExecError {
                 f,
                 "program exceeded the maximum step count ({MAX_STEPS}) without halting"
             ),
+            ExecError::RowLimitExceeded { limit } => {
+                write!(f, "program returned more than {limit} row(s)")
+            }
             ExecError::Halted { code, message } => write!(
                 f,
                 "statement halted with result code {code}{}",
@@ -407,6 +415,8 @@ pub struct RowMove {
 /// table (`AggStep`/`AggFinal`'s `p1`, same shape as `cursors`), plus
 /// accumulated output rows and `Once`'s one-shot-guard bookkeeping.
 pub struct Vm {
+    /// The most rows a program may return; `None` (the default) is no limit.
+    row_limit: Option<usize>,
     registers: Vec<Value>,
     cursors: Vec<Option<Box<dyn Cursor>>>,
     agg_contexts: Vec<Option<AggState>>,
@@ -500,6 +510,7 @@ impl Default for Vm {
             cursors: Vec::new(),
             agg_contexts: Vec::new(),
             rows: Vec::new(),
+            row_limit: None,
             once_fired: HashSet::new(),
             coroutines: std::collections::HashMap::new(),
             feeds: Vec::new(),
@@ -571,6 +582,20 @@ impl Vm {
     /// means "a `BEGIN` from an earlier program is still open".
     pub fn set_autocommit(&mut self, autocommit: bool) {
         self.autocommit = autocommit;
+    }
+
+    /// Caps the rows a program may return, for a caller that runs programs
+    /// it does not trust: a loop that keeps returning rows makes progress,
+    /// so [`MAX_STEPS`] does not stop it before memory runs out (#1131).
+    pub fn set_row_limit(&mut self, limit: usize) {
+        self.row_limit = Some(limit);
+    }
+
+    fn check_row_limit(&self) -> Result<(), ExecError> {
+        match self.row_limit {
+            Some(limit) if self.rows.len() > limit => Err(ExecError::RowLimitExceeded { limit }),
+            _ => Ok(()),
+        }
     }
 
     /// Seeds the connection's counters (see [`ConnectionState`]).
@@ -1693,9 +1718,15 @@ pub fn execute(vm: &mut Vm, program: &Program) -> Result<Vec<Vec<Value>>, ExecEr
                 ) {
                     steps = 0;
                 }
+                // Every endless loop jumps, so checking here and at `Halt`
+                // bounds the rows without a test on the fall-through path.
+                vm.check_row_limit()?;
                 pc = target;
             }
-            Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),
+            Step::Halt { code: 0, .. } => {
+                vm.check_row_limit()?;
+                return Ok(vm.take_rows());
+            }
             Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),
         }
     }
@@ -1714,6 +1745,37 @@ mod tests {
         assert!(matches!(
             execute(&mut vm, &spin),
             Err(ExecError::StepLimitExceeded)
+        ));
+    }
+
+    /// #1131: a loop that only returns rows is stopped by the row limit.
+    #[test]
+    fn a_loop_of_result_rows_stops_at_the_row_limit() {
+        let mut vm = Vm::new();
+        vm.set_row_limit(100);
+        let endless = Program::new(vec![
+            Instruction::new(Opcode::ResultRow, 1, 1, 0),
+            Instruction::new(Opcode::Goto, 0, 0, 0),
+        ]);
+        assert!(matches!(
+            execute(&mut vm, &endless),
+            Err(ExecError::RowLimitExceeded { limit: 100 })
+        ));
+    }
+
+    /// A program with no jump is held to the limit when it halts.
+    #[test]
+    fn straight_line_result_rows_stop_at_the_row_limit() {
+        let mut vm = Vm::new();
+        vm.set_row_limit(1);
+        let two = Program::new(vec![
+            Instruction::new(Opcode::ResultRow, 1, 1, 0),
+            Instruction::new(Opcode::ResultRow, 1, 1, 0),
+            Instruction::new(Opcode::Halt, 0, 0, 0),
+        ]);
+        assert!(matches!(
+            execute(&mut vm, &two),
+            Err(ExecError::RowLimitExceeded { limit: 1 })
         ));
     }
 

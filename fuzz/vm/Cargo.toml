@@ -1,0 +1,22 @@
+[package]
+name = "db-core-vm-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+db-core = { path = "../..", default-features = false, features = ["engine-row"] }
+
+[[bin]]
+name = "vdbe_exec"
+path = "fuzz_targets/vdbe_exec.rs"
+test = false
+doc = false
+bench = false
+
+# Standalone: cargo-fuzz needs nightly, so it is not a workspace member.
+[workspace]

@@ -937,6 +937,45 @@ pub fn db_core::engine::row::adapter::TableCursorAdapter::seek_index_ge(&mut sel
 pub fn db_core::engine::row::adapter::TableCursorAdapter::sequence_base(&self) -> i64
 pub fn db_core::engine::row::adapter::TableCursorAdapter::sorter_insert(&mut self, alloc::rcs::rc::Rc<[u8]>) -> bool
 pub fn db_core::engine::row::adapter::TableCursorAdapter::update_payload(&mut self, i64, &alloc::rcs::rc::Rc<[u8]>) -> db_core::vm::row::cursor::CursorResult<core::option::Option<bool>>
+pub mod db_core::engine::row::dump
+pub enum db_core::engine::row::dump::DumpError
+pub db_core::engine::row::dump::DumpError::Header(db_core::storage::row::header::HeaderError)
+pub db_core::engine::row::dump::DumpError::Pager(db_core::storage::row::pager::PagerError)
+pub db_core::engine::row::dump::DumpError::Schema(db_core::storage::row::schema::DdlError)
+pub db_core::engine::row::dump::DumpError::Vfs(db_core::storage::row::vfs::VfsError)
+impl core::convert::From<db_core::storage::row::header::HeaderError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::header::HeaderError) -> Self
+impl core::convert::From<db_core::storage::row::pager::PagerError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::pager::PagerError) -> Self
+impl core::convert::From<db_core::storage::row::schema::DdlError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::schema::DdlError) -> Self
+impl core::convert::From<db_core::storage::row::vfs::VfsError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::vfs::VfsError) -> Self
+impl core::error::Error for db_core::engine::row::dump::DumpError
+impl core::fmt::Debug for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct db_core::engine::row::dump::DumpResult
+pub db_core::engine::row::dump::DumpResult::tables: alloc::vec::Vec<db_core::engine::row::dump::TableDump>
+pub db_core::engine::row::dump::DumpResult::warnings: alloc::vec::Vec<alloc::string::String>
+pub struct db_core::engine::row::dump::TableDump
+pub db_core::engine::row::dump::TableDump::columns: alloc::vec::Vec<alloc::string::String>
+pub db_core::engine::row::dump::TableDump::name: alloc::string::String
+pub db_core::engine::row::dump::TableDump::rows: alloc::vec::Vec<alloc::vec::Vec<db_core::value::Value>>
+pub db_core::engine::row::dump::TableDump::sql: alloc::string::String
+pub fn db_core::engine::row::dump::dump_database<V: db_core::storage::row::vfs::Vfs + core::clone::Clone + 'static>(&V, &std::path::Path) -> core::result::Result<db_core::engine::row::dump::DumpResult, db_core::engine::row::dump::DumpError>
+pub fn db_core::engine::row::dump::open<V: db_core::storage::row::vfs::Vfs + core::clone::Clone + 'static>(&V, &std::path::Path) -> core::result::Result<(db_core::storage::row::header::DatabaseHeader, db_core::storage::row::pager::Pager), db_core::engine::row::dump::DumpError>
+pub mod db_core::engine::row::program
+pub struct db_core::engine::row::program::Step
+pub db_core::engine::row::program::Step::autocommit: bool
+pub db_core::engine::row::program::Step::rows: alloc::vec::Vec<alloc::vec::Vec<db_core::value::Value>>
+impl core::fmt::Debug for db_core::engine::row::program::Step
+pub fn db_core::engine::row::program::Step::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn db_core::engine::row::program::read<P: db_core::storage::row::vfs::PageSource + ?core::marker::Sized + 'static>(&db_core::vm::row::program::Program, alloc::rcs::rc::Rc<P>, db_core::storage::row::header::DatabaseHeader) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<db_core::value::Value>>, db_core::vm::row::vm::ExecError>
+pub fn db_core::engine::row::program::read_with_params<P: db_core::storage::row::vfs::PageSource + ?core::marker::Sized + 'static>(&db_core::vm::row::program::Program, alloc::rcs::rc::Rc<P>, db_core::storage::row::header::DatabaseHeader, alloc::vec::Vec<db_core::value::Value>) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<db_core::value::Value>>, db_core::vm::row::vm::ExecError>
+pub fn db_core::engine::row::program::step(&db_core::vm::row::program::Program, &alloc::rcs::rc::Rc<core::cell::RefCell<db_core::storage::row::pager::Pager>>, db_core::storage::row::header::DatabaseHeader, bool) -> core::result::Result<db_core::engine::row::program::Step, db_core::vm::row::vm::ExecError>
+pub fn db_core::engine::row::program::write(&db_core::vm::row::program::Program, db_core::storage::row::pager::Pager, db_core::storage::row::header::DatabaseHeader) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<db_core::value::Value>>, db_core::vm::row::vm::ExecError>
 pub mod db_core::engine::row::stats
 pub struct db_core::engine::row::stats::PlanCost
 pub db_core::engine::row::stats::PlanCost::estimated_io: u64
@@ -6768,6 +6807,8 @@ pub db_core::storage::row::header::HeaderError::TooShort::len: usize
 impl core::cmp::Eq for db_core::storage::row::header::HeaderError
 impl core::cmp::PartialEq for db_core::storage::row::header::HeaderError
 pub fn db_core::storage::row::header::HeaderError::eq(&self, &Self) -> bool
+impl core::convert::From<db_core::storage::row::header::HeaderError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::header::HeaderError) -> Self
 impl core::error::Error for db_core::storage::row::header::HeaderError
 impl core::fmt::Debug for db_core::storage::row::header::HeaderError
 pub fn db_core::storage::row::header::HeaderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -7041,6 +7082,8 @@ pub db_core::storage::row::pager::PagerError::Vfs(db_core::storage::row::vfs::Vf
 pub db_core::storage::row::pager::PagerError::Wal
 pub db_core::storage::row::pager::PagerError::Wal::path: alloc::string::String
 pub db_core::storage::row::pager::PagerError::Wal::source: db_core::storage::row::pager::wal::WalError
+impl core::convert::From<db_core::storage::row::pager::PagerError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::pager::PagerError) -> Self
 impl core::convert::From<db_core::storage::row::pager::PagerError> for db_core::storage::row::btree::BtreeError
 pub fn db_core::storage::row::btree::BtreeError::from(db_core::storage::row::pager::PagerError) -> Self
 impl core::convert::From<db_core::storage::row::pager::freelist::FreelistError> for db_core::storage::row::pager::PagerError
@@ -7185,6 +7228,8 @@ impl core::convert::From<db_core::storage::row::btree::BtreeError> for db_core::
 pub fn db_core::storage::row::schema::DdlError::from(db_core::storage::row::btree::BtreeError) -> Self
 impl core::convert::From<db_core::storage::row::record::RecordError> for db_core::storage::row::schema::DdlError
 pub fn db_core::storage::row::schema::DdlError::from(db_core::storage::row::record::RecordError) -> Self
+impl core::convert::From<db_core::storage::row::schema::DdlError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::schema::DdlError) -> Self
 impl core::error::Error for db_core::storage::row::schema::DdlError
 impl core::fmt::Debug for db_core::storage::row::schema::DdlError
 pub fn db_core::storage::row::schema::DdlError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -7389,6 +7434,8 @@ pub db_core::storage::row::vfs::VfsError::Locked
 pub db_core::storage::row::vfs::VfsError::Locked::path: alloc::string::String
 pub db_core::storage::row::vfs::VfsError::NotFound
 pub db_core::storage::row::vfs::VfsError::NotFound::path: alloc::string::String
+impl core::convert::From<db_core::storage::row::vfs::VfsError> for db_core::engine::row::dump::DumpError
+pub fn db_core::engine::row::dump::DumpError::from(db_core::storage::row::vfs::VfsError) -> Self
 impl core::convert::From<db_core::storage::row::vfs::VfsError> for db_core::storage::row::pager::PagerError
 pub fn db_core::storage::row::pager::PagerError::from(db_core::storage::row::vfs::VfsError) -> Self
 impl core::convert::From<db_core::storage::row::vfs::VfsError> for db_core::storage::row::pager::journal::JournalError
@@ -11151,6 +11198,8 @@ pub db_core::vm::row::vm::ExecError::RegisterOutOfRange::opcode: &'static str
 pub db_core::vm::row::vm::ExecError::RegisterRangeTooLarge
 pub db_core::vm::row::vm::ExecError::RegisterRangeTooLarge::count: i32
 pub db_core::vm::row::vm::ExecError::RegisterRangeTooLarge::opcode: &'static str
+pub db_core::vm::row::vm::ExecError::RowLimitExceeded
+pub db_core::vm::row::vm::ExecError::RowLimitExceeded::limit: usize
 pub db_core::vm::row::vm::ExecError::SchemaStorageFailed(db_core::vm::row::schema_storage::SchemaStorageError)
 pub db_core::vm::row::vm::ExecError::SchemaStorageMissing
 pub db_core::vm::row::vm::ExecError::SchemaStorageMissing::opcode: &'static str
@@ -11231,6 +11280,7 @@ pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
 pub fn db_core::vm::row::vm::Vm::set_connection_state(&mut self, db_core::vm::row::vm::ConnectionState)
 pub fn db_core::vm::row::vm::Vm::set_cursor_factory(&mut self, alloc::boxed::Box<dyn db_core::vm::row::cursor_factory::CursorFactory>)
 pub fn db_core::vm::row::vm::Vm::set_register(&mut self, i32, db_core::value::Value) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::set_row_limit(&mut self, usize)
 pub fn db_core::vm::row::vm::Vm::set_schema_storage(&mut self, alloc::boxed::Box<dyn db_core::vm::row::schema_storage::SchemaStorage>)
 pub fn db_core::vm::row::vm::Vm::set_text_encoding(&mut self, db_core::value::TextEncoding)
 pub fn db_core::vm::row::vm::Vm::set_transaction_hook(&mut self, alloc::boxed::Box<dyn db_core::vm::row::transaction::Transaction>)
@@ -11387,6 +11437,8 @@ pub db_core::vm::row::ExecError::RegisterOutOfRange::opcode: &'static str
 pub db_core::vm::row::ExecError::RegisterRangeTooLarge
 pub db_core::vm::row::ExecError::RegisterRangeTooLarge::count: i32
 pub db_core::vm::row::ExecError::RegisterRangeTooLarge::opcode: &'static str
+pub db_core::vm::row::ExecError::RowLimitExceeded
+pub db_core::vm::row::ExecError::RowLimitExceeded::limit: usize
 pub db_core::vm::row::ExecError::SchemaStorageFailed(db_core::vm::row::schema_storage::SchemaStorageError)
 pub db_core::vm::row::ExecError::SchemaStorageMissing
 pub db_core::vm::row::ExecError::SchemaStorageMissing::opcode: &'static str
@@ -12167,6 +12219,7 @@ pub fn db_core::vm::row::vm::Vm::set_autocommit(&mut self, bool)
 pub fn db_core::vm::row::vm::Vm::set_connection_state(&mut self, db_core::vm::row::vm::ConnectionState)
 pub fn db_core::vm::row::vm::Vm::set_cursor_factory(&mut self, alloc::boxed::Box<dyn db_core::vm::row::cursor_factory::CursorFactory>)
 pub fn db_core::vm::row::vm::Vm::set_register(&mut self, i32, db_core::value::Value) -> core::result::Result<(), db_core::vm::row::vm::ExecError>
+pub fn db_core::vm::row::vm::Vm::set_row_limit(&mut self, usize)
 pub fn db_core::vm::row::vm::Vm::set_schema_storage(&mut self, alloc::boxed::Box<dyn db_core::vm::row::schema_storage::SchemaStorage>)
 pub fn db_core::vm::row::vm::Vm::set_text_encoding(&mut self, db_core::value::TextEncoding)
 pub fn db_core::vm::row::vm::Vm::set_transaction_hook(&mut self, alloc::boxed::Box<dyn db_core::vm::row::transaction::Transaction>)
