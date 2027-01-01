@@ -4,6 +4,13 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.252.0] - 2027-01-01
+
+### Added
+- Added a program-level API, `engine::row::program`, to run compiled programs over a pager.
+- Added `engine::row::dump` to read a whole database, with WITHOUT ROWID rows in declared column order.
+- Added `Vm::set_row_limit` to bound the number of result rows (#1131).
+
 ## [0.251.4] - 2027-01-01
 
 ### Fixed

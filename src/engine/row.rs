@@ -44,12 +44,12 @@ use super::{
 };
 
 pub mod adapter;
+pub mod dump;
 mod foreign_key;
+pub mod program;
 mod read_only;
 pub mod stats;
 mod triggers;
-
-use adapter::{BtreeSchemaStorage, PagerTransaction, StorageFactory};
 
 type Catalog = (Vec<TableSchema>, Vec<ViewSchema>);
 
@@ -562,47 +562,36 @@ impl RowEngine {
             })
     }
 
+    fn attached_databases(&self) -> Vec<program::Attached> {
+        self.attached
+            .iter()
+            .enumerate()
+            .map(|(i, (_, engine))| program::Attached {
+                index: attached_index(i),
+                pager: Rc::clone(&engine.pager),
+                header: engine.header,
+            })
+            .collect()
+    }
+
     fn read_only_vm(&self) -> Vm {
-        let source: Rc<dyn PageSource> = Rc::clone(&self.pager) as Rc<dyn PageSource>;
-        let mut vm = Vm::new();
-        vm.set_text_encoding(self.header.text_encoding);
+        let mut vm = program::reader(
+            Rc::clone(&self.pager),
+            self.header,
+            &self.attached_databases(),
+        );
         vm.set_connection_state(self.connection);
-        let mut factory = StorageFactory::read_only(Rc::clone(&source), self.header);
-        for (i, (_, engine)) in self.attached.iter().enumerate() {
-            factory = factory.with_database(
-                attached_index(i),
-                Rc::clone(&engine.pager),
-                None,
-                engine.header,
-            );
-        }
-        vm.set_cursor_factory(Box::new(factory));
-        vm.set_transaction_hook(Box::new(PagerTransaction::read_only(source, self.header)));
         vm
     }
 
     fn writable_vm(&self) -> Vm {
-        let pager = Rc::clone(&self.pager);
-        let mut vm = Vm::new();
-        vm.set_text_encoding(self.header.text_encoding);
-        vm.set_autocommit(self.autocommit);
+        let mut vm = program::writer(
+            &self.pager,
+            self.header,
+            self.autocommit,
+            &self.attached_databases(),
+        );
         vm.set_connection_state(self.connection);
-        let mut factory =
-            StorageFactory::writable(Rc::clone(&pager), Rc::clone(&pager), self.header);
-        let mut transaction =
-            PagerTransaction::writable(Rc::clone(&pager), Rc::clone(&pager), self.header);
-        for (i, (_, engine)) in self.attached.iter().enumerate() {
-            factory = factory.with_database(
-                attached_index(i),
-                Rc::clone(&engine.pager),
-                Some(Rc::clone(&engine.pager)),
-                engine.header,
-            );
-            transaction = transaction.with_attached(Rc::clone(&engine.pager));
-        }
-        vm.set_cursor_factory(Box::new(factory));
-        vm.set_transaction_hook(Box::new(transaction));
-        vm.set_schema_storage(Box::new(BtreeSchemaStorage::new(pager, self.header)));
         vm
     }
 
