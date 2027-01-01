@@ -62,9 +62,9 @@ use crate::value::{Collation, TextEncoding, Value};
 pub(crate) const MAX_REGISTERS: usize = 1 << 20;
 
 /// A backstop against a runaway/looping program with no `Halt`: the most
-/// instructions it may run without a row loop advancing. A program with a
-/// coroutine (`WITH RECURSIVE`, whose rows need never run out) may run this
-/// many in all.
+/// instructions it may run without a row loop advancing. An endless
+/// `WITH RECURSIVE` fills a temporary table, which
+/// [`MAX_EPHEMERAL_ROWS`](super::MAX_EPHEMERAL_ROWS) bounds.
 pub const MAX_STEPS: u64 = 1 << 24;
 
 /// The ways the fetch-decode-execute loop can fail to run a [`Program`]
@@ -1660,12 +1660,6 @@ pub fn execute(vm: &mut Vm, program: &Program) -> Result<Vec<Vec<Value>>, ExecEr
         .max()
         .unwrap_or(0);
     vm.reserve_registers(max_operand);
-    // Without a coroutine every row loop reads a finite set, so each row it
-    // advances to is progress and the count starts over (#968).
-    let finite = !program
-        .instructions
-        .iter()
-        .any(|i| i.opcode == Opcode::InitCoroutine);
     let mut pc = 0usize;
     let mut steps = 0u64;
     loop {
@@ -1679,17 +1673,17 @@ pub fn execute(vm: &mut Vm, program: &Program) -> Result<Vec<Vec<Value>>, ExecEr
         match step(vm, pc, instr)? {
             Step::Next => pc = pc.saturating_add(1),
             Step::Jump(target) => {
-                if finite
-                    && matches!(
-                        instr.opcode,
-                        Opcode::Next
-                            | Opcode::IdxNext
-                            | Opcode::IdxPrev
-                            | Opcode::AutoIndexNext
-                            | Opcode::SorterNext
-                            | Opcode::HashAggNext
-                    )
-                {
+                // Each row advanced to is progress, so the count starts
+                // over (#968).
+                if matches!(
+                    instr.opcode,
+                    Opcode::Next
+                        | Opcode::IdxNext
+                        | Opcode::IdxPrev
+                        | Opcode::AutoIndexNext
+                        | Opcode::SorterNext
+                        | Opcode::HashAggNext
+                ) {
                     steps = 0;
                 }
                 pc = target;
@@ -1736,13 +1730,12 @@ mod tests {
         assert!(long_scan(None, 900_000).is_ok());
     }
 
+    /// #968: a `WITH RECURSIVE` anywhere in the statement left the limit on
+    /// the whole run.
     #[test]
-    fn a_program_with_a_coroutine_keeps_the_limit_for_the_whole_run() {
+    fn a_long_scan_finishes_in_a_program_with_a_coroutine() {
         let init = Instruction::new(Opcode::InitCoroutine, 2, 1, 1);
-        assert!(matches!(
-            long_scan(Some(init), 900_000),
-            Err(ExecError::StepLimitExceeded)
-        ));
+        assert!(long_scan(Some(init), 900_000).is_ok());
     }
 
     fn run(instructions: Vec<Instruction>) -> Vec<Vec<Value>> {

@@ -278,9 +278,31 @@ fn an_endless_recursion_that_must_be_read_to_its_end_fails() {
             format!("WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) {select}");
         let err = e.run_query(&sql).map(|r| r.rows.len()).unwrap_err();
         assert!(
-            err.to_string().contains("maximum step count"),
+            err.to_string().contains("maximum row count"),
             "{sql}: {err}"
         );
+    }
+}
+
+/// A recursion is limited in rows, not in instructions (#968): these run more
+/// than `MAX_STEPS` instructions and finish, as in sqlite3.
+const LONG: &[&str] = &[
+    "WITH RECURSIVE c(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM c LIMIT 900000)
+       SELECT COUNT(*), SUM(i) FROM c",
+    "WITH RECURSIVE c(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM c LIMIT 10)
+       SELECT COUNT(*) FROM t, c WHERE t.n = c.i",
+];
+
+#[test]
+fn a_long_recursion_matches_sqlite3() {
+    let db = Db::new(
+        "CREATE TABLE t(n INTEGER);
+         WITH RECURSIVE g(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM g LIMIT 300000)
+           INSERT INTO t SELECT i FROM g;",
+    );
+    let mut e = RowEngine::open(&db.0).unwrap();
+    for sql in LONG {
+        assert_eq!(rows(&mut e, sql), sqlite3(&db.0, sql), "{sql}");
     }
 }
 
@@ -451,7 +473,7 @@ fn a_window_needing_every_row_of_an_endless_cte_fails() {
         let sql = format!("{}SELECT n, {window} FROM r LIMIT 3", counting(None));
         let err = e.run_query(&sql).map(|r| r.rows.len()).expect_err(&sql);
         assert!(
-            err.to_string().contains("maximum step count"),
+            err.to_string().contains("maximum row count"),
             "{sql}: {err}"
         );
     }
