@@ -869,7 +869,8 @@ where
             )
             .collect();
         let mut out =
-            crate::codegen::row::subquery::subquery_column_meta(first, &all_refs, &tables).1;
+            crate::codegen::row::subquery::subquery_column_meta(first, &all_refs, &tables, catalog)
+                .1;
         out.resize(expected, Collation::Binary);
         out
     };

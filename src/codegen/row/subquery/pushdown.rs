@@ -13,7 +13,7 @@
 //!
 //! - the subquery is a plain single-table `SELECT` (no `JOIN` of its own,
 //!   no `DISTINCT`/aggregate/`GROUP BY`/`HAVING`/`LIMIT`, not a compound
-//!   `UNION`) — anything else could change which rows survive a filter
+//!   `UNION`; [`push_into_compounds`] handles those) — anything else could change which rows survive a filter
 //!   applied *before* that operation instead of after;
 //! - the subquery's projection is either a bare `SELECT *` (any column
 //!   name passes through unchanged) or a list of plain column references,
@@ -25,6 +25,9 @@
 //!   one subquery (qualified with its alias, or unqualified when the
 //!   enclosing `FROM` has no `JOIN` at all to be ambiguous with).
 //!
+//! Nothing moves below the side of a join that an outer join pads with
+//! `NULL`s (#1125).
+//!
 //! A conjunct containing its own subquery expression (`Subquery`/`Exists`/
 //! `InSubquery`/`InSubqueryMulti`) is never pushed — reasoning about a
 //! second scope nested inside the moved predicate is out of scope here,
@@ -34,9 +37,15 @@
 
 use super::correlation::top_level_and_conjuncts;
 use crate::codegen::row::select::select_has_aggregate;
+use crate::codegen::row::select::window::select_has_window;
+use crate::codegen::row::{resolve_from_table_schema, TableSchema};
 use crate::parser::ast::{
-    BinaryOp, Expr, ExprKind, FunctionArgs, ResultColumn, Select, TableRef, TableRefKind,
+    BinaryOp, CompoundOp, Expr, ExprKind, FromClause, FunctionArgs, JoinOp, ResultColumn, Select,
+    TableRef, TableRefKind,
 };
+use crate::parser::row::grammar::children;
+use crate::parser::Span;
+use crate::value::Collation;
 
 /// How a `FROM`-subquery's projection maps an output column name back to
 /// the underlying expression a pushed predicate should reference instead.
@@ -92,12 +101,39 @@ fn push_conjunct_into_subqueries(
     let Some(from) = &mut select.from else {
         return false;
     };
+    if pads_earlier_tables(from) {
+        return false;
+    }
     if try_push_into_table_ref(&mut from.first, conjunct, require_qualified) {
         return true;
     }
+    // Moving a term below the side an outer join pads with NULLs would
+    // add NULL rows instead of dropping them.
     from.joins
         .iter_mut()
+        .filter(|join| matches!(join.op, JoinOp::Inner | JoinOp::Cross))
         .any(|join| try_push_into_table_ref(&mut join.table, conjunct, require_qualified))
+}
+
+/// Whether a `RIGHT` or `FULL` join pads the tables before it.
+fn pads_earlier_tables(from: &FromClause) -> bool {
+    from.joins
+        .iter()
+        .any(|join| matches!(join.op, JoinOp::Right | JoinOp::Full))
+}
+
+/// Whether `e` is never true when its columns are NULL, so that an outer
+/// join's padding row is dropped by it whatever rows were filtered below.
+fn rejects_null(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Paren(inner) => rejects_null(inner),
+        ExprKind::Binary { op, .. } => matches!(
+            op,
+            BinaryOp::Eq | BinaryOp::Ne | BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge
+        ),
+        ExprKind::Between { .. } | ExprKind::In { .. } | ExprKind::Like { .. } => true,
+        _ => false,
+    }
 }
 
 fn try_push_into_table_ref(
@@ -127,6 +163,210 @@ fn try_push_into_table_ref(
 
     inner.where_clause = Some(and_exprs(inner.where_clause.take(), candidate));
     true
+}
+
+/// Copies (not moves) each safe `WHERE` conjunct into every arm of a
+/// compound `FROM`-subquery (#1125), as sqlite3 does: the arm compares
+/// under its own column's type, so a row must pass there and again
+/// outside, where a column whose arms disagree has no type. Runs on the
+/// whole statement, after [`push_down_where_predicates`].
+pub(crate) fn push_into_compounds(select: &mut Select, catalog: &[TableSchema]) {
+    if let (Some(where_expr), Some(from)) = (&select.where_clause, &mut select.from) {
+        if !pads_earlier_tables(from) {
+            let require_qualified = !from.joins.is_empty();
+            for conjunct in top_level_and_conjuncts(where_expr) {
+                push_into_arms(&mut from.first, conjunct, require_qualified, catalog);
+                for join in &mut from.joins {
+                    // The outer term stays, so below a LEFT JOIN a copy
+                    // of one that rejects the padding row is safe.
+                    let inner = matches!(join.op, JoinOp::Inner | JoinOp::Cross);
+                    if inner || rejects_null(conjunct) {
+                        push_into_arms(&mut join.table, conjunct, require_qualified, catalog);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(from) = &mut select.from {
+        for table_ref in
+            std::iter::once(&mut from.first).chain(from.joins.iter_mut().map(|j| &mut j.table))
+        {
+            if let TableRefKind::Subquery(inner) = &mut table_ref.kind {
+                push_into_compounds(inner, catalog);
+            }
+        }
+    }
+    let _never_fails = super::walk::each_expression_subquery_mut(select, &mut |subquery| {
+        push_into_compounds(subquery, catalog);
+        Ok(())
+    });
+}
+
+/// One arm's output columns: each name with the expression that makes it,
+/// or `None` when a `*` cannot be expanded here.
+fn arm_outputs(
+    columns: &[ResultColumn],
+    from: Option<&FromClause>,
+    catalog: &[TableSchema],
+) -> Option<Vec<(String, Expr)>> {
+    let mut out = Vec::new();
+    for column in columns {
+        match column {
+            ResultColumn::Expr { expr, alias } => {
+                let name = match (&expr.kind, alias) {
+                    (_, Some(alias)) => alias.clone(),
+                    (ExprKind::Column { name, .. }, None) => name.clone(),
+                    _ => String::new(),
+                };
+                out.push((name, expr.clone()));
+            }
+            ResultColumn::Star | ResultColumn::TableStar { .. } => {
+                let from = from.filter(|f| f.joins.is_empty())?;
+                let schema = resolve_from_table_schema(&from.first, catalog).ok()?;
+                out.extend(schema.columns.iter().map(|name| {
+                    let expr = Expr {
+                        span: Span::default(),
+                        kind: ExprKind::Column {
+                            table: None,
+                            catalog: None,
+                            name: name.clone(),
+                        },
+                    };
+                    (name.clone(), expr)
+                }));
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Whether `e` binds a parameter, which a copy would bind a second time.
+fn has_parameter(e: &Expr) -> bool {
+    matches!(e.kind, ExprKind::Param(_)) || children(e).into_iter().any(has_parameter)
+}
+
+/// Whether any arm of `inner` groups, aggregates or windows: a filter
+/// above such an arm is not one below it.
+fn any_arm_aggregates(inner: &Select) -> bool {
+    let mut probe = inner.clone();
+    probe.compound = Vec::new();
+    let aggregates = |probe: &Select| {
+        !probe.group_by.is_empty()
+            || probe.having.is_some()
+            || select_has_aggregate(probe)
+            || select_has_window(probe)
+    };
+    if aggregates(&probe) {
+        return true;
+    }
+    inner.compound.iter().any(|arm| {
+        probe.columns.clone_from(&arm.columns);
+        probe.group_by.clone_from(&arm.group_by);
+        probe.having.clone_from(&arm.having);
+        aggregates(&probe)
+    })
+}
+
+/// The collation of each of an arm's output columns.
+fn arm_collations(
+    columns: &[ResultColumn],
+    from: Option<&FromClause>,
+    catalog: &[TableSchema],
+) -> Vec<Collation> {
+    let refs: Vec<&TableRef> = from
+        .iter()
+        .flat_map(|f| std::iter::once(&f.first).chain(f.joins.iter().map(|j| &j.table)))
+        .collect();
+    refs.iter()
+        .map(|r| resolve_from_table_schema(r, catalog))
+        .collect::<Result<Vec<_>, _>>()
+        .map(|schemas| super::from_clause::core_collations(columns, &refs, &schemas))
+        .unwrap_or_default()
+}
+
+fn push_into_arms(
+    table_ref: &mut TableRef,
+    conjunct: &Expr,
+    require_qualified: bool,
+    catalog: &[TableSchema],
+) {
+    let alias = table_ref.alias.clone().unwrap_or_default();
+    let TableRefKind::Subquery(inner) = &mut table_ref.kind else {
+        return;
+    };
+    if inner.compound.is_empty()
+        || inner.recursion.is_some()
+        || inner.limit.is_some()
+        || has_parameter(conjunct)
+        || any_arm_aggregates(inner)
+    {
+        return;
+    }
+    let Some(first) = arm_outputs(&inner.columns, inner.from.as_ref(), catalog) else {
+        return;
+    };
+    let names: Vec<&String> = first.iter().map(|(name, _)| name).collect();
+    let arms = std::iter::once((&inner.columns, inner.from.as_ref())).chain(
+        inner
+            .compound
+            .iter()
+            .map(|arm| (&arm.columns, arm.from.as_ref())),
+    );
+    let collations: Vec<Vec<Collation>> = arms
+        .clone()
+        .map(|(columns, from)| arm_collations(columns, from, catalog))
+        .collect();
+    // The collation the outer comparison uses: the first arm's.
+    let outer = collations.first().cloned().unwrap_or_default();
+    let dedups = inner
+        .compound
+        .iter()
+        .any(|arm| arm.op != CompoundOp::UnionAll);
+    if dedups && collations.iter().flatten().any(|c| *c != Collation::Binary) {
+        return;
+    }
+    let mut pushed = Vec::new();
+    for ((columns, from), own) in arms.zip(&collations) {
+        let Some(outputs) = arm_outputs(columns, from, catalog) else {
+            return;
+        };
+        if outputs.len() != names.len() {
+            return;
+        }
+        let map = names
+            .iter()
+            .zip(outputs)
+            .enumerate()
+            .map(|(i, (name, (_, expr)))| {
+                let expr = match (outer.get(i), own.get(i)) {
+                    (Some(want), Some(have)) if want != have => collated(expr, *want),
+                    _ => expr,
+                };
+                ((*name).clone(), expr)
+            })
+            .collect();
+        let mut candidate = conjunct.clone();
+        let map = ColumnMap::Explicit(map);
+        if !rewrite_for_pushdown(&mut candidate, &alias, &map, require_qualified) {
+            return;
+        }
+        pushed.push(candidate);
+    }
+    let wheres = std::iter::once(&mut inner.where_clause)
+        .chain(inner.compound.iter_mut().map(|arm| &mut arm.where_clause));
+    for (where_clause, term) in wheres.zip(pushed) {
+        *where_clause = Some(and_exprs(where_clause.take(), term));
+    }
+}
+
+fn collated(expr: Expr, collation: Collation) -> Expr {
+    Expr {
+        span: expr.span,
+        kind: ExprKind::Collate {
+            expr: Box::new(expr),
+            collation: collation.name().to_string(),
+        },
+    }
 }
 
 /// Whether `inner`'s own shape rules out moving a filter earlier: a

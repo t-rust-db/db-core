@@ -6,6 +6,7 @@
 //! binary so it's usable without depending on the binary crate, e.g. by
 //! a future REPL).
 
+use super::subquery::push_into_compounds;
 use std::collections::HashMap;
 
 use crate::codegen::row::planner::Stats;
@@ -372,8 +373,9 @@ pub(crate) fn dispatch_insert(
             // materializes like a plain SELECT does (#939).
             let resolved_views = resolve_views(views);
             let cte_expanded = expand_with_clause(select)?;
-            let expanded = cte_expanded.expand_views(&resolved_views)?.into_owned();
+            let mut expanded = cte_expanded.expand_views(&resolved_views)?.into_owned();
             super::subquery::reject_unparsable_view_refs(&expanded, views)?;
+            push_into_compounds(&mut expanded, &readable_catalog(schemas));
 
             // #939: a FROM-less source has no FROM tables.
             if expanded.from.is_none() {
@@ -757,7 +759,11 @@ fn dispatch_statement(
 /// (`WITH`) and catalog views are rewritten into `FROM`-subqueries, then
 /// simple ones are flattened back into the enclosing query and
 /// safely-movable `WHERE` conjuncts pushed into the rest.
-fn rewrite_select(select: &Select, views: &[ViewSchema]) -> Result<Select, DispatchError> {
+fn rewrite_select(
+    select: &Select,
+    schemas: &[TableSchema],
+    views: &[ViewSchema],
+) -> Result<Select, DispatchError> {
     let cte_expanded = expand_with_clause(select)?;
     let resolved_views = resolve_views(views);
     let expanded = cte_expanded.expand_views(&resolved_views)?;
@@ -766,6 +772,7 @@ fn rewrite_select(select: &Select, views: &[ViewSchema]) -> Result<Select, Dispa
     let mut expanded = expanded.into_owned();
     flatten_from_subqueries(&mut expanded);
     push_down_where_predicates(&mut expanded);
+    push_into_compounds(&mut expanded, schemas);
     Ok(expanded)
 }
 
@@ -818,7 +825,7 @@ fn select_program(
     views: &[ViewSchema],
     stats_by_table: &HashMap<String, Stats>,
 ) -> Result<Program, DispatchError> {
-    let select = rewrite_select(select, views)?;
+    let select = rewrite_select(select, schemas, views)?;
     // #940: a FROM-less core with WHERE, a compound, … reads one row.
     let select = super::select::with_one_row_sources(&select).into_owned();
     let readable = readable_catalog(schemas);
@@ -875,7 +882,7 @@ pub fn explain_select_statement(
     views: &[ViewSchema],
     stats_by_table: &HashMap<String, Stats>,
 ) -> Result<Vec<EqpRow>, DispatchError> {
-    let select = rewrite_select(select, views)?;
+    let select = rewrite_select(select, schemas, views)?;
     let readable = readable_catalog(schemas);
     let schemas: &[TableSchema] = &readable;
     let Some(from) = &select.from else {
