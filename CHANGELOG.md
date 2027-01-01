@@ -4,6 +4,11 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.251.4] - 2027-01-01
+
+### Fixed
+- The row engine's run loop is back to its shorter machine code for going to the next instruction, recovering most of a ~3% slowdown introduced in v0.251.3 (#1130).
+
 ## [0.251.3] - 2027-01-01
 
 ### Fixed
