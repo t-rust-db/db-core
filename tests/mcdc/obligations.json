@@ -76360,10 +76360,20 @@
     "wildcard_risk": false
   },
   {
-    "id": "vm_row_vm_execute_62002be6",
+    "id": "vm_row_vm_execute_e0039e19",
     "file": "src/vm/row/vm.rs",
-    "line": 1673,
-    "decision": "match step(vm, pc, instr)? {\n            Step::Next => pc = pc.saturating_add(1),\n            Step::Jump(target) => {\n                // Each row advanced to is progress, so the count starts\n                // over (#968).\n                if matches!(\n                    instr.opcode,\n                    Opcode::Next\n                        | Opcode::IdxNext\n                        | Opcode::IdxPrev\n                        | Opcode::AutoIndexNext\n                        | Opcode::SorterNext\n                        | Opcode::HashAggNext\n                ) {\n                    steps = 0;\n                }\n                pc = target;\n            }\n            Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),\n            Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),\n        }",
+    "line": 1676,
+    "decision": "let Step::Next = outcome",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
+    "id": "vm_row_vm_execute_be0f5189",
+    "file": "src/vm/row/vm.rs",
+    "line": 1680,
+    "decision": "match outcome {\n            Step::Next => {}\n            Step::Jump(target) => {\n                // Each row advanced to is progress, so the count starts\n                // over (#968).\n                if matches!(\n                    instr.opcode,\n                    Opcode::Next\n                        | Opcode::IdxNext\n                        | Opcode::IdxPrev\n                        | Opcode::AutoIndexNext\n                        | Opcode::SorterNext\n                        | Opcode::HashAggNext\n                ) {\n                    steps = 0;\n                }\n                pc = target;\n            }\n            Step::Halt { code: 0, .. } => return Ok(vm.take_rows()),\n            Step::Halt { code, message } => return Err(ExecError::Halted { code, message }),\n        }",
     "conditions": 0,
     "vectors_required": 0,
     "compiler_void": true,
@@ -76372,7 +76382,7 @@
   {
     "id": "vm_row_vm_execute_a5d9eac9",
     "file": "src/vm/row/vm.rs",
-    "line": 1678,
+    "line": 1685,
     "decision": "matches!(\n                    instr.opcode,\n                    Opcode::Next\n                        | Opcode::IdxNext\n                        | Opcode::IdxPrev\n                        | Opcode::AutoIndexNext\n                        | Opcode::SorterNext\n                        | Opcode::HashAggNext\n                )",
     "conditions": 1,
     "vectors_required": 2,
@@ -76382,7 +76392,7 @@
   {
     "id": "vm_row_vm_compare_then_jump_c00e5783",
     "file": "src/vm/row/vm.rs",
-    "line": 1772,
+    "line": 1779,
     "decision": "match vm.register(5).unwrap() {\n            Value::Integer(i) => *i,\n            other => panic!(\"unexpected {other:?}\"),\n        }",
     "conditions": 0,
     "vectors_required": 0,
