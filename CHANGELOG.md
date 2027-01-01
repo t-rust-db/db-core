@@ -4,6 +4,12 @@ All notable changes to db-core. Format follows [Keep a Changelog](https://keepac
 
 **Versioning policy:** one crate, one version, one tag per release.
 
+## [0.251.3] - 2027-01-01
+
+### Fixed
+- A `WITH RECURSIVE` query, or a statement containing one, no longer fails with "maximum step count" on long inputs (#968).
+- A full temporary table now reports its row limit instead of "cursor slot does not support insertion".
+
 ## [0.251.2] - 2027-01-01
 
 ### Fixed

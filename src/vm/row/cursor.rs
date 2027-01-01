@@ -616,7 +616,9 @@ impl Cursor for EphemeralTableCursor {
                 existing.1 = values;
             } else {
                 if rows.len() >= MAX_EPHEMERAL_ROWS {
-                    return Ok(false);
+                    return Err(CursorError(format!(
+                        "temporary table exceeded the maximum row count ({MAX_EPHEMERAL_ROWS})"
+                    )));
                 }
                 rows.insert(pos, (rowid, values));
             }
