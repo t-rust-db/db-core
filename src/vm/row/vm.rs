@@ -48,7 +48,11 @@ use super::program::{
     Instruction, Opcode, Program, DEFAULT_WAL_AUTOCHECKPOINT, JOURNAL_MODE_WAL, P4,
     SYNCHRONOUS_FULL, SYNCHRONOUS_QUERY,
 };
-use super::record::{decode_column_with, decode_record, encode_record, parse_header};
+#[cfg(test)]
+use super::record::encode_record;
+use super::record::{
+    decode_column_with, decode_record, encode_record_into, parse_header, parse_header_into,
+};
 use super::schema_storage::{SchemaStorage, SchemaStorageError};
 use super::transaction::Transaction;
 use crate::value::{Collation, TextEncoding, Value};
@@ -360,6 +364,14 @@ pub(crate) fn is_falsy(v: &Value) -> bool {
     }
 }
 
+/// What `MakeRecord` builds one record in.
+#[derive(Default)]
+struct RecordScratch {
+    values: Vec<Value>,
+    serial_types: Vec<(u64, usize)>,
+    payload: Vec<u8>,
+}
+
 /// A pseudo slot's header cache (#258): the record blob last decoded
 /// through it and that blob's parsed `(serial_type, offset)` entries.
 type PseudoHeader = (Rc<[u8]>, Vec<(u64, usize)>);
@@ -458,6 +470,8 @@ pub struct Vm {
     /// the header once (#258). Holding the `Rc` keeps the allocation
     /// alive, which makes the `Rc::ptr_eq` hit test sound.
     pseudo_headers: Vec<Option<PseudoHeader>>,
+    /// `MakeRecord`'s buffers, kept from row to row.
+    record_scratch: RecordScratch,
     /// A consumer's schema-write hook, installed via
     /// [`Self::set_schema_storage`] (db-core#128). `None` (the
     /// default) means `CreateTable`/`CreateIndex`/`DropTable`/
@@ -504,6 +518,7 @@ impl Default for Vm {
             cursor_roots: Vec::new(),
             pseudo_regs: Vec::new(),
             pseudo_headers: Vec::new(),
+            record_scratch: RecordScratch::default(),
             schema_storage: None,
             null_rows: Vec::new(),
             sequences: Vec::new(),
@@ -928,7 +943,9 @@ impl Vm {
         };
         let hit = matches!(cache, Some((cached, _)) if Rc::ptr_eq(cached, &bytes));
         if !hit {
-            let header = parse_header(&bytes)
+            // The previous row's buffer is refilled, not reallocated.
+            let mut header = cache.take().map(|(_, header)| header).unwrap_or_default();
+            parse_header_into(&bytes, &mut header)
                 .map_err(|source| ExecError::RecordDecode { opcode, source })?;
             *cache = Some((Rc::clone(&bytes), header));
         }
