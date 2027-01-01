@@ -1670,8 +1670,15 @@ pub fn execute(vm: &mut Vm, program: &Program) -> Result<Vec<Vec<Value>>, ExecEr
         if steps > MAX_STEPS {
             return Err(ExecError::StepLimitExceeded);
         }
-        match step(vm, pc, instr)? {
-            Step::Next => pc = pc.saturating_add(1),
+        let outcome = step(vm, pc, instr)?;
+        // The common case, tested on its own so that it stays the shortest
+        // path through the loop (#1130).
+        if let Step::Next = outcome {
+            pc = pc.saturating_add(1);
+            continue;
+        }
+        match outcome {
+            Step::Next => {}
             Step::Jump(target) => {
                 // Each row advanced to is progress, so the count starts
                 // over (#968).
