@@ -23560,6 +23560,16 @@
     "wildcard_risk": false
   },
   {
+    "id": "engine_row_dump_a_damaged_table_is_reported_and_the_rest_still_come_out_03ea1e81",
+    "file": "src/engine/row/dump.rs",
+    "line": 391,
+    "decision": "let Some(kind) = bytes.get_mut(header.page_size as usize)",
+    "conditions": 1,
+    "vectors_required": 2,
+    "compiler_void": false,
+    "wildcard_risk": false
+  },
+  {
     "id": "engine_row_foreign_key_declared_d49bb5ad",
     "file": "src/engine/row/foreign_key.rs",
     "line": 156,

@@ -110,7 +110,9 @@ FUZZ_VM_SECONDS ?= 15
 
 fuzz-vm: ## cargo-fuzz the row VM on arbitrary instruction streams for FUZZ_VM_SECONDS (needs nightly and cargo-fuzz)
 	@mkdir -p fuzz/vm/corpus/vdbe_exec
-	cargo +nightly fuzz run --fuzz-dir fuzz/vm vdbe_exec fuzz/vm/corpus/vdbe_exec fuzz/vm/seeds \
+	cargo +nightly fuzz run --fuzz-dir fuzz/vm \
+		--target "$$(rustc +nightly -vV | sed -n 's/^host: //p')" \
+		vdbe_exec fuzz/vm/corpus/vdbe_exec fuzz/vm/seeds \
 		-- -max_total_time=$(FUZZ_VM_SECONDS)
 
 fuzz-gen: ## Generate N statements for TARGET=row|column|stream from grammar.ebnf without running them (SEED=, MAX_DEPTH=)

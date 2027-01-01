@@ -328,6 +328,7 @@ impl From<RecordError> for TableReadError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::row::{CreateOptions, RowEngine};
     use crate::storage::row::vfs::UnixVfs;
 
     #[test]
@@ -344,6 +345,71 @@ mod tests {
                 Value::Text("c0".into())
             ])
         );
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("db-core-dump-{name}-{}.db", std::process::id()));
+        std::fs::remove_file(&path).ok();
+        path
+    }
+
+    #[test]
+    fn rows_carry_the_rowid_alias_and_real_affinity() {
+        let path = scratch("rows");
+        drop(
+            RowEngine::create(
+                &path,
+                CreateOptions::default(),
+                "CREATE TABLE t (id INTEGER PRIMARY KEY, x REAL); INSERT INTO t VALUES (7, 42);",
+            )
+            .unwrap(),
+        );
+        let dump = dump_database(&UnixVfs, &path).unwrap();
+        std::fs::remove_file(&path).ok();
+        assert!(dump.warnings.is_empty());
+        assert_eq!(
+            dump.tables.first().map(|t| t.rows.clone()),
+            Some(vec![vec![Value::Integer(7), Value::Real(42.0)]])
+        );
+    }
+
+    #[test]
+    fn a_damaged_table_is_reported_and_the_rest_still_come_out() {
+        let path = scratch("damaged");
+        drop(
+            RowEngine::create(
+                &path,
+                CreateOptions::default(),
+                "CREATE TABLE a (x); CREATE TABLE b (x); INSERT INTO b VALUES (1);",
+            )
+            .unwrap(),
+        );
+        let (header, _) = open(&UnixVfs, &path).unwrap();
+        let mut bytes = std::fs::read(&path).unwrap();
+        // Page 2 is `a`'s root; 0 is no b-tree page type.
+        if let Some(kind) = bytes.get_mut(header.page_size as usize) {
+            *kind = 0;
+        }
+        std::fs::write(&path, bytes).unwrap();
+        let dump = dump_database(&UnixVfs, &path).unwrap();
+        std::fs::remove_file(&path).ok();
+        assert_eq!(dump.warnings.len(), 1);
+        assert_eq!(dump.tables.len(), 1);
+    }
+
+    #[test]
+    fn a_file_that_is_no_database_is_an_error() {
+        let path = scratch("garbage");
+        std::fs::write(&path, [b'x'; 200]).unwrap();
+        let garbage = dump_database(&UnixVfs, &path).map(|_| ());
+        std::fs::remove_file(&path).ok();
+        let missing = dump_database(&UnixVfs, &path).map(|_| ());
+        assert!(matches!(garbage, Err(DumpError::Header(_))));
+        assert!(matches!(missing, Err(DumpError::Vfs(_))));
+        for error in [garbage, missing].into_iter().filter_map(Result::err) {
+            assert!(!error.to_string().is_empty());
+        }
     }
 
     fn schema(sql: &str) -> TableSchema {

@@ -203,4 +203,39 @@ mod tests {
         std::fs::remove_file(&path).ok();
         assert_eq!(rows, vec![vec![Value::Integer(2)], vec![Value::Integer(9)]]);
     }
+
+    #[test]
+    fn write_then_read_with_and_without_parameters() {
+        let path = std::env::temp_dir().join(format!("db-core-program-{}.db", std::process::id()));
+        std::fs::remove_file(&path).ok();
+        drop(
+            RowEngine::create(
+                &path,
+                CreateOptions::default(),
+                "CREATE TABLE t (id INTEGER PRIMARY KEY);",
+            )
+            .unwrap(),
+        );
+        let (header, pager) = open(&UnixVfs, &path).unwrap();
+        let schemas = {
+            let mut cursor = TableCursor::new(&pager, &header, 1);
+            read_schema(&mut cursor, header.text_encoding).unwrap()
+        };
+        let compile = |sql| compile_statement(sql, &schemas, &[]).unwrap();
+        write(&compile("INSERT INTO t VALUES (1), (2)"), pager, header).unwrap();
+
+        let (header, pager) = open(&UnixVfs, &path).unwrap();
+        let source = Rc::new(pager);
+        let all = read(&compile("SELECT id FROM t"), Rc::clone(&source), header).unwrap();
+        let bound = read_with_params(
+            &compile("SELECT id FROM t WHERE id = ?"),
+            source,
+            header,
+            vec![Value::Integer(2)],
+        )
+        .unwrap();
+        std::fs::remove_file(&path).ok();
+        assert_eq!(all, vec![vec![Value::Integer(1)], vec![Value::Integer(2)]]);
+        assert_eq!(bound, vec![vec![Value::Integer(2)]]);
+    }
 }
