@@ -17,6 +17,96 @@ name = "db_core"
 path = "src/lib.rs"
 
 [[test]]
+name = "unit_row_codegen_delete"
+path = "tests/unit/row_codegen_delete_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_codegen_insert"
+path = "tests/unit/row_codegen_insert_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_codegen_shape"
+path = "tests/unit/row_codegen_shape_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_ddl_parser"
+path = "tests/unit/row_ddl_parser_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_delete_parser"
+path = "tests/unit/row_delete_parser_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_insert_parser"
+path = "tests/unit/row_insert_parser_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_parser"
+path = "tests/unit/row_parser_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_pragma_parser"
+path = "tests/unit/row_pragma_parser_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_transaction_parser"
+path = "tests/unit/row_transaction_parser_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_record"
+path = "tests/unit/row_record_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_vfs"
+path = "tests/unit/row_vfs_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_vdbe_explain"
+path = "tests/unit/row_vdbe_explain_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_vdbe_integrity_check"
+path = "tests/unit/row_vdbe_integrity_check_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "unit_row_vdbe_write_opcodes"
+path = "tests/unit/row_vdbe_write_opcodes_test.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "row_btree_proptest"
+path = "tests/proptest/row_btree_proptest.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "row_record_proptest"
+path = "tests/proptest/row_record_proptest.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "row_semantics_proptest"
+path = "tests/proptest/row_semantics_proptest.rs"
+required-features = ["engine-row"]
+
+[[test]]
+name = "row_tokenizer_proptest"
+path = "tests/proptest/row_tokenizer_proptest.rs"
+required-features = ["engine-row"]
+
+[[test]]
 name = "unit_layer_isolation"
 path = "tests/unit/layer_isolation_test.rs"
 
